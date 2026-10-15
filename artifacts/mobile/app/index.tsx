@@ -139,6 +139,10 @@ export default function Entry() {
   }, [introStartedAt, motionSettingsReady, reduceMotion]);
 
   useEffect(() => {
+    if (__DEV__ && Platform.OS === 'web') {
+      router.replace('/onboarding');
+      return;
+    }
     if (!ready || !motionSettingsReady) return;
     if (!reduceMotion && !introDurationElapsed) return;
     const destination = token
