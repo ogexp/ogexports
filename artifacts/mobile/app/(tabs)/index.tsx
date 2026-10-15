@@ -659,7 +659,7 @@ export default function InvestorHome() {
             <Image source={require('../../assets/images/og-logo.png')} resizeMode="contain" style={{ width: 38, height: 38 }} />
             <View>
               <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 }}>OG Exports</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '600', letterSpacing: 0.8, marginTop: 2 }}>INVESTOR PORTAL</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '600', letterSpacing: 0.8, marginTop: 2 }}>INVESTOR</Text>
             </View>
           </View>
           <Pressable testID="home-menu-close" accessibilityRole="button" accessibilityLabel="Close navigation menu" hitSlop={8} onPress={() => setAccountMenuOpen(false)}
