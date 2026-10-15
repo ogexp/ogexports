@@ -455,13 +455,15 @@ export default function Kyc() {
       </View>
       <Status value={status} />
     </Card>
-    {isUnderReview ? <Action
-      title="Refresh verification status"
-      secondary
-      icon="refresh-cw"
-      loading={query.isFetching}
-      onPress={() => void query.refetch()}
-    /> : null}
+    {isUnderReview ? <View style={{ marginBottom: 16 }}>
+      <Action
+        title="Refresh verification status"
+        secondary
+        icon="refresh-cw"
+        loading={query.isFetching}
+        onPress={() => void query.refetch()}
+      />
+    </View> : null}
 
     <Card>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -500,7 +502,9 @@ export default function Kyc() {
     {!query.isLoading && !query.isError && isReadOnly ? <>
       {renderApplicationSummary(isVerified ? 'Verified identity details' : 'Submitted application')}
       {renderVerificationChecks()}
-      <Action title="Refresh verification status" secondary icon="refresh-cw" loading={query.isFetching} onPress={() => void query.refetch()} />
+      <View style={{ marginBottom: 16 }}>
+        <Action title="Refresh verification status" secondary icon="refresh-cw" loading={query.isFetching} onPress={() => void query.refetch()} />
+      </View>
     </> : null}
 
     {!query.isLoading && !query.isError && !isReadOnly ? <>
