@@ -29,11 +29,11 @@ The mobile app's investor data API is the existing Laravel service. The workspac
 
 Monthly wallet statements should reconcile against available plus pending wallet balances and completed wallet-ledger movements. Pending reservations are not posted cash outflows. Laravel records completed investment returns as one credit containing both principal and profit; split principal returned from distributions only when wallet-currency metadata reconciles to that credit. Otherwise show the full amount as an other wallet movement, not as a distribution.
 
-Pre-payment payout progress such as scheduled or processing status and a planned date is administrative metadata, not a distribution or wallet movement. Only a confirmed distribution record with `distributed_at` may be shown as Distributed.
+Pre-payment payout progress such as scheduled or processing status and a planned date is administrative metadata, not a confirmed distribution or wallet movement. The dashboard's Pending Distributions metric also includes estimated profit for pending and active investments, calculated from each investment principal and its project's expected return percentage; these estimates are not realized profit.
 
-**Why:** Recording planned payouts as distributions would make an unpaid status look financially completed and could affect totals or wallet reporting.
+**Why:** The user requested that Pending Distributions show each pending/active trade's expected profit by applying that project's ROI percentage to the investment amount. Forecasts must remain distinct from confirmed payouts and earned profit.
 
-**How to apply:** Keep pre-payment progress separate from confirmed profit-distribution records. Do not create ledger credits or count completed returns when an admin sets or changes a planned payout state.
+**How to apply:** Sum principal × project expected-return percentage for pending/active investments in the investor's display currency, alongside explicit pending profit credits. Do not add forecasts to total portfolio value, wallet balances, earned-profit totals, or Distributed status. Keep pre-payment progress separate from confirmed distribution records.
 
 **Why:** The OG Exports master prompt requires the backend to be the financial source of truth and explicitly forbids hard-coded financial values.
 

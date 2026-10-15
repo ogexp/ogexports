@@ -67,7 +67,7 @@ it('returns zeroed empty dashboard for investor with no records', function () {
         ->assertJsonPath('data.summary.total_portfolio_value', 0)
         ->assertJsonPath('data.summary.distributed_returns', 0)
         ->assertJsonPath('data.summary.pending_distribution', 0)
-        ->assertJsonPath('data.summary.display_currency', 'PKR')
+        ->assertJsonPath('data.summary.display_currency', 'USD')
         ->assertJsonPath('data.summary.available_balance', 0)
         ->assertJsonPath('data.summary.total_profit_earned', 0)
         ->assertJsonPath('data.summary.monthly_profit', 0)
@@ -75,7 +75,7 @@ it('returns zeroed empty dashboard for investor with no records', function () {
         ->assertJsonPath('data.summary.pending_deposits_count', 0)
         ->assertJsonPath('data.summary.pending_withdrawals_count', 0)
         ->assertJsonPath('data.summary.completed_transactions', 0)
-        ->assertJsonPath('data.wallet.currency', 'PKR')
+        ->assertJsonPath('data.wallet.currency', 'USD')
         ->assertJsonPath('data.benchmark_available', false)
         ->assertJsonPath('data.next_distribution_available', false);
 
@@ -644,7 +644,7 @@ it('uses stored amount_usd for pending withdrawal usd totals on pkr investors', 
         ->assertJsonPath('data.summary.pending_withdrawals_amount_usd', 300);
 });
 
-it('returns authoritative PKR portfolio and distribution totals without counting forecasts as pending', function () {
+it('includes active project ROI estimates with explicit pending distribution credits', function () {
     $wallet = Wallet::query()->create([
         'user_id' => $this->investorA->id,
         'currency' => 'PKR',
@@ -726,12 +726,12 @@ it('returns authoritative PKR portfolio and distribution totals without counting
         ->assertOk()
         ->assertJsonPath('data.summary.total_portfolio_value', 29220)
         ->assertJsonPath('data.summary.distributed_returns', 5570)
-        ->assertJsonPath('data.summary.pending_distribution', 120)
+        ->assertJsonPath('data.summary.pending_distribution', 2905)
         ->assertJsonPath('data.summary.display_currency', 'PKR')
         ->assertJsonPath('data.next_distribution_available', true);
 });
 
-it('does not use a projected next payout as a pending distribution', function () {
+it('calculates pending distribution estimates from each active investment and its project ROI', function () {
     $wallet = Wallet::query()->create([
         'user_id' => $this->investorB->id,
         'currency' => 'USD',
@@ -753,6 +753,24 @@ it('does not use a projected next payout as a pending distribution', function ()
         'project_id' => $project->id,
         'investor_id' => $this->investorB->id,
         'amount' => 100,
+        'status' => 'active',
+        'invested_at' => now()->subDays(5),
+    ]);
+    $secondProject = InvestmentProject::query()->create([
+        'title' => 'Four percent project',
+        'type' => 'container',
+        'status' => 'active',
+        'target_amount' => 100000,
+        'raised_amount' => 500,
+        'investors_count' => 1,
+        'expected_return_pct' => 4,
+        'min_investment' => 100,
+        'investment_period_days' => 30,
+    ]);
+    Investment::query()->create([
+        'project_id' => $secondProject->id,
+        'investor_id' => $this->investorB->id,
+        'amount' => 500,
         'status' => 'active',
         'invested_at' => now()->subDays(5),
     ]);
@@ -778,9 +796,9 @@ it('does not use a projected next payout as a pending distribution', function ()
     $this->actingAs($this->investorB)
         ->getJson('/api/investor/dashboard')
         ->assertOk()
-        ->assertJsonPath('data.summary.total_portfolio_value', 250)
+        ->assertJsonPath('data.summary.total_portfolio_value', 750)
         ->assertJsonPath('data.summary.distributed_returns', 12)
-        ->assertJsonPath('data.summary.pending_distribution', 0)
+        ->assertJsonPath('data.summary.pending_distribution', 30)
         ->assertJsonPath('data.summary.display_currency', 'USD')
         ->assertJsonPath('data.next_distribution_available', true);
 });

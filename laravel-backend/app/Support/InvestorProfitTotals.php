@@ -74,8 +74,7 @@ class InvestorProfitTotals
     }
 
     /**
-     * Build current portfolio values using only held investments, wallet balances,
-     * confirmed distribution rows, and explicitly pending distribution credits.
+     * Build current portfolio values and pending distribution display amounts.
      *
      * @param  Collection<int, Investment>  $investments
      * @return array{
@@ -111,9 +110,10 @@ class InvestorProfitTotals
                 $displayRate,
             ));
 
-        // Pending return credits are explicit ledger entries. Forecasts and
-        // investment_return rows are excluded because they are not profit-only payouts.
-        $pendingDistribution = WalletTransaction::query()
+        // Explicit pending profit credits are real queued amounts. Investment
+        // estimates are shown in the dashboard's Pending Distributions metric
+        // as projections, but are not added to current portfolio value.
+        $pendingLedgerDistribution = WalletTransaction::query()
             ->where('wallet_id', $wallet->id)
             ->where('direction', 'credit')
             ->where('status', 'pending')
@@ -129,8 +129,22 @@ class InvestorProfitTotals
                 );
             });
 
+        $estimatedActiveProfit = (float) $investments
+            ->whereIn('status', ['pending', 'active'])
+            ->sum(function (Investment $investment) use ($displayCurrency, $displayRate): float {
+                $roiPct = (float) ($investment->project?->expected_return_pct ?? 0);
+                if ($roiPct <= 0) {
+                    return 0.0;
+                }
+
+                $principal = self::investmentToWallet($investment, $displayCurrency, $displayRate);
+
+                return round($principal * ($roiPct / 100), 2);
+            });
+        $pendingDistribution = $pendingLedgerDistribution + $estimatedActiveProfit;
+
         return [
-            'total_portfolio_value' => round($currentInvestmentValue + $walletValue + $pendingDistribution, 2),
+            'total_portfolio_value' => round($currentInvestmentValue + $walletValue + $pendingLedgerDistribution, 2),
             'distributed_returns' => round($distributedReturns, 2),
             'pending_distribution' => round($pendingDistribution, 2),
             'display_currency' => $displayCurrency,
