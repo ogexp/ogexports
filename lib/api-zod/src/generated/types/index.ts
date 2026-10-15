@@ -75,6 +75,7 @@ export * from './investorProjectListResponse';
 export * from './investorPushTokenRegistration';
 export * from './investorPushTokenRegistrationPlatform';
 export * from './investorPushTokenRevocation';
+export * from './investorWalletConversionRequest';
 export * from './investorWalletResponse';
 export * from './investorWalletResponseData';
 export * from './investorWalletTransaction';

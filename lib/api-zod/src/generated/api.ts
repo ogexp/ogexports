@@ -220,7 +220,7 @@ export const GetInvestorDashboardResponse = zod.object({
   "pending_balance": zod.number().optional().describe('Reserved wallet balance in display_currency.'),
   "total_portfolio_value": zod.number().describe('Current pending and active investment principal, available and reserved wallet balances, and explicit pending distributions; completed investments are excluded because their return is credited to the wallet.'),
   "distributed_returns": zod.number().describe('Confirmed profit amounts from investor distribution records with a distributed_at timestamp.'),
-  "pending_distribution": zod.number().describe('Sum of pending credit ledger entries explicitly typed as profit, distribution, or dividend; forecast payouts are excluded.'),
+  "pending_distribution": zod.number().describe('Sum of explicit pending profit credits and estimated profit on pending or active investments using each project\'s expected return percentage. Estimates are not realized profit and are excluded from total portfolio value.'),
   "display_currency": zod.string().describe('Currency used for all financial summary amounts, matching the investor wallet currency.')
 }).describe('Financial summary amounts are denominated in display_currency.'),
   "wallet": zod.object({
@@ -1288,6 +1288,25 @@ export const GetInvestorWalletTransactionResponse = zod.object({
  * @summary Get supported currency exchange rates
  */
 export const GetInvestorExchangeRatesResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Convert the authenticated investor's wallet to USD
+ */
+export const convertInvestorWalletToUsdBodyExpectedToAmountMin = 0;
+
+export const convertInvestorWalletToUsdBodyExpectedExchangeRateExclusiveMin = 0;
+
+
+
+export const ConvertInvestorWalletToUsdBody = zod.object({
+  "confirmed": zod.literal(true),
+  "expected_to_amount": zod.number().min(convertInvestorWalletToUsdBodyExpectedToAmountMin),
+  "expected_exchange_rate": zod.number().gt(convertInvestorWalletToUsdBodyExpectedExchangeRateExclusiveMin),
+  "rates_as_of": zod.string().nullish()
+})
+
+export const ConvertInvestorWalletToUsdResponse = zod.record(zod.string(), zod.unknown())
 
 
 /**

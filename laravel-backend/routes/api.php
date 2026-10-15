@@ -284,6 +284,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/wallet', [InvestorWalletController::class, 'show']);
         Route::get('/wallet/exchange-rates', [InvestorWalletController::class, 'exchangeRates']);
+        Route::post('/wallet/convert-to-usd', [InvestorWalletController::class, 'convertToUsd'])->middleware('throttle:3,1');
         Route::get('/wallet/transactions', [InvestorWalletController::class, 'transactions']);
         Route::get('/wallet/transactions/{id}', [InvestorWalletController::class, 'transaction'])->whereNumber('id');
         Route::get('/wallet/transactions/{id}/pdf', [InvestorWalletController::class, 'transactionPdf'])->whereNumber('id');

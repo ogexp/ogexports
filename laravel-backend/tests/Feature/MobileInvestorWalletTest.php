@@ -204,6 +204,97 @@ it('converts a legacy non-USD wallet to USD and preserves its historical transac
         ->and($conversion->rates_as_of)->not->toBeNull();
 });
 
+it('lets an investor explicitly convert their safe PKR wallet to USD at the reviewed quote', function () {
+    config(['currency.fallback_rates' => [
+        'USD' => 1,
+        'PKR' => 278.5,
+        'EUR' => 0.92,
+        'GBP' => 0.79,
+    ]]);
+    ExchangeRateService::clearCache();
+    Http::fake(['*' => Http::response(null, 500)]);
+    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
+    $wallet->update([
+        'currency' => 'PKR',
+        'available_balance' => 27_850,
+        'pending_balance' => 0,
+    ]);
+    $transaction = WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'deposit',
+        'amount' => 27_850,
+        'direction' => 'credit',
+        'reference' => 'EXPLICIT-PKR-CONVERSION',
+        'status' => 'completed',
+        'meta' => ['note' => 'legacy PKR balance'],
+    ]);
+    $token = $this->investor->createToken('explicit_wallet_conversion')->plainTextToken;
+
+    $this->withHeader('Authorization', 'Bearer '.$token)
+        ->postJson('/api/investor/wallet/convert-to-usd', [
+            'confirmed' => true,
+            'expected_to_amount' => 100,
+            'expected_exchange_rate' => 0.00359066,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'converted')
+        ->assertJsonPath('data.from_currency', 'PKR')
+        ->assertJsonPath('data.to_currency', 'USD')
+        ->assertJsonPath('data.from_amount', 27850)
+        ->assertJsonPath('data.to_amount', 100);
+
+    $wallet->refresh();
+    $transaction->refresh();
+    $conversion = WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->firstOrFail();
+    expect($wallet->currency)->toBe('USD')
+        ->and((float) $wallet->available_balance)->toBe(100.0)
+        ->and($transaction->meta['currency'] ?? null)->toBe('PKR')
+        ->and($transaction->meta['note'] ?? null)->toBe('legacy PKR balance')
+        ->and($conversion->initiated_by)->toBe($this->investor->id)
+        ->and($conversion->from_currency)->toBe('PKR')
+        ->and($conversion->to_currency)->toBe('USD');
+});
+
+it('blocks wallet conversion when the reviewed quote changed or funds are reserved', function () {
+    config(['currency.fallback_rates' => [
+        'USD' => 1,
+        'PKR' => 278.5,
+        'EUR' => 0.92,
+        'GBP' => 0.79,
+    ]]);
+    ExchangeRateService::clearCache();
+    Http::fake(['*' => Http::response(null, 500)]);
+    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
+    $wallet->update([
+        'currency' => 'PKR',
+        'available_balance' => 27_850,
+        'pending_balance' => 0,
+    ]);
+    $token = $this->investor->createToken('wallet_conversion_safety')->plainTextToken;
+
+    $this->withHeader('Authorization', 'Bearer '.$token)
+        ->postJson('/api/investor/wallet/convert-to-usd', [
+            'confirmed' => true,
+            'expected_to_amount' => 90,
+            'expected_exchange_rate' => 0.00359066,
+        ])
+        ->assertStatus(409);
+    expect($wallet->fresh()->currency)->toBe('PKR')
+        ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0);
+
+    $wallet->update(['pending_balance' => 100]);
+    $this->withHeader('Authorization', 'Bearer '.$token)
+        ->postJson('/api/investor/wallet/convert-to-usd', [
+            'confirmed' => true,
+            'expected_to_amount' => 100,
+            'expected_exchange_rate' => 0.00359066,
+        ])
+        ->assertUnprocessable();
+    expect($wallet->fresh()->currency)->toBe('PKR')
+        ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0)
+        ->and(WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->exists())->toBeFalse();
+});
+
 it('reports a legacy conversion without changing the wallet unless apply is explicit', function () {
     config(['currency.fallback_rates' => [
         'USD' => 1,

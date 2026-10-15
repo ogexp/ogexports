@@ -91,6 +91,12 @@ The actual wallet currency must follow Profile currency through an authoritative
 
 **How to apply:** Keep dashboard, wallet, withdrawal terms, and forms aligned to the selected Profile currency after conversion. Preserve bank settlement currency as a separate field and retain currency/rate snapshots for every converted balance and historical event.
 
+For the investor withdrawal flow, the user chose converting the actual PKR wallet to USD rather than relabeling it or changing only the display preference. Show the current balance and a server-rate estimate, require explicit confirmation, and reject the conversion if the quote or balance changed. Apply conversion only to that investor's wallet; preserve historical ledger currencies and refuse while funds or financial activity are unresolved. Do not run the all-wallet normalization command for a single investor request.
+
+**Why:** The user explicitly selected actual wallet conversion to USD with a recorded rate so that later withdrawal inputs and debits use USD.
+
+**How to apply:** Use an account-scoped, authenticated conversion endpoint with server-side rate revalidation and a conversion audit record. Refresh wallet-backed data after success; subsequent withdrawals must read the converted USD wallet. Keep the deployment boundary explicit because the Laravel source and the mobile app release separately.
+
 Profile currency is the single currency control for the investor wallet. If an existing account's Profile and wallet currencies differ, reconcile it through the Profile update conversion path after authoritative data loads; do not mutate on GET or relabel client-side.
 
 **Why:** The user asked to remove the Settings shortcut and have wallet currency follow Profile currency, including existing mismatches.

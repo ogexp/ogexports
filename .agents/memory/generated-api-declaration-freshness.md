@@ -14,3 +14,9 @@ Both Orval output targets use `clean: true`, so code generation cleans prior out
 **Why:** OpenAPI edits can replace or remove generated files, so manual changes inside generated output are not durable.
 
 **How to apply:** Make API contract changes in `lib/api-spec/openapi.yaml`, rerun `pnpm --filter @workspace/api-spec run codegen`, then rebuild project-reference declarations if mobile TypeScript still reports missing hooks.
+
+When both Orval outputs generate from the same OpenAPI contract, prefer named component schemas for request bodies instead of inline operation schemas; inline bodies can produce duplicate exported type names between the generated client and Zod types.
+
+**Why:** An inline wallet-conversion request generated the same body type in both outputs and failed the shared TypeScript build.
+
+**How to apply:** Put reusable or mutation request bodies under `components.schemas`, reference them from the operation, then regenerate and run the library typecheck.

@@ -439,6 +439,22 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Rates, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+  /investor/wallet/convert-to-usd:
+    post:
+      operationId: convertInvestorWalletToUsd
+      tags: [investor]
+      summary: Convert the authenticated investor's wallet to USD
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvestorWalletConversionRequest"
+      responses:
+        "200": { description: Converted USD wallet, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+        "409": { description: Exchange quote changed; review and confirm the new quote }
+        "422": { description: Wallet has unresolved financial activity and cannot be converted }
   /investor/deposit-options:
     get:
       operationId: getInvestorDepositOptions
@@ -1724,6 +1740,14 @@ components:
             estimated_processing_time:
               type: string
               description: Server-provided estimated withdrawal processing time.
+    InvestorWalletConversionRequest:
+      type: object
+      required: [confirmed, expected_to_amount, expected_exchange_rate]
+      properties:
+        confirmed: { type: boolean, enum: [true] }
+        expected_to_amount: { type: number, minimum: 0 }
+        expected_exchange_rate: { type: number, exclusiveMinimum: 0 }
+        rates_as_of: { type: [string, "null"] }
     InvestorWalletTransaction:
       type: object
       additionalProperties: true
