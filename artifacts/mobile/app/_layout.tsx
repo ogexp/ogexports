@@ -41,7 +41,8 @@ function RootLayoutNav() {
   const colors = useColors();
   const t = (value: string) => translateUi(value, preferences.language);
   const segments = useSegments();
-  const isHomeRoute = segments[0] === '(tabs)' && !segments[1];
+  const pathname = usePathname();
+  const isHomeRoute = (segments[0] === '(tabs)' && !segments[1]) || pathname === '/';
   const isDarkStatusBar = resolvedAppearance === 'dark';
   const useLightStatusBar = isHomeRoute || isDarkStatusBar;
   const statusBar = Platform.OS === 'android'
@@ -59,7 +60,6 @@ function RootLayoutNav() {
       <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={21} color={colors.primary} />
     </Pressable>
   );
-  const pathname = usePathname();
   const routeParams = useGlobalSearchParams();
   const returnTo = serializeRouteState(pathname, routeParams);
   const accountId = String(record(user).id ?? record(user).user_id ?? '');
@@ -193,7 +193,7 @@ function RootLayoutNav() {
         headerShadowVisible: false,
         headerTitleStyle: { color: colors.foreground },
         headerLeft: safeBackButton('/(tabs)', 'stack-header-back'),
-        contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' },
+        contentStyle: { backgroundColor: isHomeRoute ? colors.balanceCardEnd : colors.background, direction: isRTL ? 'rtl' : 'ltr' },
       }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />

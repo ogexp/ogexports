@@ -4,6 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const text = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
 const source = ts.createSourceFile('home.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const elements = [];
 function visit(node) {
@@ -101,4 +102,14 @@ test('refresh and bottom clearance remain on the shared scroll plane', () => {
   assert.match(text, /onTouchStart=\{tabBarBehavior\.onTouchStart\}/);
   assert.match(text, /onTouchEnd=\{tabBarBehavior\.onTouchEnd\}/);
   assert.match(body, /onScrollBeginDrag=\{tabBarBehavior\.onScrollBeginDrag\}/);
+});
+
+test('home hero extends behind the status bar with a readable light icon style', () => {
+  assert.match(rootLayout, /segments\[0\] === '\(tabs\)' && !segments\[1\].*pathname === '\/'/);
+  assert.match(rootLayout, /useLightStatusBar = isHomeRoute \|\| isDarkStatusBar/);
+  assert.match(rootLayout, /backgroundColor: isHomeRoute \? colors\.balanceCardEnd : colors\.background/);
+  assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.balanceCardEnd \}\}/);
+  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : insets\.top/);
+  assert.match(text, /const homeTopBleed = Platform\.OS === 'web' \? 0 : insets\.top/);
+  assert.match(text, /marginTop: -homeTopBleed/);
 });

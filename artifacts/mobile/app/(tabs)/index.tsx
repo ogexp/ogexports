@@ -317,11 +317,12 @@ export default function InvestorHome() {
     return 'arrow-down-left';
   };
   const heroTopPadding = Platform.OS === 'web' ? 79 : insets.top + (Platform.OS === 'ios' ? 10 : 16);
+  const homeTopBleed = Platform.OS === 'web' ? 0 : insets.top;
   const dockShadow = Platform.OS === 'web'
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };
 
-  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.background }}
+  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.balanceCardEnd }}
     onTouchStart={tabBarBehavior.onTouchStart} onTouchEnd={tabBarBehavior.onTouchEnd} onTouchCancel={tabBarBehavior.onTouchCancel}>
   <ScrollView
     testID="home-scroll-content"
@@ -339,7 +340,7 @@ export default function InvestorHome() {
       colors={[colors.primary]}
       progressBackgroundColor={colors.card}
     />}
-    style={{ flex: 1, minHeight: 0, backgroundColor: 'transparent' }}
+    style={{ flex: 1, minHeight: 0, marginTop: -homeTopBleed, backgroundColor: 'transparent' }}
     contentContainerStyle={{
       paddingTop: 0,
       paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 112,
