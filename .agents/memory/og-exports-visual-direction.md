@@ -37,6 +37,12 @@ Keep the native Android launch window on the branded teal background without a s
 
 Use spacious typography, rounded cards with subtle borders and shadows, and light secondary actions with brand-teal borders on mobile. Avoid crypto, gambling, or speculative-return visual cues. Decorative portfolio illustrations must not imply actual performance or introduce financial amounts, forecasts, or other unreported data.
 
+Use Plus Jakarta Sans for mobile body text and Outfit for headings, matching the sibling OG Exports portal. Keep shared card corners at 20 points and controls at 14 points; preserve the 12-point base radius for smaller surfaces.
+
+**Why:** The app-wide polish pass aligned typography and common surface proportions across the mobile and web products without changing the approved mobile palette.
+
+**How to apply:** Load both font families before rendering mobile screens, route shared localized text through these weights, and use the shared radius tokens instead of per-screen guesses.
+
 On Home, preserve the supplied screenshot's layout: a full-width brand gradient hero and a floating glass action dock with Deposit Funds, Invest Now, Withdraw Funds, and View Portfolio. Keep the balance API-driven, preserve the privacy toggle, and keep the decorative circles subtle. The main content begins with Account Overview, followed by verification and investment summaries; move Portfolio Performance and Recent Transactions lower.
 
 Keep the Home balance hero and its four-action dock fixed together at the top; only the account overview and the rest of the page below them should scroll.

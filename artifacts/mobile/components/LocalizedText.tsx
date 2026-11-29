@@ -21,7 +21,7 @@ function localizedChildren(children: React.ReactNode, language: 'en' | 'ur' | 'a
 
 function localizedTypography(style: StyleProp<TextStyle>, direction: 'ltr' | 'rtl'): StyleProp<TextStyle> {
   const flattened = StyleSheet.flatten(style);
-  if (!flattened) return { writingDirection: direction, fontFamily: 'Inter_400Regular' };
+  if (!flattened) return { writingDirection: direction, fontFamily: 'PlusJakartaSans_400Regular' };
 
   if (typeof flattened.fontFamily === 'string' && flattened.fontFamily.length > 0) {
     return [{ writingDirection: direction }, flattened];
@@ -33,11 +33,13 @@ function localizedTypography(style: StyleProp<TextStyle>, direction: 'ltr' | 'rt
     : requestedWeight === 'normal'
       ? 400
       : Number(requestedWeight ?? 400);
-  const fontFamily = numericWeight >= 600
-    ? 'Inter_600SemiBold'
-    : numericWeight >= 500
-      ? 'Inter_500Medium'
-      : 'Inter_400Regular';
+  const fontFamily = numericWeight >= 700
+    ? 'Outfit_700Bold'
+    : numericWeight >= 600
+      ? 'Outfit_600SemiBold'
+      : numericWeight >= 500
+        ? 'PlusJakartaSans_500Medium'
+        : 'PlusJakartaSans_400Regular';
   const { fontWeight: _fontWeight, fontFamily: _fontFamily, ...resolvedStyle } = flattened;
 
   return [{ writingDirection: direction, fontFamily }, resolvedStyle];

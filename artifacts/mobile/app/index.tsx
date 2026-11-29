@@ -6,9 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, useMotion } from '@/lib/motion';
-import * as SplashScreen from 'expo-splash-screen';
 
-const INTRO_MIN_DURATION = 5000;
+const INTRO_MIN_DURATION = 7000;
 const MARK_ASPECT = 490 / 560;
 
 export default function Entry() {
@@ -28,10 +27,6 @@ export default function Entry() {
   const progress = useRef(new Animated.Value(0)).current;
   const introStartedAt = useRef(Date.now());
   const [introDurationElapsed, setIntroDurationElapsed] = useState(false);
-
-  useEffect(() => {
-    void SplashScreen.hideAsync();
-  }, []);
 
   useEffect(() => {
     if (!motionSettingsReady || reduceMotion) return;
@@ -150,11 +145,11 @@ const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   center: { alignItems: 'center', width: '100%', marginTop: -24 },
   textBlock: { alignItems: 'center', marginTop: 4 },
-  wordmark: { width: '100%', flexShrink: 1, fontFamily: 'Inter_500Medium', fontSize: 26, letterSpacing: 7, textAlign: 'center' },
+  wordmark: { width: '100%', flexShrink: 1, fontFamily: 'Outfit_500Medium', fontSize: 26, letterSpacing: 7, textAlign: 'center' },
   rule: { width: 150, height: StyleSheet.hairlineWidth * 2, marginTop: 22, opacity: 0.7 },
-  tagline: { width: '100%', fontFamily: 'Inter_500Medium', fontSize: 13, letterSpacing: 4, marginTop: 20, textAlign: 'center' },
+  tagline: { width: '100%', fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, letterSpacing: 4, marginTop: 20, textAlign: 'center' },
   footer: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   track: { height: 2, borderRadius: 1, overflow: 'hidden' },
   fill: { height: 2 },
-  welcome: { fontFamily: 'Inter_400Regular', fontSize: 14, letterSpacing: 0.6, marginTop: 18 },
+  welcome: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, letterSpacing: 0.6, marginTop: 18 },
 });

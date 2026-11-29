@@ -143,6 +143,8 @@ const colors = {
     glassShadow: 'rgba(0, 0, 0, 0.30)',
   },
   radius: 12,
+  radiusCard: 20,
+  radiusControl: 14,
 };
 
 export default colors;
