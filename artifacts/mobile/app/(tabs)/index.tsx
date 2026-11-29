@@ -398,9 +398,9 @@ export default function InvestorHome() {
                 </View> : null}
               </View>
            </Pressable>
-           <Pressable testID="home-settings" accessibilityRole="button" accessibilityLabel="Open settings" hitSlop={8} onPress={() => router.push('/account/settings')}
+           <Pressable testID="home-support" accessibilityRole="button" accessibilityLabel="Open support" hitSlop={8} onPress={() => router.push('/account/messages')}
              style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-             <Feather name="settings" size={17} color={colors.balanceCardText} />
+              <Feather name="headphones" size={17} color={colors.balanceCardText} />
            </Pressable>
          </View>
        </View>

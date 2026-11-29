@@ -69,7 +69,7 @@ test('the scrolling background extends behind the rounded hero corner cutouts', 
 test('hero, quick actions and controls all move with the page', () => {
   const scroll = byId('home-scroll-content');
   for (const id of ['home-scrolling-hero', 'home-balance-card', 'home-quick-actions-layer', 'home-quick-actions',
-    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-settings']) {
+    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-support']) {
     const node = byId(id);
     assert.ok(ancestors(node).includes(scroll), `${id} lives inside the scroll content`);
   }
@@ -82,6 +82,10 @@ test('hero, quick actions and controls all move with the page', () => {
   for (const route of ['/wallet/deposit', '/(tabs)/opportunities', '/wallet/withdraw', '/(tabs)/portfolio']) {
     assert.ok(text.includes(`router.push('${route}')`), `${route} remains a quick-action destination`);
   }
+  assert.match(text, /testID="home-support"[^>]*accessibilityLabel="Open support"/);
+  assert.match(text, /onPress=\{\(\) => router\.push\('\/account\/messages'\)\}/);
+  assert.match(text, /Feather name="headphones"/);
+  assert.doesNotMatch(text, /testID="home-settings"/);
 });
 
 test('refresh and bottom clearance remain on the shared scroll plane', () => {
