@@ -571,8 +571,6 @@ export default function Messages() {
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 17,
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
           backgroundColor: colors.glassFill,
           opacity: pressed ? 0.82 : 1,
         })}
