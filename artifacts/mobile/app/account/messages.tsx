@@ -570,8 +570,7 @@ export default function Messages() {
           height: 52,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 17,
-          backgroundColor: colors.glassFill,
+          backgroundColor: 'transparent',
           opacity: pressed ? 0.82 : 1,
         })}
       >
