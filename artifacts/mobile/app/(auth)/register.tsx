@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { Action, Card } from '@/components/InvestorUI';
@@ -12,6 +13,8 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOTION, MotionReveal, motionHaptic } from '@/lib/motion';
 import { goBackOrReplace } from '@/lib/safe-navigation';
+import { normalizeAuthResponse, readEmailVerificationChallenge } from '@/lib/auth-response';
+import { RouteBrandBackdrop } from "@/components/GlassSurface";
 
 const PASSWORD_POLICY_MESSAGE = 'Use 8–128 characters with uppercase and lowercase letters, a number, and a symbol.';
 
@@ -97,7 +100,7 @@ export default function Register() {
   const { apiOrigin, setChallenge } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const mutation = useInvestorRegister();
+  const mutation = useInvestorRegister({ request: { timeoutMs: 45000, responseType: 'json' } });
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -117,11 +120,11 @@ export default function Register() {
     if (!email.trim()) { setError('Enter your email address.'); return; }
     if (!isStrongPassword(password)) { setError(PASSWORD_POLICY_MESSAGE); return; }
     if (!apiOrigin) {
-      setError('The investor API server is not configured for this build. Set EXPO_PUBLIC_API_BASE_URL before creating an account.');
+      setError('The investor service is not configured for this app. Contact OG Exports support.');
       return;
     }
     try {
-      const result = record(await mutation.mutateAsync({
+      const result = normalizeAuthResponse(await mutation.mutateAsync({
         data: {
           name: fullName.trim(),
           email: email.trim(),
@@ -137,12 +140,11 @@ export default function Register() {
       });
       router.replace('/(auth)/verify');
     } catch (err) {
-      const payload = record(record(err).data);
-      if (payload.requires_email_verification === true && typeof payload.email === 'string') {
+      const challenge = readEmailVerificationChallenge(record(err).data);
+      if (challenge) {
         setChallenge({
-          email: payload.email,
+          ...challenge,
           mode: 'email',
-          message: typeof payload.message === 'string' ? payload.message : '',
         });
         router.replace('/(auth)/verify');
         return;
@@ -155,8 +157,8 @@ export default function Register() {
   const topInset = Platform.OS === 'web' ? 72 : Platform.OS === 'ios' ? insets.top : insets.top + 10;
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom + 24;
   return (
-    <KeyboardAwareScrollViewCompat
-      style={{ flex: 1, backgroundColor: colors.background }}
+    <View style={{ flex: 1, backgroundColor: colors.background }}><RouteBrandBackdrop /><KeyboardAwareScrollViewCompat
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentInsetAdjustmentBehavior="never"
       contentContainerStyle={[s.container, { paddingTop: topInset, paddingBottom: bottomInset }]}
       bottomOffset={72}
@@ -172,11 +174,7 @@ export default function Register() {
         >
           <Feather name="arrow-left" size={21} color={colors.primary} />
         </Pressable>
-        <View style={s.brand}>
-          <Image source={require('../../assets/images/og-logo.png')} resizeMode="contain" style={s.brandLogo} />
-          <Text style={[s.brandName, { color: colors.primary }]}>OG Exports</Text>
-          <Text style={[s.brandTagline, { color: colors.accent }]}>GLOBAL TRADE. DIGITAL INVESTMENT.</Text>
-        </View>
+        <AuthBrandHeader />
       </View>
 
       <MotionReveal delay={MOTION.revealStagger}>
@@ -276,7 +274,7 @@ export default function Register() {
           <Text style={[s.footerLink, { color: colors.primary }]}>Sign in</Text>
         </Pressable>
       </View>
-    </KeyboardAwareScrollViewCompat>
+    </KeyboardAwareScrollViewCompat></View>
   );
 }
 
@@ -284,10 +282,6 @@ const s = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 28 },
   topBar: { minHeight: 150, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   backButton: { position: 'absolute', left: 0, top: 0, width: 42, height: 46, alignItems: 'flex-start', justifyContent: 'center', zIndex: 1 },
-  brand: { alignItems: 'center', justifyContent: 'center', gap: 2 },
-  brandLogo: { width: 112, height: 82, marginBottom: 2 },
-  brandName: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3 },
-  brandTagline: { fontSize: 9, fontWeight: '700', letterSpacing: 2.5, marginTop: 3 },
   intro: { alignItems: 'center', marginBottom: 22 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6 },
   subtitle: { fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: 'center' },
@@ -304,7 +298,7 @@ const s = StyleSheet.create({
   passwordRequirementText: { fontSize: 11, lineHeight: 15 },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 14 },
   errorText: { flex: 1, fontSize: 12, lineHeight: 18 },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 25 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 16 },
   footerText: { fontSize: 13 },
   footerLink: { fontSize: 13, fontWeight: '700' },
 });

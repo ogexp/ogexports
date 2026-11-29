@@ -6,7 +6,6 @@ use App\Http\Controllers\Concerns\PaginatesQueries;
 use App\Http\Controllers\Controller;
 use App\Models\Deposit;
 use App\Models\Wallet;
-use App\Models\WalletCurrencyConversion;
 use App\Models\WalletTransaction;
 use App\Models\Withdrawal;
 use App\Support\ExchangeRateService;
@@ -17,7 +16,6 @@ use App\Support\WithdrawalTerms;
 use App\Services\InvestorTransactionPdfGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class WalletController extends Controller
 {
@@ -74,113 +72,6 @@ class WalletController extends Controller
                 'rates' => $payload['rates'],
                 'as_of' => $payload['as_of'],
             ],
-        ]);
-    }
-
-    public function convertToUsd(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'confirmed' => ['required', 'accepted'],
-            'expected_to_amount' => ['required', 'numeric', 'min:0'],
-            'expected_exchange_rate' => ['required', 'numeric', 'gt:0'],
-            'rates_as_of' => ['nullable', 'string', 'max:100'],
-        ]);
-        $user = $request->user();
-
-        $wallet = Wallet::query()->firstOrCreate(
-            ['user_id' => $user->id],
-            ['currency' => 'USD', 'available_balance' => 0, 'pending_balance' => 0],
-        );
-
-        $result = DB::transaction(function () use ($wallet, $user, $data): array {
-            $wallet = Wallet::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
-            $fromCurrency = strtoupper(trim((string) $wallet->currency));
-
-            if ($fromCurrency === 'USD') {
-                return [
-                    'status' => 'already_usd',
-                    'currency' => 'USD',
-                    'available_balance' => (float) $wallet->available_balance,
-                ];
-            }
-
-            if (! ExchangeRateService::isSupported($fromCurrency)) {
-                abort(422, 'This wallet currency cannot be converted to USD.');
-            }
-            if (abs((float) $wallet->pending_balance) > 0.0001) {
-                abort(422, 'Wallet conversion is unavailable while funds are reserved.');
-            }
-            if (Deposit::query()
-                ->where('investor_id', $wallet->user_id)
-                ->whereNotIn('status', ['approved', 'rejected', 'cancelled', 'failed'])
-                ->exists()) {
-                abort(422, 'Wallet conversion is unavailable while a deposit is unresolved.');
-            }
-            if (Withdrawal::query()
-                ->where('investor_id', $wallet->user_id)
-                ->whereIn('status', ['pending', 'processing', 'review', 'under_review'])
-                ->exists()) {
-                abort(422, 'Wallet conversion is unavailable while a withdrawal is unresolved.');
-            }
-            if (WalletTransaction::query()
-                ->where('wallet_id', $wallet->id)
-                ->whereIn('status', ['pending', 'processing', 'review', 'under_review'])
-                ->exists()) {
-                abort(422, 'Wallet conversion is unavailable while a wallet transaction is unresolved.');
-            }
-
-            $fromAmount = round((float) $wallet->available_balance, 2);
-            if ($fromAmount < 0) {
-                abort(422, 'A negative wallet balance cannot be converted.');
-            }
-            $conversion = ExchangeRateService::convert($fromAmount, $fromCurrency, 'USD');
-            if (
-                abs($conversion['amount'] - (float) $data['expected_to_amount']) > 0.01
-                || abs($conversion['rate'] - (float) $data['expected_exchange_rate']) > 0.00000001
-                || (($data['rates_as_of'] ?? null) !== null && $data['rates_as_of'] !== $conversion['as_of'])
-            ) {
-                abort(409, 'The exchange quote changed. Review the updated USD amount and confirm again.');
-            }
-
-            foreach ($wallet->transactions()->lockForUpdate()->get() as $transaction) {
-                $meta = is_array($transaction->meta) ? $transaction->meta : [];
-                if (! isset($meta['currency'])) {
-                    $meta['currency'] = strtoupper((string) ($meta['wallet_currency'] ?? $fromCurrency));
-                    $transaction->meta = $meta;
-                    $transaction->save();
-                }
-            }
-
-            $wallet->forceFill([
-                'currency' => 'USD',
-                'available_balance' => $conversion['amount'],
-            ])->save();
-
-            WalletCurrencyConversion::query()->create([
-                'wallet_id' => $wallet->id,
-                'initiated_by' => $user->id,
-                'from_currency' => $fromCurrency,
-                'to_currency' => 'USD',
-                'from_amount' => $fromAmount,
-                'to_amount' => $conversion['amount'],
-                'exchange_rate' => $conversion['rate'],
-                'rates_as_of' => $conversion['as_of'],
-            ]);
-
-            return [
-                'status' => 'converted',
-                'from_currency' => $fromCurrency,
-                'to_currency' => 'USD',
-                'from_amount' => $fromAmount,
-                'to_amount' => $conversion['amount'],
-                'exchange_rate' => $conversion['rate'],
-                'rates_as_of' => $conversion['as_of'],
-            ];
-        }, 3);
-
-        return response()->json([
-            'message' => $result['status'] === 'converted' ? 'Wallet converted to USD.' : 'Wallet is already in USD.',
-            'data' => $result,
         ]);
     }
 

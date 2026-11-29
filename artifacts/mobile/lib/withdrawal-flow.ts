@@ -1,5 +1,5 @@
 export const FALLBACK_WITHDRAWAL_FEE_USD = 2;
-export const FALLBACK_WITHDRAWAL_PROCESSING_TIME = '1 to 2 working days';
+export const FALLBACK_WITHDRAWAL_PROCESSING_TIME = '2 Working days';
 export const MINIMUM_WITHDRAWAL_USD = 100;
 
 export function resolveWithdrawalDisplayTerms({
@@ -24,30 +24,75 @@ export function resolveWithdrawalDisplayTerms({
   const normalizedWalletCurrency = walletCurrency.trim().toUpperCase();
   const normalizedFeeCurrency = apiFeeCurrency.trim().toUpperCase();
   const normalizedMinimumCurrency = apiMinimumWithdrawalCurrency.trim().toUpperCase();
+  const walletFee = normalizedFeeCurrency === normalizedWalletCurrency ? apiFee : null;
+  const walletMinimum = normalizedMinimumCurrency === normalizedWalletCurrency ? apiMinimumWithdrawal : null;
   const normalizedProcessingTime = apiProcessingTime.trim();
   const processingTime = normalizedProcessingTime && normalizedProcessingTime !== '—'
     ? normalizedProcessingTime
     : FALLBACK_WITHDRAWAL_PROCESSING_TIME;
 
   return {
-    fee: apiFee ?? (normalizedWalletCurrency === 'USD' ? FALLBACK_WITHDRAWAL_FEE_USD : null),
+    fee: walletFee ?? (normalizedWalletCurrency === 'USD' ? FALLBACK_WITHDRAWAL_FEE_USD : null),
     feeUsd: apiFeeUsd ?? FALLBACK_WITHDRAWAL_FEE_USD,
     feeCurrency: normalizedFeeCurrency || normalizedWalletCurrency,
     processingTime,
     minimumWithdrawalUsd: MINIMUM_WITHDRAWAL_USD,
     minimumWithdrawalAmount: normalizedWalletCurrency === 'USD'
       ? MINIMUM_WITHDRAWAL_USD
-      : (apiMinimumWithdrawalUsd === MINIMUM_WITHDRAWAL_USD ? apiMinimumWithdrawal : null),
+      : (apiMinimumWithdrawalUsd === MINIMUM_WITHDRAWAL_USD ? walletMinimum : null),
     minimumWithdrawalCurrency: normalizedMinimumCurrency || normalizedWalletCurrency,
     serverConfirmed:
-      apiFee !== null
+      walletFee !== null
       && apiFeeUsd === FALLBACK_WITHDRAWAL_FEE_USD
       && normalizedWalletCurrency !== ''
       && normalizedFeeCurrency === normalizedWalletCurrency
-      && apiMinimumWithdrawal !== null
+      && walletMinimum !== null
       && apiMinimumWithdrawalUsd === MINIMUM_WITHDRAWAL_USD
       && normalizedMinimumCurrency === normalizedWalletCurrency
       && (normalizedWalletCurrency !== 'USD' || apiMinimumWithdrawal === MINIMUM_WITHDRAWAL_USD),
+  };
+}
+
+export function withSubmittedWithdrawalBreakdown(
+  confirmation: Record<string, unknown>,
+  requestedPayout: number,
+  expectedFee: number,
+): Record<string, unknown> {
+  const nested = confirmation.withdrawal_breakdown;
+  const breakdown = nested && typeof nested === 'object' && !Array.isArray(nested)
+    ? nested as Record<string, unknown>
+    : {};
+  const sources = [confirmation, breakdown];
+  const readAmount = (keys: string[]) => {
+    for (const source of sources) {
+      for (const key of keys) {
+        const value = source[key];
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
+      }
+    }
+    return null;
+  };
+  const payout = readAmount(['amount', 'payout_amount']) ?? requestedPayout;
+  const fee = readAmount(['fee', 'withdrawal_fee'])
+    ?? readAmount(['fee_usd', 'withdrawal_fee_usd'])
+    ?? expectedFee;
+  const totalDebit = readAmount(['total_debit', 'total_wallet_debit'])
+    ?? readAmount(['total_debit_usd', 'total_wallet_debit_usd'])
+    ?? Math.round((payout + fee) * 100) / 100;
+  const currencyValue = confirmation.currency ?? confirmation.wallet_currency ?? breakdown.currency;
+  const currency = typeof currencyValue === 'string' && /^[A-Za-z]{3}$/.test(currencyValue.trim())
+    ? currencyValue.trim().toUpperCase()
+    : 'USD';
+
+  return {
+    ...confirmation,
+    amount: payout,
+    currency,
+    fee,
+    fee_usd: readAmount(['fee_usd', 'withdrawal_fee_usd']) ?? fee,
+    total_debit: totalDebit,
+    total_debit_usd: readAmount(['total_debit_usd', 'total_wallet_debit_usd']) ?? totalDebit,
   };
 }
 

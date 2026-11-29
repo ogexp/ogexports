@@ -220,7 +220,7 @@ export const GetInvestorDashboardResponse = zod.object({
   "pending_balance": zod.number().optional().describe('Reserved wallet balance in display_currency.'),
   "total_portfolio_value": zod.number().describe('Current pending and active investment principal, available and reserved wallet balances, and explicit pending distributions; completed investments are excluded because their return is credited to the wallet.'),
   "distributed_returns": zod.number().describe('Confirmed profit amounts from investor distribution records with a distributed_at timestamp.'),
-  "pending_distribution": zod.number().describe('Sum of explicit pending profit credits and estimated profit on pending or active investments using each project\'s expected return percentage. Estimates are not realized profit and are excluded from total portfolio value.'),
+  "pending_distribution": zod.number().describe('Sum of pending credit ledger entries explicitly typed as profit, distribution, or dividend; forecast payouts are excluded.'),
   "display_currency": zod.string().describe('Currency used for all financial summary amounts, matching the investor wallet currency.')
 }).describe('Financial summary amounts are denominated in display_currency.'),
   "wallet": zod.object({
@@ -248,10 +248,16 @@ export const GetInvestorDashboardResponse = zod.object({
 /**
  * @summary List investment opportunities
  */
+
+export const getInvestorProjectsQueryPerPageMax = 100;
+
+
+
 export const GetInvestorProjectsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
   "status": zod.coerce.string().optional(),
   "type": zod.coerce.string().optional(),
-  "per_page": zod.coerce.number().int().optional()
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorProjectsQueryPerPageMax).optional()
 })
 
 export const getInvestorProjectsResponseDataItemContainerContainerNumberMax = 80;
@@ -515,6 +521,144 @@ export const GetInvestorProjectsResponse = zod.object({
 }).optional().describe('Associated project record included with a portfolio position.')
 }).describe('Opportunity or investment detail fields with reported container details and append-only OG Exports trade updates when available.')).optional()
 }).describe('Laravel paginated investment opportunity collection.')
+
+
+/**
+ * @summary Get the signed-in investor's automatic investment rule
+ */
+export const GetInvestorAutoInvestSettingsResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Save or disable automatic investment settings
+ */
+export const updateInvestorAutoInvestSettingsBodyAmountMax = 10000000;
+
+export const updateInvestorAutoInvestSettingsBodyCommodityMax = 120;
+
+export const updateInvestorAutoInvestSettingsBodyContainerTypeMax = 80;
+
+
+
+export const UpdateInvestorAutoInvestSettingsBody = zod.object({
+  "enabled": zod.boolean(),
+  "amount": zod.number().min(1).max(updateInvestorAutoInvestSettingsBodyAmountMax),
+  "commodity": zod.string().min(1).max(updateInvestorAutoInvestSettingsBodyCommodityMax),
+  "container_type": zod.string().max(updateInvestorAutoInvestSettingsBodyContainerTypeMax).nullish().describe('Omit to match any container size.')
+})
+
+export const UpdateInvestorAutoInvestSettingsResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary List administrator-enabled commodities for auto-invest rules
+ */
+export const GetInvestorAutoInvestCommoditiesResponse = zod.object({
+  "data": zod.array(zod.object({
+  "name": zod.string()
+}))
+})
+
+
+/**
+ * @summary List commodities configured for investor mobile Auto-invest
+ */
+export const getAdminAutoInvestCommoditiesResponseDataItemNameMax = 120;
+
+export const getAdminAutoInvestCommoditiesResponseDataItemSortOrderMin = 0;
+export const getAdminAutoInvestCommoditiesResponseDataItemSortOrderMax = 10000;
+
+
+
+export const GetAdminAutoInvestCommoditiesResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.number().int(),
+  "name": zod.string().min(1).max(getAdminAutoInvestCommoditiesResponseDataItemNameMax),
+  "enabled": zod.boolean(),
+  "sort_order": zod.number().int().min(getAdminAutoInvestCommoditiesResponseDataItemSortOrderMin).max(getAdminAutoInvestCommoditiesResponseDataItemSortOrderMax)
+}))
+})
+
+
+/**
+ * @summary Add a commodity to investor mobile Auto-invest
+ */
+export const createAdminAutoInvestCommodityBodyNameMax = 120;
+
+export const createAdminAutoInvestCommodityBodyEnabledDefault = true;
+export const createAdminAutoInvestCommodityBodySortOrderMin = 0;
+export const createAdminAutoInvestCommodityBodySortOrderMax = 10000;
+
+
+
+export const CreateAdminAutoInvestCommodityBody = zod.object({
+  "name": zod.string().min(1).max(createAdminAutoInvestCommodityBodyNameMax),
+  "enabled": zod.boolean().default(createAdminAutoInvestCommodityBodyEnabledDefault),
+  "sort_order": zod.number().int().min(createAdminAutoInvestCommodityBodySortOrderMin).max(createAdminAutoInvestCommodityBodySortOrderMax).optional()
+})
+
+export const createAdminAutoInvestCommodityResponseDataNameMax = 120;
+
+export const createAdminAutoInvestCommodityResponseDataSortOrderMin = 0;
+export const createAdminAutoInvestCommodityResponseDataSortOrderMax = 10000;
+
+
+
+export const CreateAdminAutoInvestCommodityResponse = zod.object({
+  "data": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string().min(1).max(createAdminAutoInvestCommodityResponseDataNameMax),
+  "enabled": zod.boolean(),
+  "sort_order": zod.number().int().min(createAdminAutoInvestCommodityResponseDataSortOrderMin).max(createAdminAutoInvestCommodityResponseDataSortOrderMax)
+})
+})
+
+
+/**
+ * @summary Rename or enable a mobile Auto-invest commodity
+ */
+export const UpdateAdminAutoInvestCommodityParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateAdminAutoInvestCommodityBodyNameMax = 120;
+
+export const updateAdminAutoInvestCommodityBodySortOrderMin = 0;
+export const updateAdminAutoInvestCommodityBodySortOrderMax = 10000;
+
+
+
+export const UpdateAdminAutoInvestCommodityBody = zod.object({
+  "name": zod.string().min(1).max(updateAdminAutoInvestCommodityBodyNameMax).optional(),
+  "enabled": zod.boolean().optional(),
+  "sort_order": zod.number().int().min(updateAdminAutoInvestCommodityBodySortOrderMin).max(updateAdminAutoInvestCommodityBodySortOrderMax).optional()
+})
+
+export const updateAdminAutoInvestCommodityResponseDataNameMax = 120;
+
+export const updateAdminAutoInvestCommodityResponseDataSortOrderMin = 0;
+export const updateAdminAutoInvestCommodityResponseDataSortOrderMax = 10000;
+
+
+
+export const UpdateAdminAutoInvestCommodityResponse = zod.object({
+  "data": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string().min(1).max(updateAdminAutoInvestCommodityResponseDataNameMax),
+  "enabled": zod.boolean(),
+  "sort_order": zod.number().int().min(updateAdminAutoInvestCommodityResponseDataSortOrderMin).max(updateAdminAutoInvestCommodityResponseDataSortOrderMax)
+})
+})
+
+
+/**
+ * @summary Remove a commodity from investor mobile Auto-invest
+ */
+export const DeleteAdminAutoInvestCommodityParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteAdminAutoInvestCommodityResponse = zod.record(zod.string(), zod.unknown())
 
 
 /**
@@ -1291,25 +1435,6 @@ export const GetInvestorExchangeRatesResponse = zod.record(zod.string(), zod.unk
 
 
 /**
- * @summary Convert the authenticated investor's wallet to USD
- */
-export const convertInvestorWalletToUsdBodyExpectedToAmountMin = 0;
-
-export const convertInvestorWalletToUsdBodyExpectedExchangeRateExclusiveMin = 0;
-
-
-
-export const ConvertInvestorWalletToUsdBody = zod.object({
-  "confirmed": zod.literal(true),
-  "expected_to_amount": zod.number().min(convertInvestorWalletToUsdBodyExpectedToAmountMin),
-  "expected_exchange_rate": zod.number().gt(convertInvestorWalletToUsdBodyExpectedExchangeRateExclusiveMin),
-  "rates_as_of": zod.string().nullish()
-})
-
-export const ConvertInvestorWalletToUsdResponse = zod.record(zod.string(), zod.unknown())
-
-
-/**
  * @summary List available deposit methods
  */
 export const GetInvestorDepositOptionsResponse = zod.record(zod.string(), zod.unknown())
@@ -1673,6 +1798,16 @@ export const CreateInvestorReportResponse = zod.record(zod.string(), zod.unknown
 /**
  * @summary List investor notifications
  */
+
+export const getInvestorNotificationsQueryPerPageMax = 100;
+
+
+
+export const GetInvestorNotificationsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorNotificationsQueryPerPageMax).optional()
+})
+
 export const GetInvestorNotificationsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.number().int(),
@@ -1764,6 +1899,46 @@ export const ReceiveInternalInvestorPayoutProgressResponse = zod.record(zod.stri
 
 
 /**
+ * Internal Laravel-to-API-Server bridge. Requests require a timestamped HMAC signature.
+ * @summary Deliver an in-app notification to opted-in investor devices
+ */
+export const receiveInternalInvestorNotificationPushHeaderXOGNotificationTimestampRegExp = new RegExp('^[0-9]{10}$');
+export const receiveInternalInvestorNotificationPushHeaderXOGNotificationSignatureRegExp = new RegExp('^sha256=[a-f0-9]{64}$');
+
+
+export const ReceiveInternalInvestorNotificationPushHeader = zod.object({
+  "X-OG-Notification-Timestamp": zod.string().regex(receiveInternalInvestorNotificationPushHeaderXOGNotificationTimestampRegExp),
+  "X-OG-Notification-Signature": zod.string().regex(receiveInternalInvestorNotificationPushHeaderXOGNotificationSignatureRegExp)
+})
+
+export const receiveInternalInvestorNotificationPushBodyInvestorEmailMax = 255;
+
+export const receiveInternalInvestorNotificationPushBodyNotificationIdMax = 64;
+
+export const receiveInternalInvestorNotificationPushBodyTypeMax = 100;
+
+export const receiveInternalInvestorNotificationPushBodyTitleMax = 200;
+
+export const receiveInternalInvestorNotificationPushBodyBodyMax = 1500;
+
+export const receiveInternalInvestorNotificationPushBodyHrefMax = 500;
+
+
+
+export const ReceiveInternalInvestorNotificationPushBody = zod.object({
+  "event_id": zod.string().uuid(),
+  "investor_email": zod.string().email().max(receiveInternalInvestorNotificationPushBodyInvestorEmailMax),
+  "notification_id": zod.string().min(1).max(receiveInternalInvestorNotificationPushBodyNotificationIdMax),
+  "type": zod.string().min(1).max(receiveInternalInvestorNotificationPushBodyTypeMax),
+  "title": zod.string().min(1).max(receiveInternalInvestorNotificationPushBodyTitleMax),
+  "body": zod.string().min(1).max(receiveInternalInvestorNotificationPushBodyBodyMax),
+  "href": zod.string().min(1).max(receiveInternalInvestorNotificationPushBodyHrefMax)
+})
+
+export const ReceiveInternalInvestorNotificationPushResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * @summary Get unread notification count
  */
 export const GetInvestorUnreadNotificationCountResponse = zod.record(zod.string(), zod.unknown())
@@ -1827,6 +2002,19 @@ export const SendInvestorConversationMessageResponse = zod.record(zod.string(), 
 /**
  * @summary List support tickets
  */
+
+export const getInvestorSupportTicketsQueryPerPageMax = 100;
+
+export const getInvestorSupportTicketsQuerySearchMax = 100;
+
+
+
+export const GetInvestorSupportTicketsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorSupportTicketsQueryPerPageMax).optional(),
+  "search": zod.coerce.string().max(getInvestorSupportTicketsQuerySearchMax).optional()
+})
+
 export const GetInvestorSupportTicketsResponse = zod.record(zod.string(), zod.unknown())
 
 

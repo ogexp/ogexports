@@ -31,19 +31,16 @@ export function configureApiOrigin(input: string): string {
 export async function loadApiOrigin(): Promise<string> {
   const saved = await AsyncStorage.getItem(ORIGIN_KEY);
   const fromEnvironment = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
-  const origin = saved || fromEnvironment;
+  const previewProxyOrigin = Platform.OS === 'web' && __DEV__ && process.env.EXPO_PUBLIC_DOMAIN
+    ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/ogexports`
+    : '';
+  const origin = previewProxyOrigin || saved || fromEnvironment;
   if (!origin) return '';
   try {
     return configureApiOrigin(origin);
   } catch {
     return '';
   }
-}
-
-export async function saveApiOrigin(input: string): Promise<string> {
-  const origin = configureApiOrigin(input);
-  await AsyncStorage.setItem(ORIGIN_KEY, origin);
-  return origin;
 }
 
 export async function getSavedToken(): Promise<string | null> {

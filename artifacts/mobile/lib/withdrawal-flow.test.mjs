@@ -8,6 +8,7 @@ import {
   MINIMUM_WITHDRAWAL_USD,
   parseWithdrawalAmount,
   resolveWithdrawalDisplayTerms,
+  withSubmittedWithdrawalBreakdown,
 } from './withdrawal-flow.ts';
 
 test('shows the confirmed policy as display-only when the API omits withdrawal terms', () => {
@@ -23,13 +24,13 @@ test('shows the confirmed policy as display-only when the API omits withdrawal t
   });
 
   assert.equal(FALLBACK_WITHDRAWAL_FEE_USD, 2);
-  assert.equal(FALLBACK_WITHDRAWAL_PROCESSING_TIME, '1 to 2 working days');
+  assert.equal(FALLBACK_WITHDRAWAL_PROCESSING_TIME, '2 Working days');
   assert.equal(MINIMUM_WITHDRAWAL_USD, 100);
   assert.deepEqual(terms, {
     fee: 2,
     feeUsd: 2,
     feeCurrency: 'USD',
-    processingTime: '1 to 2 working days',
+    processingTime: '2 Working days',
     minimumWithdrawalUsd: 100,
     minimumWithdrawalAmount: 100,
     minimumWithdrawalCurrency: 'USD',
@@ -42,7 +43,7 @@ test('only treats server-returned USD 2 terms as confirmed for a USD wallet', ()
     apiFee: 2,
     apiFeeUsd: 2,
     apiFeeCurrency: 'USD',
-    apiProcessingTime: '1 to 2 working days',
+    apiProcessingTime: '2 Working days',
     apiMinimumWithdrawal: 100,
     apiMinimumWithdrawalUsd: 100,
     apiMinimumWithdrawalCurrency: 'USD',
@@ -52,7 +53,7 @@ test('only treats server-returned USD 2 terms as confirmed for a USD wallet', ()
     apiFee: 0,
     apiFeeUsd: 0,
     apiFeeCurrency: 'USD',
-    apiProcessingTime: '1 to 2 working days',
+    apiProcessingTime: '2 Working days',
     apiMinimumWithdrawal: 0,
     apiMinimumWithdrawalUsd: 0,
     apiMinimumWithdrawalCurrency: 'USD',
@@ -63,12 +64,50 @@ test('only treats server-returned USD 2 terms as confirmed for a USD wallet', ()
   assert.equal(staleTerms.serverConfirmed, false);
 });
 
+test('fills omitted fee and wallet debit on a newly submitted withdrawal confirmation', () => {
+  const confirmation = withSubmittedWithdrawalBreakdown(
+    { amount: '200.00', status: 'pending', reference: 'OGWITH-INV-012' },
+    200,
+    2,
+  );
+
+  assert.equal(confirmation.amount, 200);
+  assert.equal(confirmation.fee, 2);
+  assert.equal(confirmation.fee_usd, 2);
+  assert.equal(confirmation.total_debit, 202);
+  assert.equal(confirmation.total_debit_usd, 202);
+  assert.equal(confirmation.currency, 'USD');
+});
+
+test('preserves the server-recorded breakdown when it is present', () => {
+  const confirmation = withSubmittedWithdrawalBreakdown(
+    { amount: 200, fee: 2, total_debit: 202, currency: 'USD', status: 'pending' },
+    100,
+    9,
+  );
+
+  assert.equal(confirmation.amount, 200);
+  assert.equal(confirmation.fee, 2);
+  assert.equal(confirmation.total_debit, 202);
+});
+
+test('reads nested breakdown fields without estimating historical withdrawals', () => {
+  const confirmation = withSubmittedWithdrawalBreakdown(
+    { amount: 200, withdrawal_breakdown: { fee: 2, total_debit: 202, currency: 'USD' } },
+    200,
+    2,
+  );
+
+  assert.equal(confirmation.fee, 2);
+  assert.equal(confirmation.total_debit, 202);
+});
+
 test('uses the server-converted PKR minimum while keeping the policy threshold at USD 100', () => {
   const terms = resolveWithdrawalDisplayTerms({
     apiFee: 557,
     apiFeeUsd: 2,
     apiFeeCurrency: 'PKR',
-    apiProcessingTime: '1 to 2 working days',
+    apiProcessingTime: '2 Working days',
     apiMinimumWithdrawal: 27850,
     apiMinimumWithdrawalUsd: 100,
     apiMinimumWithdrawalCurrency: 'PKR',
@@ -81,6 +120,23 @@ test('uses the server-converted PKR minimum while keeping the policy threshold a
   assert.equal(terms.serverConfirmed, true);
   assert.equal(parseWithdrawalAmount('27849.99', 50000, 557, terms.minimumWithdrawalAmount), null);
   assert.equal(parseWithdrawalAmount('27850', 50000, 557, terms.minimumWithdrawalAmount), 27850);
+});
+
+test('does not apply USD-denominated terms directly to a PKR wallet', () => {
+  const terms = resolveWithdrawalDisplayTerms({
+    apiFee: 2,
+    apiFeeUsd: 2,
+    apiFeeCurrency: 'USD',
+    apiProcessingTime: '2 Working days',
+    apiMinimumWithdrawal: 100,
+    apiMinimumWithdrawalUsd: 100,
+    apiMinimumWithdrawalCurrency: 'USD',
+    walletCurrency: 'PKR',
+  });
+
+  assert.equal(terms.fee, null);
+  assert.equal(terms.minimumWithdrawalAmount, null);
+  assert.equal(terms.serverConfirmed, false);
 });
 
 test('maximum payout is the available wallet balance less the fee', () => {
@@ -152,4 +208,26 @@ test('withdrawal request uses the website bank-details contract and includes pur
       currency: 'EUR',
     },
   });
+});
+
+test('withdrawal request carries the app wallet currency through bank details', () => {
+  const request = buildWithdrawalRequest(
+    27850,
+    '123456',
+    'transaction-password',
+    {
+      bank_name: 'Example Bank',
+      account_holder: 'A. Investor',
+      account_number: '1234567890',
+      iban: '',
+      swift: '',
+      branch: '',
+    },
+    true,
+    '',
+    'pkr',
+  );
+
+  assert.equal(request.amount, 27850);
+  assert.equal(request.bank_details.currency, 'PKR');
 });

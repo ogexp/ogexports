@@ -7,6 +7,15 @@ export const TRADE_STAGES = [
   { key: 'settled', label: 'Settled' },
 ] as const;
 
+export const TRADE_STAGE_COLOR_TOKENS = {
+  funding: 'stageFunding',
+  investment_confirmed: 'stageInvestmentConfirmed',
+  cargo_loaded: 'stageCargoLoaded',
+  in_transit: 'stageInTransit',
+  custom_clearance: 'stageCustomClearance',
+  settled: 'stageSettled',
+} as const;
+
 export type TradeStageKey = typeof TRADE_STAGES[number]['key'];
 export type TradeStageStatus = 'completed' | 'in_progress' | 'not_started' | 'unknown';
 
@@ -23,7 +32,7 @@ export type TradeStageEntry = {
   statusLabel: string;
   description: string;
   occurredAt: string;
-  source: 'stage_update' | 'project_status';
+  source: 'stage_update' | 'project_status' | 'current_project_stage';
 };
 
 function text(value: unknown): string {
@@ -46,6 +55,19 @@ function stageKey(value: unknown): TradeStageKey | null {
   return TRADE_STAGES.some(stage => stage.key === canonical)
     ? canonical as TradeStageKey
     : null;
+}
+
+function projectStageKey(value: unknown): TradeStageKey | null {
+  const normalized = token(value);
+  const legacyStages: Record<string, TradeStageKey> = {
+    active: 'investment_confirmed',
+    ready_to_ship: 'investment_confirmed',
+    shipping: 'in_transit',
+    completed: 'settled',
+    complete: 'settled',
+    done: 'settled',
+  };
+  return stageKey(normalized) ?? legacyStages[normalized] ?? null;
 }
 
 function titleCase(value: string): string {
@@ -77,7 +99,7 @@ function statusInfo(value: unknown, stage: TradeStageKey): Pick<TradeStageEntry,
   };
 }
 
-export function resolveTradeProgress(stageUpdates: TradeStageRecord[], projectStatus = ''): {
+export function resolveTradeProgress(stageUpdates: TradeStageRecord[], projectStatus = '', currentStage = ''): {
   latestByStage: Map<TradeStageKey, TradeStageEntry>;
   completedCount: number;
 } {
@@ -107,16 +129,42 @@ export function resolveTradeProgress(stageUpdates: TradeStageRecord[], projectSt
     });
   }
 
-  // The admin project status explicitly means the final milestone is settled.
-  // Use it only when no per-stage Settled record exists; never infer earlier
-  // milestones or invent an event date/description.
-  if (stageKey(projectStatus) === 'settled' && !latestByStage.has('settled')) {
-    latestByStage.set('settled', {
-      status: 'completed',
-      statusLabel: 'Completed',
-      description: '',
-      occurredAt: '',
-      source: 'project_status',
+  // Match the admin progress rail: the reported project/current stage means
+  // earlier milestones are complete, this stage is active, and later stages
+  // stay unreported. Settled completes the full sequence. Explicit per-stage
+  // records always win, and inferred milestones never gain event details.
+  const statusStage = projectStageKey(projectStatus);
+  const currentStageKey = stageKey(currentStage);
+  const reportedStage = statusStage === 'settled'
+    ? statusStage
+    : [statusStage, currentStageKey]
+      .filter((stage): stage is TradeStageKey => Boolean(stage))
+      .sort((left, right) =>
+        TRADE_STAGES.findIndex(stage => stage.key === right)
+        - TRADE_STAGES.findIndex(stage => stage.key === left)
+      )[0];
+  if (reportedStage) {
+    const currentIndex = TRADE_STAGES.findIndex(stage => stage.key === reportedStage);
+    const source = statusStage === 'settled' ? 'project_status' : 'current_project_stage';
+    TRADE_STAGES.forEach((stage, index) => {
+      if (latestByStage.has(stage.key)) return;
+      if (index < currentIndex || reportedStage === 'settled') {
+        latestByStage.set(stage.key, {
+          status: 'completed',
+          statusLabel: 'Completed',
+          description: '',
+          occurredAt: '',
+          source,
+        });
+      } else if (index === currentIndex) {
+        latestByStage.set(stage.key, {
+          status: 'in_progress',
+          statusLabel: 'Current milestone',
+          description: '',
+          occurredAt: '',
+          source,
+        });
+      }
     });
   }
 

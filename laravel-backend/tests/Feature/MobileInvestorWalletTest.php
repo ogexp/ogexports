@@ -178,7 +178,7 @@ it('converts a legacy non-USD wallet to USD and preserves its historical transac
     $transaction = WalletTransaction::query()->create([
         'wallet_id' => $wallet->id,
         'type' => 'deposit',
-        'amount' => 500,
+        'amount' => 27_850,
         'direction' => 'credit',
         'reference' => 'OLD-PKR-LEDGER',
         'status' => 'completed',
@@ -204,97 +204,6 @@ it('converts a legacy non-USD wallet to USD and preserves its historical transac
         ->and($conversion->rates_as_of)->not->toBeNull();
 });
 
-it('lets an investor explicitly convert their safe PKR wallet to USD at the reviewed quote', function () {
-    config(['currency.fallback_rates' => [
-        'USD' => 1,
-        'PKR' => 278.5,
-        'EUR' => 0.92,
-        'GBP' => 0.79,
-    ]]);
-    ExchangeRateService::clearCache();
-    Http::fake(['*' => Http::response(null, 500)]);
-    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
-    $wallet->update([
-        'currency' => 'PKR',
-        'available_balance' => 27_850,
-        'pending_balance' => 0,
-    ]);
-    $transaction = WalletTransaction::query()->create([
-        'wallet_id' => $wallet->id,
-        'type' => 'deposit',
-        'amount' => 27_850,
-        'direction' => 'credit',
-        'reference' => 'EXPLICIT-PKR-CONVERSION',
-        'status' => 'completed',
-        'meta' => ['note' => 'legacy PKR balance'],
-    ]);
-    $token = $this->investor->createToken('explicit_wallet_conversion')->plainTextToken;
-
-    $this->withHeader('Authorization', 'Bearer '.$token)
-        ->postJson('/api/investor/wallet/convert-to-usd', [
-            'confirmed' => true,
-            'expected_to_amount' => 100,
-            'expected_exchange_rate' => 0.00359066,
-        ])
-        ->assertOk()
-        ->assertJsonPath('data.status', 'converted')
-        ->assertJsonPath('data.from_currency', 'PKR')
-        ->assertJsonPath('data.to_currency', 'USD')
-        ->assertJsonPath('data.from_amount', 27850)
-        ->assertJsonPath('data.to_amount', 100);
-
-    $wallet->refresh();
-    $transaction->refresh();
-    $conversion = WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->firstOrFail();
-    expect($wallet->currency)->toBe('USD')
-        ->and((float) $wallet->available_balance)->toBe(100.0)
-        ->and($transaction->meta['currency'] ?? null)->toBe('PKR')
-        ->and($transaction->meta['note'] ?? null)->toBe('legacy PKR balance')
-        ->and($conversion->initiated_by)->toBe($this->investor->id)
-        ->and($conversion->from_currency)->toBe('PKR')
-        ->and($conversion->to_currency)->toBe('USD');
-});
-
-it('blocks wallet conversion when the reviewed quote changed or funds are reserved', function () {
-    config(['currency.fallback_rates' => [
-        'USD' => 1,
-        'PKR' => 278.5,
-        'EUR' => 0.92,
-        'GBP' => 0.79,
-    ]]);
-    ExchangeRateService::clearCache();
-    Http::fake(['*' => Http::response(null, 500)]);
-    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
-    $wallet->update([
-        'currency' => 'PKR',
-        'available_balance' => 27_850,
-        'pending_balance' => 0,
-    ]);
-    $token = $this->investor->createToken('wallet_conversion_safety')->plainTextToken;
-
-    $this->withHeader('Authorization', 'Bearer '.$token)
-        ->postJson('/api/investor/wallet/convert-to-usd', [
-            'confirmed' => true,
-            'expected_to_amount' => 90,
-            'expected_exchange_rate' => 0.00359066,
-        ])
-        ->assertStatus(409);
-    expect($wallet->fresh()->currency)->toBe('PKR')
-        ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0);
-
-    $wallet->update(['pending_balance' => 100]);
-    $this->withHeader('Authorization', 'Bearer '.$token)
-        ->postJson('/api/investor/wallet/convert-to-usd', [
-            'confirmed' => true,
-            'expected_to_amount' => 100,
-            'expected_exchange_rate' => 0.00359066,
-        ])
-        ->assertUnprocessable();
-    expect($wallet->fresh()->currency)->toBe('PKR')
-        ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0)
-        ->and(WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->exists())->toBeFalse();
-});
-
 it('reports a legacy conversion without changing the wallet unless apply is explicit', function () {
     config(['currency.fallback_rates' => [
         'USD' => 1,
@@ -306,6 +215,14 @@ it('reports a legacy conversion without changing the wallet unless apply is expl
     Http::fake(['*' => Http::response(null, 500)]);
     $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
     $wallet->update(['currency' => 'PKR', 'available_balance' => 27_850, 'pending_balance' => 0]);
+    WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'deposit',
+        'amount' => 27_850,
+        'direction' => 'credit',
+        'reference' => 'DRY-RUN-LEDGER',
+        'status' => 'completed',
+    ]);
 
     $this->artisan('wallets:normalize-usd')
         ->assertExitCode(0)
@@ -314,6 +231,73 @@ it('reports a legacy conversion without changing the wallet unless apply is expl
     expect($wallet->fresh()->currency)->toBe('PKR')
         ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0)
         ->and(WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->exists())->toBeFalse();
+});
+
+it('keeps a legacy wallet blocked when its posted ledger does not reconcile', function () {
+    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
+    $wallet->update(['currency' => 'PKR', 'available_balance' => 27_850, 'pending_balance' => 0]);
+    WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'deposit',
+        'amount' => 500,
+        'direction' => 'credit',
+        'reference' => 'MISMATCHED-LEDGER',
+        'status' => 'completed',
+    ]);
+
+    $this->artisan('wallets:normalize-usd', ['--apply' => true])
+        ->assertExitCode(1)
+        ->expectsOutputToContain("Wallet {$wallet->id} skipped: posted wallet ledger does not reconcile to available balance.");
+
+    expect($wallet->fresh()->currency)->toBe('PKR')
+        ->and((float) $wallet->fresh()->available_balance)->toBe(27_850.0)
+        ->and(WalletCurrencyConversion::query()->where('wallet_id', $wallet->id)->exists())->toBeFalse();
+});
+
+it('allows a USD withdrawal after safely converting a legacy wallet on the server', function () {
+    config(['currency.fallback_rates' => [
+        'USD' => 1,
+        'PKR' => 278.5,
+        'EUR' => 0.92,
+        'GBP' => 0.79,
+    ]]);
+    ExchangeRateService::clearCache();
+    Http::fake(['*' => Http::response(null, 500)]);
+
+    $wallet = Wallet::query()->where('user_id', $this->investor->id)->firstOrFail();
+    $wallet->update(['currency' => 'PKR', 'available_balance' => 28_407, 'pending_balance' => 0]);
+    WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'deposit',
+        'amount' => 28_407,
+        'direction' => 'credit',
+        'reference' => 'WITHDRAWAL-CONVERSION-LEDGER',
+        'status' => 'completed',
+    ]);
+    $this->artisan('wallets:normalize-usd', ['--apply' => true])->assertExitCode(0);
+
+    $this->investor->forceFill([
+        'transaction_password' => bcrypt('123456'),
+        'transaction_password_set_at' => now(),
+        'withdraw_otp_code' => bcrypt('123456'),
+        'withdraw_otp_expires_at' => now()->addMinutes(10),
+    ])->save();
+
+    $this->actingAs($this->investor)
+        ->postJson('/api/investor/withdrawals', [
+            'amount' => 100,
+            'otp' => '123456',
+            'transaction_password' => '123456',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.currency', 'USD')
+        ->assertJsonPath('data.amount', 100)
+        ->assertJsonPath('data.fee', 2)
+        ->assertJsonPath('data.total_debit', 102);
+
+    expect($wallet->fresh()->currency)->toBe('USD')
+        ->and((float) $wallet->fresh()->available_balance)->toBe(0.0)
+        ->and(Withdrawal::query()->where('investor_id', $this->investor->id)->count())->toBe(1);
 });
 
 it('allows changing Profile display currency while a deposit is pending without changing wallet currency', function () {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  allocatedToTradesFromSources,
   availableBalanceFromDashboard,
   configureMoneyDisplay,
   convertAmountToCurrency,
@@ -9,7 +10,24 @@ import {
   moneyInSourceCurrency,
   moneyToCurrency,
   walletCurrencyFromDashboard,
+  walletCurrencyFromSources,
 } from './data.ts';
+
+test('allocated-to-trades uses the wallet allocation or active investment total from the dashboard', () => {
+  const dashboard = {
+    data: {
+      summary: {
+        active_investment: 500,
+        active_investment_usd: 500,
+      },
+    },
+  };
+
+  assert.equal(allocatedToTradesFromSources({ available_balance: 500 }, dashboard), 500);
+  assert.equal(allocatedToTradesFromSources({ allocated_to_trades: 0 }, dashboard), 0);
+  assert.equal(allocatedToTradesFromSources({ allocated_balance: 125 }, dashboard), 125);
+  assert.equal(allocatedToTradesFromSources({ available_balance: 500 }, { data: { summary: {} } }), null);
+});
 
 test('prefers dashboard summary available balance with wallet summary as fallback', () => {
   assert.equal(availableBalanceFromDashboard({
@@ -78,6 +96,21 @@ test('wallet currency never falls back to the dashboard display-currency prefere
   assert.equal(walletCurrencyFromDashboard({
     data: { summary: { display_currency: 'PKR' } },
   }, ''), '');
+});
+
+test('wallet endpoint currency takes precedence over dashboard wallet currency', () => {
+  const dashboard = {
+    data: {
+      wallet: { currency: 'PKR' },
+      wallet_currency: 'PKR',
+      summary: { display_currency: 'PKR', available_balance: 5200 },
+    },
+  };
+
+  assert.equal(walletCurrencyFromSources({ currency: 'USD' }, dashboard), 'USD');
+  assert.equal(walletCurrencyFromSources({ currency: 'PKR' }, {
+    data: { wallet: { currency: 'USD' } },
+  }), 'PKR');
 });
 
 test('missing monetary values use a display-only zero in the selected currency', () => {

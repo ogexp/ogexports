@@ -5,24 +5,27 @@ import { router } from 'expo-router';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  useConvertInvestorWalletToUsd,
   useCreateInvestorWithdrawal,
   useGetInvestorDashboard,
-  useGetInvestorExchangeRates,
   useGetInvestorProfile,
   useGetInvestorWithdrawals,
+  useGetInvestorWallet,
   useSendInvestorWithdrawalOtp,
 } from '@workspace/api-client-react';
-import { Action, Card, ConfirmationSheet, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
+import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { formatUiStatus } from '@/lib/strings';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { TransactionPasswordResetModal } from '@/components/TransactionPasswordResetModal';
-import { amount as readAmount, availableBalanceFromDashboard, first, list, messageOf, money, record, unwrap, walletCurrencyFromDashboard } from '@/lib/data';
+import { amount as readAmount, availableBalanceFromDashboard, first, list, messageOf, money, record, unwrap, walletCurrencyFromSources } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { useColors } from '@/hooks/useColors';
-import { buildWithdrawalRequest, maximumWithdrawalPayout, parseWithdrawalAmount, resolveWithdrawalDisplayTerms } from '@/lib/withdrawal-flow';
+import { buildWithdrawalRequest, maximumWithdrawalPayout, parseWithdrawalAmount, resolveWithdrawalDisplayTerms, withSubmittedWithdrawalBreakdown } from '@/lib/withdrawal-flow';
 import { motionHaptic } from '@/lib/motion';
 import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
+import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
+import { GlassLayers } from '@/components/GlassSurface';
 
 const withdrawalPurposes = ['Profit Withdrawal', 'Principal Return', 'Business Expense', 'Personal Use'] as const;
 
@@ -147,54 +150,60 @@ function TransactionPasswordEntryField({ onValueChange }: { onValueChange: (valu
 }
 
 export default function Withdraw() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const appPreferences = useAppPreferences();
   const colors = useColors();
   const queryClient = useQueryClient();
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyPageSize = 50;
   const dashboardQuery = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
-  const exchangeRatesQuery = useGetInvestorExchangeRates({ query: { queryKey: ['investor-exchange-rates'], enabled: Boolean(token), staleTime: 60_000, refetchOnMount: 'always' } });
+  const walletQuery = useGetInvestorWallet({ query: { queryKey: ['investor-wallet'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const profileQuery = useGetInvestorProfile({ query: { queryKey: ['investor-profile'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const historyQuery = useGetInvestorWithdrawals({}, { query: { queryKey: ['investor-withdrawals'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const convertWallet = useConvertInvestorWalletToUsd();
+  const historyQuery = useGetInvestorWithdrawals({ page: historyPage, per_page: historyPageSize }, { query: { queryKey: ['investor-withdrawals', historyPage, historyPageSize], enabled: Boolean(token), refetchOnMount: 'always' } });
   const create = useCreateInvestorWithdrawal();
   const sendOtp = useSendInvestorWithdrawalOtp();
   const dashboard = unwrap(dashboardQuery.data);
   const wallet = record(dashboard.wallet);
   const profile = unwrap(profileQuery.data);
-  const walletCurrency = walletCurrencyFromDashboard(
-    dashboardQuery.data,
-    first(wallet, ['currency', 'default_currency'], ''),
-  ).toUpperCase();
-  const currencyCheckLoading = dashboardQuery.isLoading || dashboardQuery.isFetching;
-  const availableBalance = walletCurrency ? availableBalanceFromDashboard(dashboardQuery.data) : null;
-  const pendingBalance = walletCurrency ? readAmount(wallet, ['pending_balance']) : null;
+  const walletEndpoint = record(record(walletQuery.data).data ?? walletQuery.data);
+  const walletCurrency = walletCurrencyFromSources(walletEndpoint, dashboardQuery.data).toUpperCase();
+  const usdWalletReady = walletCurrency === 'USD';
+  const walletCurrencyLoading = (walletQuery.isLoading || walletQuery.isFetching)
+    && !first(walletEndpoint, ['currency', 'default_currency']);
+  const currencyCheckLoading = dashboardQuery.isLoading || dashboardQuery.isFetching || walletCurrencyLoading;
+  const availableBalance = usdWalletReady ? availableBalanceFromDashboard(dashboardQuery.data) : null;
+  const pendingBalance = usdWalletReady ? readAmount(wallet, ['pending_balance']) : null;
   const savedBankDetails = useMemo(() => savedWithdrawalBank(profile), [profile]);
   const withdrawals = list(historyQuery.data);
+  const withdrawalPageInfo = serverPageInfo(historyQuery.data);
   const withdrawalTerms = resolveWithdrawalDisplayTerms({
-    apiFee: readAmount(dashboard, ['withdrawal_fee', 'transaction_fee', 'fee'])
-      ?? readAmount(wallet, ['withdrawal_fee', 'transaction_fee', 'fee']),
-    apiFeeUsd: readAmount(dashboard, ['withdrawal_fee_usd'])
-      ?? readAmount(wallet, ['withdrawal_fee_usd']),
-    apiFeeCurrency: first(dashboard, ['withdrawal_fee_currency'],
-      first(wallet, ['withdrawal_fee_currency'])),
+    apiFee: usdWalletReady
+      ? readAmount(dashboard, ['withdrawal_fee', 'transaction_fee', 'fee'])
+        ?? readAmount(wallet, ['withdrawal_fee', 'transaction_fee', 'fee'])
+      : null,
+    apiFeeUsd: usdWalletReady
+      ? readAmount(dashboard, ['withdrawal_fee_usd']) ?? readAmount(wallet, ['withdrawal_fee_usd'])
+      : null,
+    apiFeeCurrency: usdWalletReady
+      ? first(dashboard, ['withdrawal_fee_currency'], first(wallet, ['withdrawal_fee_currency']))
+      : 'USD',
     apiProcessingTime: first(dashboard, ['estimated_processing_time', 'processing_time'],
       first(wallet, ['estimated_processing_time', 'processing_time'])),
-    apiMinimumWithdrawal: readAmount(dashboard, ['minimum_withdrawal_amount'])
-      ?? readAmount(wallet, ['minimum_withdrawal_amount']),
-    apiMinimumWithdrawalUsd: readAmount(dashboard, ['minimum_withdrawal_usd'])
-      ?? readAmount(wallet, ['minimum_withdrawal_usd']),
-    apiMinimumWithdrawalCurrency: first(dashboard, ['minimum_withdrawal_currency'],
-      first(wallet, ['minimum_withdrawal_currency'])),
-    walletCurrency,
+    apiMinimumWithdrawal: usdWalletReady
+      ? readAmount(dashboard, ['minimum_withdrawal_amount']) ?? readAmount(wallet, ['minimum_withdrawal_amount'])
+      : null,
+    apiMinimumWithdrawalUsd: usdWalletReady
+      ? readAmount(dashboard, ['minimum_withdrawal_usd']) ?? readAmount(wallet, ['minimum_withdrawal_usd'])
+      : null,
+    apiMinimumWithdrawalCurrency: usdWalletReady
+      ? first(dashboard, ['minimum_withdrawal_currency'], first(wallet, ['minimum_withdrawal_currency']))
+      : 'USD',
+    walletCurrency: 'USD',
   });
   const {
     fee,
-    feeUsd,
-    feeCurrency,
     processingTime,
-    minimumWithdrawalUsd,
     minimumWithdrawalAmount,
-    minimumWithdrawalCurrency,
   } = withdrawalTerms;
   const taxTreatment = first(dashboard, ['tax_treatment', 'tax_status'],
     first(wallet, ['tax_treatment', 'tax_status']));
@@ -224,26 +233,12 @@ export default function Withdraw() {
   const [selectedWithdrawalId, setSelectedWithdrawalId] = useState('');
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptError, setReceiptError] = useState('');
-  const [confirmWalletConversion, setConfirmWalletConversion] = useState(false);
-  const withdrawalCurrency = walletCurrency;
-  const exchangeRatesData = unwrap(exchangeRatesQuery.data);
-  const sourceUnitsPerUsd = readAmount(record(exchangeRatesData.rates), [walletCurrency]);
-  const conversionPreviewUsd = walletCurrency && walletCurrency !== 'USD' && availableBalance != null && sourceUnitsPerUsd && sourceUnitsPerUsd > 0
-    ? Number((availableBalance / sourceUnitsPerUsd).toFixed(2))
-    : null;
-  const expectedExchangeRate = sourceUnitsPerUsd && sourceUnitsPerUsd > 0
-    ? Number((1 / sourceUnitsPerUsd).toFixed(8))
-    : null;
-  const exchangeRatesAsOf = first(exchangeRatesData, ['as_of']);
+  const withdrawalCurrency = 'USD';
   const maxPayout = maximumWithdrawalPayout(availableBalance, fee);
-  const minimumPayoutForValidation = minimumWithdrawalAmount
-    ?? (withdrawalCurrency === 'USD' ? minimumWithdrawalUsd : 0.01);
-  const amountNumber = parseWithdrawalAmount(
-    amount,
-    availableBalance,
-    fee ?? 0,
-    minimumPayoutForValidation,
-  );
+  const minimumPayoutForValidation = minimumWithdrawalAmount ?? withdrawalTerms.minimumWithdrawalUsd;
+  const amountNumber = fee == null || minimumPayoutForValidation == null
+    ? null
+    : parseWithdrawalAmount(amount, availableBalance, fee, minimumPayoutForValidation);
   const enteredAmount = Number(amount);
   const amountBelowMinimum = amount.trim() !== ''
     && Number.isFinite(enteredAmount)
@@ -288,6 +283,10 @@ export default function Withdraw() {
       setError('Wait for the wallet currency to be confirmed before continuing.');
       return;
     }
+    if (!usdWalletReady) {
+      setError('A USD wallet is required before you can request a withdrawal.');
+      return;
+    }
     try {
       const result = record(await sendOtp.mutateAsync());
       const data = record(result.data);
@@ -301,36 +300,6 @@ export default function Withdraw() {
     }
   }
 
-  async function convertWalletToUsd() {
-    if (conversionPreviewUsd == null || expectedExchangeRate == null) {
-      setError('A current exchange-rate quote is required before converting your wallet.');
-      setConfirmWalletConversion(false);
-      return;
-    }
-    setError('');
-    try {
-      await convertWallet.mutateAsync({
-        data: {
-          confirmed: true,
-          expected_to_amount: conversionPreviewUsd,
-          expected_exchange_rate: expectedExchangeRate,
-          rates_as_of: exchangeRatesAsOf || null,
-        },
-      });
-      setConfirmWalletConversion(false);
-      await queryClient.invalidateQueries({ queryKey: ['investor-dashboard'] });
-      await queryClient.invalidateQueries({ queryKey: ['investor-wallet'] });
-      await queryClient.invalidateQueries({ queryKey: ['investor-wallet-transactions'] });
-      await queryClient.invalidateQueries({ queryKey: ['investor-withdrawals'] });
-      await dashboardQuery.refetch();
-      setNotice('Wallet converted to USD. Your withdrawal amount will now be entered in USD.');
-    } catch (conversionError) {
-      setError(messageOf(conversionError));
-      setConfirmWalletConversion(false);
-      await Promise.all([dashboardQuery.refetch(), exchangeRatesQuery.refetch()]);
-    }
-  }
-
   async function continueToSecurity() {
     setError('');
     setNotice('');
@@ -338,10 +307,18 @@ export default function Withdraw() {
       setError('Wait for the wallet currency to be confirmed before continuing.');
       return;
     }
+    if (!usdWalletReady) {
+      setError('A USD wallet is required before you can request a withdrawal.');
+      return;
+    }
     if (dashboardQuery.isError || dashboardQuery.isFetching) {
       setError(dashboardQuery.isError
         ? 'Available balance could not be loaded. Retry before continuing.'
         : 'Please wait while the available balance is refreshed.');
+      return;
+    }
+    if (fee == null || minimumPayoutForValidation == null) {
+      setError('Withdrawal terms are not available yet. Refresh your wallet details and try again.');
       return;
     }
     if (amountNumber == null || !withdrawalCurrency) {
@@ -372,18 +349,24 @@ export default function Withdraw() {
       setError('Wait for the wallet currency to be confirmed before continuing.');
       return;
     }
+    if (!usdWalletReady) {
+      setError('A USD wallet is required before you can request a withdrawal.');
+      return;
+    }
     if (dashboardQuery.isError || dashboardQuery.isFetching) {
       setError(dashboardQuery.isError
         ? 'Available balance could not be loaded. Retry before continuing.'
         : 'Please wait while the available balance is refreshed.');
       return;
     }
-    const validAmount = parseWithdrawalAmount(
-      amount,
-      availableBalance,
-      fee ?? 0,
-      minimumPayoutForValidation,
-    );
+    const validAmount = fee == null || minimumPayoutForValidation == null
+      ? null
+      : parseWithdrawalAmount(amount, availableBalance, fee, minimumPayoutForValidation);
+    if (fee == null || minimumPayoutForValidation == null) {
+      setError('Withdrawal terms are not available yet. Refresh your wallet details and try again.');
+      setStage('form');
+      return;
+    }
     if (validAmount == null || !withdrawalCurrency || !bankName.trim() || !accountHolder.trim() || !accountNumber.trim()) {
       setError('Enter a payout that meets the minimum shown above and fits the available balance after the fee.');
       setStage('form');
@@ -404,7 +387,7 @@ export default function Withdraw() {
           branch,
         }, saveBankDetails, purpose, withdrawalCurrency),
       }));
-      const withdrawal = record(response.data);
+      const withdrawal = withSubmittedWithdrawalBreakdown(record(response.data), validAmount, fee);
       setConfirmation(withdrawal);
       setSuccessFeedbackVisible(true);
       setSelectedWithdrawalId(first(withdrawal, ['id', 'reference', 'withdraw_id']));
@@ -448,62 +431,51 @@ export default function Withdraw() {
     {dashboardQuery.isError && availableBalance == null
       ? <ErrorState message="Withdrawable balance could not be loaded." error={dashboardQuery.error} onRetry={() => void dashboardQuery.refetch()} />
       : null}
-    {!dashboardQuery.isLoading && !dashboardQuery.isError && availableBalance == null
+    {!dashboardQuery.isLoading && !dashboardQuery.isError && usdWalletReady && availableBalance == null
       ? <ErrorState message="Available balance was not returned by OG Exports." onRetry={() => void dashboardQuery.refetch()} />
       : null}
     {stage === 'overview' ? <>
-      {withdrawalCurrency && withdrawalCurrency !== 'USD' ? <Card testID="withdraw-convert-wallet-card" style={{ borderColor: colors.primary, borderWidth: 1 }}>
-        <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Convert wallet to USD</Text>
+      {!currencyCheckLoading && !dashboardQuery.isError && !usdWalletReady ? <Card testID="withdraw-usd-wallet-pending" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name="shield" size={17} color={colors.primary} />
+          </View>
+          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700', flex: 1 }}>Withdrawals are currently unavailable</Text>
+        </View>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 6 }}>
-          Your wallet is currently in {withdrawalCurrency}. Review the current conversion estimate before changing the wallet balance and future withdrawal currency to USD.
+          Your wallet must be confirmed in USD before you can submit a withdrawal. Your balance is protected and hidden until the conversion is recorded.
         </Text>
-        <DetailRow label={`Current balance (${withdrawalCurrency})`} value={availableBalance == null ? 'Unavailable' : money(availableBalance, withdrawalCurrency)} />
-        <DetailRow label="Estimated USD balance" value={conversionPreviewUsd == null ? 'Rate unavailable' : money(conversionPreviewUsd, 'USD')} />
-        <DetailRow
-          label="Exchange rate"
-          value={expectedExchangeRate == null ? 'Unavailable' : `1 ${withdrawalCurrency} = ${money(expectedExchangeRate, 'USD')}`}
-        />
-        {exchangeRatesQuery.isError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 11, marginTop: 6 }}>Exchange rates could not be loaded. Retry before converting.</Text> : null}
-        {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 11, lineHeight: 16, marginTop: 7 }}>{error}</Text> : null}
-        <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 7 }}>
-          Conversion is recorded by OG Exports at confirmation. Historical transactions keep their original currency. Wallets with reserved or unresolved transactions cannot be converted.
-        </Text>
-        <View style={{ marginTop: 12 }}>
-          <Action
-            title="Review conversion"
-            icon="refresh-cw"
-            loading={convertWallet.isPending}
-            disabled={currencyCheckLoading || exchangeRatesQuery.isLoading || exchangeRatesQuery.isError || conversionPreviewUsd == null || expectedExchangeRate == null || appPreferences.isSaving}
-            onPress={() => setConfirmWalletConversion(true)}
-          />
+        <View style={{ flexDirection: 'row', gap: 9, marginTop: 12 }}>
+          <View style={{ flex: 1 }}><Action title="Refresh status" icon="refresh-cw" loading={dashboardQuery.isFetching} onPress={() => void dashboardQuery.refetch()} /></View>
+          <View style={{ flex: 1 }}><Action title="Contact Support" icon="message-circle" secondary onPress={() => router.push('/account/messages' as never)} /></View>
         </View>
       </Card> : null}
       {notice ? <Text style={{ color: colors.primary, fontSize: 12, lineHeight: 18 }}>{notice}</Text> : null}
       {currencyCheckLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Confirming the wallet currency…</Text></Card> : null}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      {usdWalletReady ? <View style={{ flexDirection: 'row', gap: 10 }}>
         <Card style={{ flex: 1, borderTopWidth: 3, borderTopColor: colors.border }}>
           <Text style={{ color: colors.mutedForeground, fontSize: 11, fontWeight: '600' }}>Available balance</Text>
           <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', marginTop: 7 }}>
-            {availableBalance == null ? 'Unavailable' : money(availableBalance, withdrawalCurrency || 'USD')}
+            {availableBalance == null ? 'Unavailable' : money(availableBalance, 'USD')}
           </Text>
         </Card>
         <Card style={{ flex: 1, borderTopWidth: 3, borderTopColor: colors.primary }}>
           <Text style={{ color: colors.mutedForeground, fontSize: 11, fontWeight: '600' }}>Withdrawable balance</Text>
           <Text style={{ color: colors.primary, fontSize: 19, fontWeight: '700', marginTop: 7 }}>
-            {availableBalance == null ? 'Unavailable' : money(availableBalance, withdrawalCurrency || 'USD')}
+            {availableBalance == null ? 'Unavailable' : money(availableBalance, 'USD')}
           </Text>
         </Card>
-      </View>
-      <Card>
+      </View> : null}
+      {usdWalletReady ? <Card>
         <Text style={{ color: colors.foreground, fontWeight: '700', marginBottom: 3 }}>Withdrawal limits</Text>
-        <DetailRow label="Minimum withdrawal" value={money(minimumWithdrawalUsd, 'USD')} />
-      </Card>
+        <DetailRow label="Minimum withdrawal" value={money(minimumPayoutForValidation, 'USD')} />
+      </Card> : null}
       {availableBalance != null && minimumWithdrawalAmount != null && availableBalance < minimumWithdrawalAmount
         ? <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17 }}>
             Available balance is below the minimum payout.
           </Text>
         : null}
-      <Card testID="withdraw-processing-info">
+      {usdWalletReady ? <Card testID="withdraw-processing-info">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 }}>
           <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
             <Feather name="clock" size={15} color={colors.primary} />
@@ -511,41 +483,53 @@ export default function Withdraw() {
           <Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 14 }}>Processing information</Text>
         </View>
         <DetailRow label="Processing time" value={processingTime || 'Not provided'} />
+        <DetailRow label="Withdrawal fee" value={fee == null ? 'Unavailable' : money(fee, 'USD')} />
         <DetailRow label="Tax treatment" value={taxTreatment || 'Not specified'} />
-        <DetailRow label="Wallet currency" value={currencyCheckLoading ? 'Checking…' : withdrawalCurrency || 'Not provided'} />
-      </Card>
+        <DetailRow label="Wallet currency" value={currencyCheckLoading ? 'Checking…' : usdWalletReady ? 'USD' : 'USD conversion pending'} />
+      </Card> : null}
       {pendingBalance != null && pendingBalance > 0 ? <Card>
-        <DetailRow label="Pending withdrawals reserved" value={money(pendingBalance, withdrawalCurrency || 'USD')} />
+        <DetailRow label="Pending withdrawals reserved" value={money(pendingBalance, 'USD')} />
         <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 6 }}>
           Pending requests are reserved funds, not completed wallet movements.
         </Text>
       </Card> : null}
-      <Card>
-        {withdrawalCurrency !== 'USD' ? <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginBottom: 9 }}>Convert the wallet to USD before starting a USD withdrawal.</Text> : null}
+      {usdWalletReady ? <Card>
         <Action
           title="Proceed to Withdraw"
           icon="arrow-right"
-          disabled={currencyCheckLoading || dashboardQuery.isError || !withdrawalCurrency || withdrawalCurrency !== 'USD'}
+          disabled={currencyCheckLoading || dashboardQuery.isError || !usdWalletReady}
           onPress={() => { setError(''); setNotice(''); setBankDetailsTouched(false); setStage('form'); }}
         />
-      </Card>
-      <ConfirmationSheet
-        visible={confirmWalletConversion}
-        title="Confirm wallet conversion"
-        body={conversionPreviewUsd == null || availableBalance == null
-          ? 'The current conversion quote is unavailable. Refresh exchange rates and try again.'
-          : `Convert ${money(availableBalance, withdrawalCurrency)} to an estimated ${money(conversionPreviewUsd, 'USD')} using the displayed rate? The server will recheck the quote. If it has changed, you will need to review and confirm again.`}
-        confirmLabel="Convert to USD"
-        loading={convertWallet.isPending}
-        onConfirm={() => void convertWalletToUsd()}
-        onCancel={() => setConfirmWalletConversion(false)}
-        testID="confirm-wallet-usd-conversion"
-      />
+      </Card> : null}
     </> : null}
 
-    {stage === 'form' ? <Card>
+    {stage === 'form' && !usdWalletReady ? <Card testID="withdraw-form-currency-blocked">
+      <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700' }}>
+        {currencyCheckLoading ? 'Confirming wallet currency' : 'USD wallet required'}
+      </Text>
+      <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 6 }}>
+        {currencyCheckLoading
+          ? 'Please wait while OG Exports confirms your wallet currency.'
+          : 'The withdrawal form is locked until OG Exports confirms and records your wallet conversion.'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 9, marginTop: 12 }}>
+        <View style={{ flex: 1 }}><Action title="Back" secondary onPress={() => setStage('overview')} /></View>
+        <View style={{ flex: 1 }}><Action title="Refresh status" icon="refresh-cw" loading={dashboardQuery.isFetching} onPress={() => void dashboardQuery.refetch()} /></View>
+      </View>
+      {!currencyCheckLoading ? <View style={{ marginTop: 9 }}>
+        <Action title="Contact Support" icon="message-circle" secondary onPress={() => router.push('/account/messages' as never)} />
+      </View> : null}
+    </Card> : null}
+
+    {stage === 'form' && usdWalletReady ? <Card>
       <Section title="Bank Details & Amount" />
       {currencyCheckLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Confirming the wallet currency…</Text></Card> : null}
+      {!currencyCheckLoading && !usdWalletReady ? <Card testID="withdraw-usd-wallet-required">
+        <Text style={{ color: colors.foreground, fontWeight: '700' }}>USD wallet required</Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
+          This withdrawal cannot continue until your app wallet has been converted to USD.
+        </Text>
+      </Card> : null}
       {profileQuery.isError ? <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginBottom: 8 }}>
         Saved bank details could not be loaded. You can still enter them below.
       </Text> : null}
@@ -570,18 +554,18 @@ export default function Withdraw() {
           }
         }}
       />
-      {!dashboardQuery.isError && (withdrawalCurrency || currencyCheckLoading) ? <Field
-        label={`Withdrawal amount (${withdrawalCurrency || 'checking currency'})`}
+      {!dashboardQuery.isError && usdWalletReady ? <Field
+        label="Withdrawal amount"
         value={amount}
         onChangeText={value => { setAmount(value); setError(''); }}
         placeholder="0.00"
         keyboardType="decimal-pad"
         autoCapitalize="none"
-        editable={!currencyCheckLoading && !appPreferences.isSaving && Boolean(withdrawalCurrency)}
+        editable={!currencyCheckLoading && !appPreferences.isSaving}
       /> : null}
-      {!currencyCheckLoading && !dashboardQuery.isError && withdrawalCurrency ? <>
-        <DetailRow label="Wallet currency" value={withdrawalCurrency} />
-        <DetailRow label="Minimum withdrawal" value={money(minimumWithdrawalUsd, 'USD')} />
+      {!currencyCheckLoading && !dashboardQuery.isError && usdWalletReady ? <>
+        <DetailRow label="Wallet currency" value="USD" />
+        <DetailRow label="Minimum withdrawal" value={money(minimumPayoutForValidation, 'USD')} />
         {amount.trim() && amountNumber == null ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 11, lineHeight: 16, marginTop: 3 }}>
           {amountBelowMinimum
             ? 'Payout must meet the minimum withdrawal shown above.'
@@ -589,14 +573,14 @@ export default function Withdraw() {
         </Text> : null}
         <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 4, marginBottom: 12 }}>
           <Text>Maximum payout after fee:</Text>
-          <Text> {maxPayout == null ? 'Unavailable' : money(maxPayout, withdrawalCurrency)}</Text>
+          <Text> {maxPayout == null ? 'Unavailable' : money(maxPayout, 'USD')}</Text>
         </Text>
         <DetailRow
           label="Withdrawal fee"
-          value={feeUsd != null ? money(feeUsd, 'USD') : fee != null ? money(fee, feeCurrency) : 'Unavailable'}
+          value={fee != null ? money(fee, 'USD') : 'Unavailable'}
         />
         {amountNumber != null && fee != null
-          ? <DetailRow label="Total wallet debit" value={money(amountNumber + fee, withdrawalCurrency)} />
+          ? <DetailRow label="Total wallet debit" value={money(amountNumber + fee, 'USD')} />
           : null}
       </> : null}
       <Field label="Bank name *" value={bankName} onChangeText={value => { setBankDetailsTouched(true); setAutoFillBank(false); setBankName(value); setError(''); }} placeholder="Bank name" autoCapitalize="words" maxLength={255} />
@@ -637,7 +621,7 @@ export default function Withdraw() {
             title="Continue to Security"
             icon="arrow-right"
             loading={sendOtp.isPending}
-            disabled={currencyCheckLoading || dashboardQuery.isError || !withdrawalCurrency}
+            disabled={currencyCheckLoading || dashboardQuery.isError || !usdWalletReady}
             onPress={() => void continueToSecurity()}
           />
         </View>
@@ -650,7 +634,7 @@ export default function Withdraw() {
       <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginBottom: 14 }}>
         {otpEmail ? <><Text>Code sent to</Text><Text> {otpEmail}</Text></> : 'Enter the six-digit code sent to your registered email.'}
       </Text>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, marginBottom: 14 }}>
+      <View style={{ borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', borderRadius: 14, padding: 14, marginBottom: 14 }}><GlassLayers />
         <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>OTP verification</Text>
         <Field
           label="Six-digit email code"
@@ -673,7 +657,7 @@ export default function Withdraw() {
           <Text>Resend available in</Text><Text> {otpCooldown}s</Text>
         </Text> : null}
       </View>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <View style={{ borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', borderRadius: 14, padding: 14, marginBottom: 12 }}><GlassLayers />
         <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>Transaction password</Text>
         <TransactionPasswordEntryField onValueChange={updateTransactionPassword} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
@@ -701,7 +685,7 @@ export default function Withdraw() {
             title="Verify & Continue"
             icon="arrow-right"
             loading={create.isPending}
-            disabled={otp.length !== 6 || !hasTransactionPasswordInput || currencyCheckLoading}
+            disabled={otp.length !== 6 || !hasTransactionPasswordInput || currencyCheckLoading || !usdWalletReady}
             onPress={() => void submit()}
           />
         </View>
@@ -721,23 +705,43 @@ export default function Withdraw() {
       />
       <DetailRow
         label="Withdrawal fee"
-        value={readAmount(confirmation, ['fee_usd', 'withdrawal_fee_usd']) != null
-          ? money(readAmount(confirmation, ['fee_usd', 'withdrawal_fee_usd']), 'USD')
-          : readAmount(confirmation, ['fee', 'withdrawal_fee']) != null
-            ? money(readAmount(confirmation, ['fee', 'withdrawal_fee']), first(confirmation, ['currency'], withdrawalCurrency || 'USD'))
+        value={readAmount(confirmation, ['fee', 'withdrawal_fee']) != null
+          ? money(readAmount(confirmation, ['fee', 'withdrawal_fee']), first(confirmation, ['fee_currency', 'currency', 'wallet_currency'], withdrawalCurrency || 'USD'))
+          : first(confirmation, ['currency', 'wallet_currency'], withdrawalCurrency) === 'USD'
+            && readAmount(confirmation, ['fee_usd', 'withdrawal_fee_usd']) != null
+            ? money(readAmount(confirmation, ['fee_usd', 'withdrawal_fee_usd']), 'USD')
             : 'Unavailable'}
       />
-      <DetailRow
-        label="Total wallet debit"
-        value={money(readAmount(confirmation, ['total_debit']), first(confirmation, ['currency'], withdrawalCurrency || 'USD'))}
-      />
+      <View
+        testID="withdraw-total-debit"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          marginTop: 10,
+          paddingHorizontal: 13,
+          paddingVertical: 13,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.glassBorder,
+          backgroundColor: colors.glassFill,
+          overflow: 'hidden',
+        }}
+      >
+        <GlassLayers />
+        <Text style={{ color: colors.mutedForeground, fontSize: 13, fontWeight: '700', flex: 1 }}>Total wallet debit</Text>
+        <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: '800', textAlign: 'right' }}>
+          {money(readAmount(confirmation, ['total_debit', 'total_debit_usd']), first(confirmation, ['currency'], withdrawalCurrency || 'USD'))}
+        </Text>
+      </View>
       <DetailRow label="Processing time" value={first(confirmation, ['estimated_processing_time'], processingTime || 'Not provided')} />
       <WithdrawalProgress withdrawal={confirmation} />
       {notice ? <Text style={{ color: colors.primary, lineHeight: 19, marginTop: 10 }}>{notice}</Text> : null}
       {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 10 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 12 }}>
         <Action
-          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
           icon="download"
           loading={receiptBusy}
           disabled={receiptBusy}
@@ -775,7 +779,8 @@ export default function Withdraw() {
       const selected = id === selectedWithdrawalId;
       return <Pressable key={id} accessibilityRole="button" accessibilityLabel="Open withdrawal details" accessibilityState={{ selected }} onPress={() => {
         if (/^\d+$/.test(detailId)) {
-          router.push({ pathname: '/account/transaction/[id]', params: { id: detailId, kind: 'withdrawal' } });
+          rememberFinancialDetail(first(record(user), ['id']), 'withdrawal', detailId, item);
+          router.push({ pathname: '/account/transaction/[id]', params: { id: detailId, kind: 'withdrawal', page: '1' } });
           return;
         }
         setSelectedWithdrawalId(selected ? '' : id);
@@ -793,6 +798,13 @@ export default function Withdraw() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination
+      pageInfo={withdrawalPageInfo}
+      loading={historyQuery.isFetching}
+      onPageChange={setHistoryPage}
+      label="withdrawals"
+      testID="withdrawal-history-pagination"
+    />
     {historySelection && stage !== 'submitted' ? <Card style={{ borderColor: colors.primary }}>
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Withdrawal record</Text>
       <DetailRow label="Server reference" value={first(historySelection, ['withdraw_id', 'reference'], 'Not provided')} />
@@ -819,7 +831,7 @@ export default function Withdraw() {
       {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 8 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 10 }}>
         <Action
-          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
           icon="download"
           loading={receiptBusy}
           disabled={receiptBusy}

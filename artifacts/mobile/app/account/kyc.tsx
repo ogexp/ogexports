@@ -16,35 +16,8 @@ import { INVESTOR_DOCUMENT_MIME_TYPES } from '@/lib/upload-rules';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getInvestorKycStatus } from '@/lib/kyc';
-import { getInvestorKycFlowState } from '@/lib/kyc-flow-state';
+import { getInvestorKycFlowState, shouldShowKycSubmitAction } from '@/lib/kyc-flow-state';
 import { MotionProgress, motionHaptic } from '@/lib/motion';
-
-const FALLBACK_KYC_STEPS: Record<string, unknown>[] = [
-  {
-    key: 'passport_id',
-    doc_type: 'passport_id',
-    label: 'Passport / National ID',
-    desc: 'Government-issued ID (CNIC, Passport, or National ID)',
-    status: 'pending',
-    document: null,
-  },
-  {
-    key: 'proof_of_address',
-    doc_type: 'proof_of_address',
-    label: 'Proof of Address',
-    desc: 'Utility bill, bank statement, or official letter (last 3 months)',
-    status: 'pending',
-    document: null,
-  },
-  {
-    key: 'tax_certificate',
-    doc_type: 'tax_certificate',
-    label: 'Tax Certificate / NTN',
-    desc: 'Tax certificate, NTN, or equivalent tax registration',
-    status: 'pending',
-    document: null,
-  },
-];
 
 const documentLabels: Record<string, string> = {
   passport: 'Passport',
@@ -82,7 +55,7 @@ export default function Kyc() {
   const profile = unwrap(query.data);
   const kyc = record(profile.kyc);
   const serverSteps = list(kyc.steps);
-  const steps = serverSteps.length ? serverSteps : FALLBACK_KYC_STEPS;
+  const steps = serverSteps;
   const personal = record(profile.personal);
   const address = record(profile.address);
   const flatStreetAddress = typeof profile.address === 'string' ? profile.address : first(profile, ['street']);
@@ -93,6 +66,9 @@ export default function Kyc() {
   const status = query.isLoading ? 'Loading' : getInvestorKycStatus(profile);
   const isVerified = status === 'Verified';
   const isUnderReview = status === 'Under Review';
+  const [hasSubmittedForReview, setHasSubmittedForReview] = useState(false);
+  const previousKycStatus = useRef(status);
+  const canSubmitForReview = shouldShowKycSubmitAction(status, hasSubmittedForReview);
   const requiresUpdate = status === 'Action Required' || status === 'Rejected';
   const savedPersonalDetails = Boolean(
     (first(personal, ['name', 'full_name']) || first(profile, ['name', 'full_name']))
@@ -141,6 +117,15 @@ export default function Kyc() {
   const [notice, setNotice] = useState('');
   const [documentPicking, setDocumentPicking] = useState(false);
   const [uploadingDocumentType, setUploadingDocumentType] = useState<string | null>(null);
+
+  useEffect(() => {
+    const wasUnderReview = previousKycStatus.current === 'Under Review';
+    const nowNeedsInvestorAction = status === 'Action Required' || status === 'Rejected';
+    previousKycStatus.current = status;
+    if (hasSubmittedForReview && wasUnderReview && nowNeedsInvestorAction) {
+      setHasSubmittedForReview(false);
+    }
+  }, [hasSubmittedForReview, status]);
 
   useEffect(() => {
     if (!query.data) return;
@@ -235,6 +220,7 @@ export default function Kyc() {
   }
 
   async function submitApplication() {
+    if (!canSubmitForReview || submitKyc.isPending || updateProfile.isPending) return;
     setError('');
     setNotice('');
     const normalizedDob = dob.trim();
@@ -293,6 +279,7 @@ export default function Kyc() {
           documents,
         },
       }));
+      setHasSubmittedForReview(true);
       setNotice(first(result, ['message'], 'Your application was submitted to OG Exports.'));
       await query.refetch();
     } catch (err) {
@@ -366,7 +353,7 @@ export default function Kyc() {
         </Card>;
       })}
       {!query.isLoading && requirements.length === 0 ? <Card><Text style={{ color: colors.mutedForeground, lineHeight: 20 }}>No {title.toLowerCase()} requirements are available from OG Exports right now.</Text></Card> : null}
-      <Card>
+      {canSubmitForReview ? <Card>
         <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginBottom: 12 }}>Upload a clear copy for every required document. PDF and image files up to 10 MB are supported.</Text>
         <Action
           title="Submit for review"
@@ -376,7 +363,7 @@ export default function Kyc() {
           testID="button-submit-kyc-for-review"
           onPress={() => void submitApplication()}
         />
-      </Card>
+      </Card> : null}
       <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginBottom: 12 }}>Uploaded files are attached to the investor application. Their verification status is controlled by OG Exports.</Text>
     </>;
   }
@@ -512,6 +499,12 @@ export default function Kyc() {
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>{status === 'Rejected' ? 'Application rejected' : 'Update requested'}</Text>
         <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginTop: 6 }}>{statusMessage}</Text>
       </Card> : null}
+      {!steps.length ? <Card testID="kyc-server-requirements-unavailable">
+        <Text style={{ color: colors.foreground, fontWeight: '700' }}>Document requirements unavailable</Text>
+        <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginTop: 5 }}>
+          OG Exports has not returned your document requirements. No default documents are assumed; refresh later or contact support before submitting.
+        </Text>
+      </Card> : null}
 
       {step === 1 ? <Card>
         <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700', marginBottom: 4 }}>Step 1 · Personal information</Text>
@@ -523,7 +516,7 @@ export default function Kyc() {
         <Field label="Full legal name (required)" value={name} onChangeText={setName} placeholder="As shown on your identity document" autoCapitalize="words" />
         <Field label="Phone number (optional)" value={phone} onChangeText={setPhone} placeholder="+1 555 000 0000" keyboardType="phone-pad" />
         <DateOfBirthPicker label="Date of birth (required)" value={dob} onChange={setDob} />
-        <Field label="Nationality (required)" value={nationality} onChangeText={setNationality} placeholder="Nationality" autoCapitalize="words" />
+        <CountryPicker label="Nationality (required)" value={nationality} onChange={setNationality} placeholder="Select nationality" selectionType="nationality" testID="kyc-nationality" />
         <CountryPicker label="Country of residence (required)" value={country} onChange={setCountry} placeholder="Select country" />
         <Field label="City (required)" value={city} onChangeText={setCity} placeholder="City" autoCapitalize="words" />
         <Field label="Street address (required)" value={streetAddress} onChangeText={setStreetAddress} placeholder="Street address" multiline />
@@ -541,7 +534,7 @@ export default function Kyc() {
         {renderApplicationSummary('Review your information')}
         <Card>
           <Text style={{ color: colors.mutedForeground, lineHeight: 20, marginBottom: 14 }}>Submitting sends these details and documents to OG Exports. Approval is not automatic; this app will show Verified only after the investor server confirms it.</Text>
-          <Action title="Submit for review" icon="send" loading={submitKyc.isPending || updateProfile.isPending} disabled={!savedPersonalDetails || !steps.length || steps.some(item => !first(record(item.document), ['path']))} onPress={() => void submitApplication()} />
+          {canSubmitForReview ? <Action title="Submit for review" icon="send" loading={submitKyc.isPending || updateProfile.isPending} disabled={!savedPersonalDetails || !steps.length || steps.some(item => !first(record(item.document), ['path']))} onPress={() => void submitApplication()} /> : null}
           <View style={{ marginTop: 10 }}><Action title="Back to documents" secondary onPress={() => setStep(2)} /></View>
         </Card>
       </> : null}

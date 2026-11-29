@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -13,14 +14,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resolvePostAuthHref } from '@/lib/post-auth-route';
 import { authenticateWithBiometrics, getBiometricInfo, type BiometricInfo } from '@/lib/biometrics';
 import { MotionReveal, motionHaptic } from '@/lib/motion';
-import { normalizeAuthResponse, readTwoFactorLoginChallenge } from '@/lib/auth-response';
+import { normalizeAuthResponse, readEmailVerificationChallenge, readTwoFactorLoginChallenge } from '@/lib/auth-response';
+import { RouteBrandBackdrop } from "@/components/GlassSurface";
 
 export default function Login() {
   const { apiOrigin, token, biometricEnabled, acceptSession, setChallenge, unlockApp } = useAuth();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const login = useInvestorMobileLogin();
+  const login = useInvestorMobileLogin({ request: { timeoutMs: 20000, responseType: 'json' } });
   const postAuthPath = Array.isArray(returnTo) ? returnTo[0] : returnTo;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,10 +43,18 @@ export default function Login() {
     return () => { active = false; };
   }, [hasSavedBiometricSession]);
 
+  function openEmailVerification(response: unknown): boolean {
+    const challenge = readEmailVerificationChallenge(response);
+    if (!challenge) return false;
+    setChallenge({ ...challenge, mode: 'email', ...(postAuthPath ? { returnTo: postAuthPath } : {}) });
+    router.push('/(auth)/verify');
+    return true;
+  }
+
   async function submit() {
     setError('');
     if (!apiOrigin) {
-      setError('The investor API server is not configured for this build. Set EXPO_PUBLIC_API_BASE_URL before signing in.');
+      setError('The investor service is not configured for this app. Contact OG Exports support.');
       return;
     }
     try {
@@ -65,21 +75,12 @@ export default function Login() {
         return;
       }
       const user = record(result.user);
+      if (openEmailVerification(response)) return;
       if (typeof result.token !== 'string') throw new Error('The server response did not include a session token.');
       await acceptSession(result.token, user);
       router.replace(resolvePostAuthHref(returnTo));
     } catch (err) {
-      const payload = normalizeAuthResponse(record(err).data);
-      if (payload.requires_email_verification === true && typeof payload.email === 'string') {
-        setChallenge({
-          email: payload.email,
-          mode: 'email',
-          message: typeof payload.message === 'string' ? payload.message : '',
-          ...(postAuthPath ? { returnTo: postAuthPath } : {}),
-        });
-        router.push('/(auth)/verify');
-        return;
-      }
+      if (openEmailVerification(record(err).data)) return;
       motionHaptic('error');
       setError(messageOf(err));
     }
@@ -116,13 +117,11 @@ export default function Login() {
   }
 
   return (
-    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: colors.background }} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ flexGrow: 1, paddingTop: Platform.OS === 'ios' ? insets.top : insets.top + 18, paddingBottom: insets.bottom + 24, paddingHorizontal: 22, justifyContent: 'center' }} bottomOffset={72} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: colors.background }}><RouteBrandBackdrop /><KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ flexGrow: 1, paddingTop: Platform.OS === 'ios' ? insets.top : insets.top + 18, paddingBottom: insets.bottom + 24, paddingHorizontal: 22, justifyContent: 'center' }} bottomOffset={72} keyboardShouldPersistTaps="handled">
       <MotionReveal>
       <View style={{ alignItems: 'center', marginBottom: 22 }}>
-        <Image source={require('../../assets/images/og-logo.png')} resizeMode="contain" style={{ width: 112, height: 82 }} />
-        <Text style={{ color: colors.primary, fontSize: 25, fontWeight: '700', marginTop: 18 }}>OG Exports</Text>
-        <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 7 }}>Global Trade. Digital Investment.</Text>
-        <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 5 }}>Sign in to your investor account.</Text>
+        <AuthBrandHeader />
+        <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 19, marginTop: 12, textAlign: 'center' }}>Sign in to your investor account.</Text>
       </View>
       <Card>
         <Field label="Email address" value={email} onChangeText={value => { setEmail(value); setError(''); }} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" />
@@ -159,7 +158,7 @@ export default function Login() {
                 color={biometricInfo?.available ? colors.primary : colors.mutedForeground}
               />}
         </Pressable> : null}
-        <Pressable onPress={() => router.push('/(auth)/forgot-password')} style={{ alignSelf: 'center', padding: 14 }}><Text style={{ color: colors.primary, fontWeight: '600' }}>Forgot password?</Text></Pressable>
+        <Pressable onPress={() => router.push('/forgot-password')} style={{ alignSelf: 'center', padding: 14 }}><Text style={{ color: colors.primary, fontWeight: '600' }}>Forgot password?</Text></Pressable>
       </Card>
       </MotionReveal>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5 }}>
@@ -168,9 +167,9 @@ export default function Login() {
       </View>
       <View style={{ alignItems: 'center', marginTop: 22 }}>
         <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
-          {apiOrigin ? 'Protected by secure, token-based sign-in' : 'Sign-in is ready when the investor API is configured for this build.'}
+          {apiOrigin ? 'Protected by secure, token-based sign-in' : 'The app connection is not ready. Contact OG Exports support.'}
         </Text>
       </View>
-    </KeyboardAwareScrollViewCompat>
+    </KeyboardAwareScrollViewCompat></View>
   );
 }

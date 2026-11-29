@@ -5,31 +5,36 @@ import { LocalizedText as Text } from '@/components/LocalizedText';
 import { Card, Section } from '@/components/InvestorUI';
 import { amount, first, record, type Json } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
-import { resolveTradeProgress, TRADE_STAGES } from '@/lib/trade-progress';
+import { resolveTradeProgress, TRADE_STAGE_COLOR_TOKENS, TRADE_STAGES } from '@/lib/trade-progress';
 import { MotionProgress, MotionReveal } from '@/lib/motion';
 
 type Props = {
   stageUpdates: Json[];
   projectStatus?: string;
+  currentStage?: string;
   periodProgress?: Json | null;
   showPeriod?: boolean;
   title?: string;
+  variant?: 'default' | 'opportunity';
 };
 
-function eventDate(value: string): string {
+function eventDate(value: string, includeTime = true): string {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  if (Number.isNaN(date.getTime())) return value;
+  return includeTime
+    ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
 export function TradeProgressCard({
   stageUpdates,
   projectStatus = '',
+  currentStage = '',
   periodProgress,
   showPeriod = true,
   title = 'Trade Progress',
+  variant = 'default',
 }: Props) {
   const colors = useColors();
   const stageRecords = stageUpdates.map(rawUpdate => {
@@ -42,7 +47,7 @@ export function TradeProgressCard({
       created_at: first(update, ['created_at']),
     };
   });
-  const { latestByStage, completedCount } = resolveTradeProgress(stageRecords, projectStatus);
+  const { latestByStage, completedCount } = resolveTradeProgress(stageRecords, projectStatus, currentStage);
   const progress = record(periodProgress);
   const elapsedDays = amount(progress, ['days_elapsed']);
   const totalDays = amount(progress, ['total_days']);
@@ -73,8 +78,15 @@ export function TradeProgressCard({
           const completed = update?.status === 'completed';
           const inProgress = update?.status === 'in_progress';
           const notStarted = update?.status === 'not_started';
-          const markerColor = completed ? colors.statusSuccess : inProgress ? colors.primary : colors.border;
+          const stageColor = colors[TRADE_STAGE_COLOR_TOKENS[stage.key]];
+          const completedColor = stageColor;
+          const inProgressColor = stageColor;
+          const markerColor = completed ? completedColor : inProgress ? inProgressColor : colors.border;
           const statusLabel = update?.statusLabel ?? 'No admin update yet.';
+          const updateDate = update?.occurredAt
+            ? eventDate(update.occurredAt, variant !== 'opportunity')
+            : '';
+          const rowStatusColor = completed ? completedColor : inProgress ? inProgressColor : colors.mutedForeground;
 
           return <MotionReveal key={`${stage.key}-${statusLabel}`} style={{ flexDirection: 'row', gap: 12, minHeight: index === TRADE_STAGES.length - 1 ? 58 : 75 }}>
             <View style={{ width: 25, alignItems: 'center' }}>
@@ -86,13 +98,13 @@ export function TradeProgressCard({
                 justifyContent: 'center',
                 borderWidth: completed || inProgress ? 0 : 1.5,
                 borderColor: markerColor,
-                backgroundColor: completed ? colors.statusSuccess : inProgress ? colors.primary : colors.secondary,
+                backgroundColor: completed || inProgress ? markerColor : colors.secondary,
               }}>
                 {completed ? <Feather name="check" size={13} color={colors.primaryForeground} /> : null}
                 {inProgress ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primaryForeground }} /> : null}
               </View>
               {index < TRADE_STAGES.length - 1
-                ? <View style={{ width: 1, flex: 1, marginTop: 4, backgroundColor: colors.border }} />
+                ? <View style={{ width: 1.5, flex: 1, marginTop: 4, backgroundColor: completed ? completedColor : colors.border }} />
                 : null}
             </View>
             <View style={{ flex: 1, paddingBottom: 13 }}>
@@ -100,19 +112,30 @@ export function TradeProgressCard({
                 <Text style={{ flex: 1, color: colors.foreground, fontSize: 12, fontWeight: '700' }}>
                   {stage.label}
                 </Text>
-                <Text testID={`stage-status-${stage.key}`} style={{
-                  flexShrink: 1,
-                  color: completed ? colors.statusSuccess : inProgress ? colors.primary : colors.mutedForeground,
-                  fontSize: 10,
-                  fontWeight: completed || inProgress || notStarted ? '700' : '400',
-                  textAlign: 'right',
-                }}>
-                  {statusLabel}
-                </Text>
+                {variant === 'opportunity' && updateDate ? (
+                  <View style={{ flexShrink: 1, alignItems: 'flex-end' }}>
+                    <Text testID={`stage-status-${stage.key}`} style={{ color: rowStatusColor, fontSize: 10, fontWeight: '700', textAlign: 'right' }}>
+                      {statusLabel}
+                    </Text>
+                    <Text testID={`stage-date-${stage.key}`} style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 2, textAlign: 'right' }}>
+                      {updateDate}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text testID={`stage-status-${stage.key}`} style={{
+                    flexShrink: 1,
+                    color: rowStatusColor,
+                    fontSize: 10,
+                    fontWeight: completed || inProgress || notStarted ? '700' : '400',
+                    textAlign: 'right',
+                  }}>
+                    {statusLabel}
+                  </Text>
+                )}
               </View>
-              {update?.occurredAt
+              {variant !== 'opportunity' && updateDate
                 ? <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 3 }}>
-                    {eventDate(update.occurredAt)}
+                    {updateDate}
                   </Text>
                 : null}
               {update?.description

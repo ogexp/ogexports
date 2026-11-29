@@ -22,10 +22,10 @@ import { CountryPicker } from '@/components/CountryPicker';
 import { useAuth } from '@/context/AuthContext';
 import { first, list, messageOf, record, unwrap, type Json } from '@/lib/data';
 import { countryForApi, profileUserCountry } from '@/lib/countries';
-import { validOrigin } from '@/lib/api-config';
 import { useColors } from '@/hooks/useColors';
 import { useAppPreferences, type AppearancePreference, type DisplayCurrency } from '@/context/AppPreferencesContext';
 import { localizedAlert as Alert, translateUi } from '@/lib/strings';
+import { pushTokenSecureStoreKey } from '@/lib/push-token-key';
 import {
   NOTIFICATION_CATEGORIES,
   isNotificationPreferenceEnabled,
@@ -34,10 +34,9 @@ import {
 import { useMotion } from '@/lib/motion';
 
 const pushEnabledKey = (userId: string) => `og-investor-push-enabled:${userId}`;
-const pushTokenKey = (userId: string) => `og-investor-push-token:${userId}`;
 
 export default function Settings() {
-  const { token, user, apiOrigin, updateOrigin, updateUser, signOut } = useAuth();
+  const { token, user, updateUser, signOut } = useAuth();
   const appPreferences = useAppPreferences();
   const motion = useMotion();
   const colors = useColors();
@@ -51,7 +50,6 @@ export default function Settings() {
   const registerPushToken = useRegisterInvestorPushToken();
   const revokePushToken = useRevokeInvestorPushToken();
   const profile = unwrap(profileQuery.data);
-  const [server, setServer] = useState(apiOrigin);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('');
@@ -71,11 +69,10 @@ export default function Settings() {
     ?? '';
 
   useEffect(() => {
-    setServer(apiOrigin);
     if (profileQuery.data) {
       setNotificationPrefs(record(profile.notification_prefs));
     }
-  }, [apiOrigin, profileQuery.data]);
+  }, [profileQuery.data]);
 
   useEffect(() => {
     const account = record(user);
@@ -121,9 +118,12 @@ export default function Settings() {
     try {
       const notifications = await import('expo-notifications');
       if (Platform.OS === 'android') {
-        await notifications.setNotificationChannelAsync('default', {
-          name: 'Default',
-          importance: notifications.AndroidImportance.DEFAULT,
+        await notifications.setNotificationChannelAsync('investor-updates', {
+          name: 'Investor updates',
+          importance: notifications.AndroidImportance.HIGH,
+          sound: 'default',
+          vibrationPattern: [0, 250, 250, 250],
+          lockscreenVisibility: notifications.AndroidNotificationVisibility.PUBLIC,
         });
       }
 
@@ -155,7 +155,7 @@ export default function Settings() {
       const devicePushToken = (await notifications.getExpoPushTokenAsync({
         projectId: expoProjectId,
       })).data;
-      const secureKey = pushTokenKey(userId);
+      const secureKey = pushTokenSecureStoreKey(userId);
       await SecureStore.setItemAsync(secureKey, devicePushToken);
       try {
         await registerPushToken.mutateAsync({
@@ -191,7 +191,7 @@ export default function Settings() {
     }
     setPushBusy(true);
     try {
-      const secureKey = pushTokenKey(userId);
+      const secureKey = pushTokenSecureStoreKey(userId);
       const devicePushToken = await SecureStore.getItemAsync(secureKey);
       if (!devicePushToken) {
         throw new Error('This device has no saved push token to revoke. Sign out and back in, then enable notifications again.');
@@ -256,24 +256,12 @@ export default function Settings() {
     } catch (err) { setError(messageOf(err)); }
   }
 
-  async function changeServer() {
-    setError('');
-    if (!validOrigin(server)) {
-      setError('Enter a valid address beginning with https:// (or http:// for local development).');
-      return;
-    }
-    try {
-      await updateOrigin(server);
-      Alert.alert('Server saved', 'The app will use this investor API server.');
-    } catch (err) { setError(messageOf(err)); }
-  }
-
   async function saveAppPreference(patch: { language?: 'en' | 'ur' | 'ar'; currency?: DisplayCurrency; appearance?: AppearancePreference }) {
     setError('');
     try {
       await appPreferences.savePreferences(patch);
-    } catch (preferenceSaveError) {
-      setError(messageOf(preferenceSaveError));
+    } catch {
+      // The provider reports this beside the controls, not at the page footer.
     }
   }
 
@@ -281,8 +269,9 @@ export default function Settings() {
 
   async function signOutNow() {
     if (userId) {
+      const secureKey = pushTokenSecureStoreKey(userId);
       try {
-        const devicePushToken = await SecureStore.getItemAsync(pushTokenKey(userId));
+        const devicePushToken = await SecureStore.getItemAsync(secureKey);
         if (devicePushToken) {
           await revokePushToken.mutateAsync({ data: { expo_push_token: devicePushToken } });
         }
@@ -290,7 +279,7 @@ export default function Settings() {
         // Session revocation still prevents the server from selecting this device for future pushes.
       }
       await Promise.all([
-        SecureStore.deleteItemAsync(pushTokenKey(userId)),
+        SecureStore.deleteItemAsync(secureKey),
         AsyncStorage.removeItem(pushEnabledKey(userId)),
       ]).catch(() => undefined);
     }
@@ -326,8 +315,8 @@ export default function Settings() {
             key={language}
             testID={`language-option-${language}`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving }}
-            disabled={appPreferences.isSaving}
+            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving || appPreferences.isLoading }}
+            disabled={appPreferences.isSaving || appPreferences.isLoading}
             onPress={() => void saveAppPreference({ language })}
             style={{ paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: selected ? colors.primary : colors.border, borderRadius: 18, backgroundColor: selected ? colors.lightGreen : colors.card }}
           >
@@ -346,8 +335,8 @@ export default function Settings() {
             key={currency}
             testID={`currency-option-${currency}`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving }}
-            disabled={appPreferences.isSaving}
+            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving || appPreferences.isLoading }}
+            disabled={appPreferences.isSaving || appPreferences.isLoading}
             onPress={() => void saveAppPreference({ currency })}
             style={{ paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: selected ? colors.primary : colors.border, borderRadius: 18, backgroundColor: selected ? colors.lightGreen : colors.card }}
           >
@@ -375,8 +364,8 @@ export default function Settings() {
             key={appearance}
             testID={`appearance-option-${appearance}`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving }}
-            disabled={appPreferences.isSaving}
+            accessibilityState={{ checked: selected, disabled: appPreferences.isSaving || appPreferences.isLoading }}
+            disabled={appPreferences.isSaving || appPreferences.isLoading}
             onPress={() => void saveAppPreference({ appearance })}
             style={{ paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: selected ? colors.primary : colors.border, borderRadius: 18, backgroundColor: selected ? colors.lightGreen : colors.card }}
           >
@@ -384,7 +373,21 @@ export default function Settings() {
           </Pressable>;
         })}
       </View>
-      {appPreferences.isSaving ? <Text style={{ color: colors.mutedForeground, fontSize: 11, marginBottom: 8 }}>Saving app preferences…</Text> : null}
+      {appPreferences.isLoading ? <Text testID="app-preferences-loading" style={{ color: colors.mutedForeground, fontSize: 11, marginBottom: 8 }}>Loading app preferences…</Text>
+        : appPreferences.isSaving ? <Text style={{ color: colors.mutedForeground, fontSize: 11, marginBottom: 8 }}>Saving app preferences…</Text>
+          : appPreferences.isSyncing ? <Text testID="app-preferences-syncing" style={{ color: colors.mutedForeground, fontSize: 11, marginBottom: 8 }}>Syncing preferences with your account…</Text> : null}
+      {appPreferences.error ? <View testID="app-preferences-save-error" style={{ gap: 10, marginBottom: 12 }}>
+        <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, lineHeight: 18 }}>{appPreferences.error}</Text>
+        {appPreferences.isLoading ? <Action
+          title="Retry loading preferences" secondary
+          onPress={appPreferences.retryLoading}
+        /> : null}
+        {appPreferences.hasPendingSync ? <Action
+          title="Retry saving preferences" secondary
+          disabled={appPreferences.isSaving || appPreferences.isLoading}
+          onPress={() => void saveAppPreference({})}
+        /> : null}
+      </View> : null}
       <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14, marginTop: 2, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '600' }}>Reduce motion</Text>
@@ -461,8 +464,8 @@ export default function Settings() {
         {pushEnabled === null
           ? 'Checking this device…'
           : pushEnabled
-            ? 'This device is registered for investor updates. Turning this off revokes its server registration.'
-            : 'Optional investor updates. Device permission is requested only after you choose to enable them.'}
+            ? 'This device can show investor updates on the lock screen and in Notification Centre. Your device notification and Focus settings still apply.'
+            : 'Get wallet, investment, verification and account updates on this device, including while the app is closed. Permission is requested only after you choose to enable them.'}
       </Text>
       {!expoProjectId && !pushEnabled
         ? <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Push setup is waiting for this app’s Expo project ID. Permission will not be requested until that is configured.</Text>
@@ -488,12 +491,6 @@ export default function Settings() {
 
     <TransactionPasswordSettingsCard />
 
-    <Card>
-      <Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>Investor API server</Text>
-      <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Changing this address reconnects the app to a different OG Exports server.</Text>
-      <Field label="Server address" value={server} onChangeText={setServer} placeholder="https://api.yourcompany.com" keyboardType="default" autoCapitalize="none" />
-      <Action title="Save server address" icon="globe" secondary onPress={() => void changeServer()} />
-    </Card>
     {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, marginBottom: 12 }}>{error}</Text> : null}
     <View style={{ marginBottom: 8 }}>
       <Action title="Sign out" icon="log-out" secondary loading={logout.isPending} onPress={() => setConfirmSignOut(true)} />

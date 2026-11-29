@@ -453,6 +453,85 @@ export interface InvestorProjectInvestmentRequest {
   amount: number;
 }
 
+export interface InvestorAutoInvestSettings {
+  enabled: boolean;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  amount: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  commodity: string;
+  /**
+     * Omit to match any container size.
+     * @maxLength 80
+     * @nullable
+     */
+  container_type?: string | null;
+}
+
+export type InvestorAutoInvestCommoditiesResponseDataItem = {
+  name: string;
+};
+
+export interface InvestorAutoInvestCommoditiesResponse {
+  data: InvestorAutoInvestCommoditiesResponseDataItem[];
+}
+
+export interface AdminAutoInvestCommodity {
+  id: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  enabled: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  sort_order: number;
+}
+
+export interface AdminAutoInvestCommodityInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  enabled?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  sort_order?: number;
+}
+
+export interface AdminAutoInvestCommodityUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
+  enabled?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  sort_order?: number;
+}
+
+export interface AdminAutoInvestCommodityListResponse {
+  data: AdminAutoInvestCommodity[];
+}
+
+export interface AdminAutoInvestCommodityResponse {
+  data: AdminAutoInvestCommodity;
+}
+
 export type InvestorProjectInvestmentResponseData = {
   id: number;
   amount: number;
@@ -666,7 +745,7 @@ export interface InvestorDashboardSummary {
   total_portfolio_value: number;
   /** Confirmed profit amounts from investor distribution records with a distributed_at timestamp. */
   distributed_returns: number;
-  /** Sum of explicit pending profit credits and estimated profit on pending or active investments using each project's expected return percentage. Estimates are not realized profit and are excluded from total portfolio value. */
+  /** Sum of pending credit ledger entries explicitly typed as profit, distribution, or dividend; forecast payouts are excluded. */
   pending_distribution: number;
   /** Currency used for all financial summary amounts, matching the investor wallet currency. */
   display_currency: string;
@@ -746,16 +825,6 @@ export interface InvestorWalletResponse {
   data: InvestorWalletResponseData;
   [key: string]: unknown;
  }
-
-export interface InvestorWalletConversionRequest {
-  confirmed: true;
-  /** @minimum 0 */
-  expected_to_amount: number;
-  /** @exclusiveMinimum 0 */
-  expected_exchange_rate: number;
-  /** @nullable */
-  rates_as_of?: string | null;
-}
 
 export type InvestorWalletTransactionsResponseLinksItem = { [key: string]: unknown };
 
@@ -1020,6 +1089,37 @@ export interface PayoutProgressPushEvent {
   planned_date: string | null;
 }
 
+export interface InvestorNotificationPushEvent {
+  event_id: string;
+  /** @maxLength 255 */
+  investor_email: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  notification_id: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  type: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 1500
+     */
+  body: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  href: string;
+}
+
 /**
  * Selecting a currency converts the actual wallet balance and changes future wallet operations.
  */
@@ -1206,8 +1306,16 @@ export interface BankAccountReviewInput {
 export interface JsonObject { [key: string]: unknown }
 
 export type GetInvestorProjectsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
 status?: string;
 type?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
 per_page?: number;
 };
 
@@ -1318,6 +1426,34 @@ export type GetInvestorStatementParams = {
  * @pattern ^\d{4}-(0[1-9]|1[0-2])$
  */
 month?: string;
+};
+
+export type GetInvestorNotificationsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+per_page?: number;
+};
+
+export type GetInvestorSupportTicketsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+per_page?: number;
+/**
+ * @maxLength 100
+ */
+search?: string;
 };
 
 export type GetAdminInvestmentProjectsParams = {

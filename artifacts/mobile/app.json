@@ -2,24 +2,43 @@
   "expo": {
     "name": "OG Exports",
     "slug": "og-exports-50",
-    "version": "1.1.2",
+    "owner": "ogexp55",
+    "version": "2.1.5",
     "orientation": "portrait",
-    "icon": "./assets/images/og-logo.png",
+    "icon": "./assets/images/og-app-icon.png",
     "scheme": "mobile",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": false
+      "bundleIdentifier": "com.ogexports.app",
+      "version": "2.1.5",
+      "buildNumber": "4",
+      "supportsTablet": false,
+      "icon": "./assets/images/og-app-icon.png"
     },
     "android": {
-      "package": "com.ogexports.investor",
-      "versionCode": 2
+      "package": "com.ogexports.app",
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 5,
+      "icon": "./assets/images/og-app-icon.png",
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/og-adaptive-foreground.png",
+        "backgroundImage": "./assets/images/og-icon-background.png",
+        "backgroundColor": "#0A3335"
+      }
     },
     "web": {
-      "favicon": "./assets/images/og-logo.png"
+      "favicon": "./assets/images/og-favicon.png",
+      "output": "single"
     },
     "plugins": [
       "expo-router",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "investor-updates-v2"
+        }
+      ],
       "expo-secure-store",
       "expo-sharing",
       [
@@ -31,8 +50,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F6F2",
-          "image": "./assets/images/og-logo.png",
+          "backgroundColor": "#0A3335",
+          "image": "./assets/images/splash-transparent.png",
           "imageWidth": 220,
           "resizeMode": "contain"
         }

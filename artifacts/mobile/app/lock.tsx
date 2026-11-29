@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
+import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Action, Card, Field } from '@/components/InvestorUI';
@@ -9,6 +10,7 @@ import { resolvePostAuthHref } from '@/lib/post-auth-route';
 import { first, record } from '@/lib/data';
 import { verifyAppPin } from '@/lib/app-pin';
 import { authenticateWithBiometrics, getBiometricInfo } from '@/lib/biometrics';
+import { RouteBrandBackdrop } from "@/components/GlassSurface";
 
 export default function AppLock() {
   const { unlockApp, user, appPinEnabled, biometricEnabled } = useAuth();
@@ -91,8 +93,9 @@ export default function AppLock() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 22 }}>
+      <RouteBrandBackdrop />
       <View style={{ alignItems: 'center', marginBottom: 22 }}>
-        <Image source={require('../assets/images/og-logo.png')} resizeMode="contain" style={{ width: 116, height: 88 }} />
+        <BrandMark width={140} />
         <Text style={{ color: colors.foreground, fontSize: 25, fontWeight: '700', marginTop: 18 }}>Welcome back</Text>
         <Text style={{ color: colors.mutedForeground, marginTop: 6 }}>Unlock your OG Exports account</Text>
       </View>

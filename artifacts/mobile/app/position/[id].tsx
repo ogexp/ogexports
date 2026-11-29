@@ -21,9 +21,12 @@ import {
 } from '@/lib/financial-reference';
 import {
   calculateExpectedProfitFromRoi,
+  estimateDistributionDateFromInvestment,
+  formatContainerStatus,
   formatDistributionStatus,
   formatReportedPayoutDate,
-  parseRoiPercentageLabel,
+  formatTargetReturnPercentage,
+  targetReturnPercentage,
 } from '@/lib/investment-metrics';
 
 const notProvided = '—';
@@ -105,6 +108,7 @@ export default function PositionDetail() {
   const timeline = list(project.trade_updates);
   const stageUpdates = list(project.stage_updates);
   const projectStatus = first(project, ['status', 'project_status', 'current_status']);
+  const currentProjectStage = first(project, ['current_project_stage']);
   const investmentPeriodProgress = record(row.investment_period_progress);
   const documents = list(project.documents ?? row.documents ?? trade.documents);
   const investedAmount = amount(row, ['amount', 'investment_amount', 'principal']);
@@ -120,9 +124,8 @@ export default function PositionDetail() {
   const projectedAmount = amount(row, ['projected_return_amount', 'estimated_return_amount', 'target_return_amount', 'projected_distribution', 'estimated_distribution'])
     ?? amount(project, ['projected_return_amount', 'estimated_return_amount', 'target_return_amount', 'projected_distribution', 'estimated_distribution'])
     ?? amount(trade, ['projected_return_amount', 'estimated_return_amount', 'target_return_amount', 'projected_distribution', 'estimated_distribution']);
-  const projectedPercent = amount(row, ['projected_return_percentage', 'projected_return_pct', 'expected_return_pct', 'estimated_return_percentage', 'target_return_percentage'])
-    ?? amount(project, ['projected_return_pct', 'expected_return_pct', 'projected_return_percentage', 'expected_return_percentage', 'estimated_return_percentage', 'target_return_percentage'])
-    ?? amount(trade, ['projected_return_pct', 'expected_return_pct', 'projected_return_percentage', 'expected_return_percentage', 'estimated_return_percentage', 'target_return_percentage']);
+  const targetReturn = targetReturnPercentage([project, trade, row]);
+  const projectedPercent = targetReturn;
   const actualReturn = amount(row, ['actual_return_amount', 'actual_distribution_amount', 'returned_amount', 'amount_returned', 'distributed_amount'])
     ?? amount(project, ['actual_return_amount', 'actual_distribution_amount', 'returned_amount', 'amount_returned', 'distributed_amount'])
     ?? amount(trade, ['actual_return_amount', 'actual_distribution_amount', 'returned_amount', 'amount_returned', 'distributed_amount']);
@@ -149,17 +152,21 @@ export default function PositionDetail() {
     [row, project, trade, rowMeta, projectMeta, tradeMeta],
     ['target_distribution_date', 'estimated_distribution_date', 'expected_distribution_date', 'expected_payout_date', 'distribution_date', 'profit_payout_date'],
   );
-  const payoutDateValue = plannedPayoutDate || reportedPayoutDate || estimatedPayoutDate;
-  const payoutDateIsEstimated = !plannedPayoutDate && !reportedPayoutDate && Boolean(estimatedPayoutDate);
+  const cycleDays = amount(investmentPeriodProgress, ['total_days'])
+    ?? amount(row, ['investment_period_days', 'trade_cycle_days', 'duration_days'])
+    ?? amount(project, ['investment_period_days', 'trade_cycle_days', 'duration_days'])
+    ?? amount(trade, ['investment_period_days', 'trade_cycle_days', 'duration_days']);
+  const cycleBasedPayoutDate = estimateDistributionDateFromInvestment(
+    cycleDays,
+    firstAvailable([row], ['invested_at', 'invest_date', 'investment_date', 'created_at']),
+  ) ?? '';
+  const payoutDateValue = plannedPayoutDate || reportedPayoutDate || estimatedPayoutDate || cycleBasedPayoutDate;
+  const payoutDateIsEstimated = !plannedPayoutDate && !reportedPayoutDate && Boolean(estimatedPayoutDate || cycleBasedPayoutDate);
   const payoutDateText = formatReportedPayoutDate(payoutDateValue) ?? 'Date not announced';
   const payoutDateLabel = plannedPayoutDate
     ? 'Planned payout date'
     : payoutDateIsEstimated ? 'Next payout date · estimated' : 'Next payout date';
-  const reportedRoi = amount(row, ['roi', 'expected_return_pct', 'projected_return_pct', 'projected_return_percentage', 'estimated_return_percentage', 'target_return_percentage'])
-    ?? amount(project, ['roi', 'expected_return_pct', 'projected_return_pct', 'projected_return_percentage', 'expected_return_percentage', 'estimated_return_percentage', 'target_return_percentage'])
-    ?? amount(trade, ['roi', 'expected_return_pct', 'projected_return_pct', 'projected_return_percentage', 'expected_return_percentage', 'estimated_return_percentage', 'target_return_percentage']);
-  const roiLabel = firstAvailable([row, project, trade], ['roi_label', 'target_return', 'projected_return', 'expected_return', 'return_rate', 'roi']);
-  const roiForCalculation = reportedRoi ?? parseRoiPercentageLabel(roiLabel);
+  const roiForCalculation = targetReturn;
   const reportedExpectedProfit = amount(row, ['expected_profit'])
     ?? amount(project, ['expected_profit'])
     ?? amount(trade, ['expected_profit']);
@@ -190,7 +197,7 @@ export default function PositionDetail() {
     ['Investment Date', formatReportedPayoutDate(investmentDate) ?? investmentDate],
     ['Amount Invested', investedAmountText],
     ['Expected profit', expectedProfitText],
-    ['ROI', roiForCalculation != null ? `${roiForCalculation.toFixed(2)}%` : roiLabel || notProvided],
+    ['ROI', formatTargetReturnPercentage(roiForCalculation) ?? notProvided],
     [payoutDateLabel, payoutDateText],
     ['Current Status', status],
     ['Trade Cycle', tradeCycle || (tradeCycleDays ? `${tradeCycleDays} days` : notProvided)],
@@ -226,7 +233,7 @@ export default function PositionDetail() {
     setDocumentErrors(current => ({ ...current, [key]: '' }));
     setBusyDocument(key);
     try {
-      if (!apiOrigin) throw new Error('Set the OG Exports investor server address in Settings before downloading.');
+      if (!apiOrigin) throw new Error('The investor service is not configured for this app. Contact OG Exports support.');
       const configuredOrigin = new URL(apiOrigin).origin;
       const documentId = first(document, ['id', 'document_id']);
       const projectId = first(project, ['id', 'project_id'], first(trade, ['project_id']));
@@ -267,10 +274,10 @@ export default function PositionDetail() {
     setInvestmentDownloadError('');
     setBusyInvestmentDownload(kind);
     try {
-      if (!apiOrigin) throw new Error('Set the OG Exports investor server address in Settings before downloading.');
+      if (!apiOrigin) throw new Error('The investor service is not configured for this app. Contact OG Exports support.');
       const target = investmentDownloadSpec(first(row, ['id', 'investment_id']), kind);
       if (!target) throw new Error('The server did not provide a valid investment record ID.');
-      await shareInvestorFile(target.path, target.name, apiOrigin, target.mimeType, target.extension);
+      await shareInvestorFile(target.path, target.name, apiOrigin, target.mimeType, target.extension, true);
     } catch (error) {
       setInvestmentDownloadError(messageOf(error));
     } finally {
@@ -310,7 +317,7 @@ export default function PositionDetail() {
           onPress={() => void downloadInvestmentFile('pdf')}
         />
         <Action
-          title="Export details"
+          title="Download detailed PDF"
           icon="file-text"
           secondary
           testID="position-export-investment"
@@ -349,6 +356,7 @@ export default function PositionDetail() {
       <TradeProgressCard
         stageUpdates={stageUpdates}
         projectStatus={projectStatus}
+        currentStage={currentProjectStage}
         periodProgress={investmentPeriodProgress}
       />
 
@@ -379,12 +387,16 @@ export default function PositionDetail() {
         </View>) : <Text style={{ color: colors.mutedForeground, lineHeight: 20 }}>Shipment tracking details have not been provided by OG Exports yet.</Text>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 }}>
           <Text style={{ color: colors.foreground, fontWeight: '700' }}>Container status</Text>
-          <Status value={first(row, ['container_status', 'shipment_status'], first(container, ['status', 'current_status'], notProvided))} />
+          <Status value={formatContainerStatus(first(
+            container,
+            ['trade_status', 'container_status', 'status', 'current_status', 'shipment_status'],
+            first(row, ['container_status', 'shipment_status', 'trade_status'], first(trade, ['container_status', 'shipment_status', 'trade_status'], notProvided)),
+          ))} />
         </View>
         <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 10 }}>Only reported shipment details are shown; no live carrier position is inferred.</Text>
-        <Pressable testID="position-open-container-record" accessibilityRole="button" onPress={() => router.push({ pathname: '/tracking/[id]', params: { id, source: 'position' } })} style={({ pressed }) => ({ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 13, borderRadius: 12, backgroundColor: colors.primary, opacity: pressed ? 0.82 : 1 })}>
-          <Text style={{ color: colors.primaryForeground, fontSize: 13, fontWeight: '700' }}>Open container record</Text>
-          <Text style={{ color: colors.primaryForeground, fontSize: 17 }}>›</Text>
+        <Pressable testID="position-open-container-record" accessibilityRole="button" onPress={() => router.push({ pathname: '/tracking/[id]', params: { id, source: 'position' } })} style={({ pressed }) => ({ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 13, borderRadius: 12, backgroundColor: colors.buttonBackground, opacity: pressed ? 0.82 : 1 })}>
+          <Text style={{ color: colors.buttonForeground, fontSize: 13, fontWeight: '700' }}>Open container record</Text>
+          <Text style={{ color: colors.buttonForeground, fontSize: 17 }}>›</Text>
         </Pressable>
       </Card>
 

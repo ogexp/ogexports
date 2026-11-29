@@ -56,6 +56,7 @@ use App\Http\Controllers\Api\Investor\DepositOptionController as InvestorDeposit
 use App\Http\Controllers\Api\Investor\FacilityContentController as InvestorFacilityContentController;
 use App\Http\Controllers\Api\Investor\KycController as InvestorKycController;
 use App\Http\Controllers\Api\Investor\NotificationController as InvestorNotificationController;
+use App\Http\Controllers\Api\Investor\PushTokenController as InvestorPushTokenController;
 use App\Http\Controllers\Api\Investor\ProfileController as InvestorProfileController;
 use App\Http\Controllers\Api\Investor\ProjectController as InvestorProjectController;
 use App\Http\Controllers\Api\Investor\ReportController as InvestorReportController;
@@ -284,12 +285,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/wallet', [InvestorWalletController::class, 'show']);
         Route::get('/wallet/exchange-rates', [InvestorWalletController::class, 'exchangeRates']);
-        Route::post('/wallet/convert-to-usd', [InvestorWalletController::class, 'convertToUsd'])->middleware('throttle:3,1');
         Route::get('/wallet/transactions', [InvestorWalletController::class, 'transactions']);
         Route::get('/wallet/transactions/{id}', [InvestorWalletController::class, 'transaction'])->whereNumber('id');
         Route::get('/wallet/transactions/{id}/pdf', [InvestorWalletController::class, 'transactionPdf'])->whereNumber('id');
 
         Route::get('/projects', [InvestorProjectController::class, 'index']);
+        Route::get('/auto-invest/commodities', [\App\Http\Controllers\Api\Investor\AutoInvestController::class, 'commodities']);
+        Route::get('/auto-invest', [\App\Http\Controllers\Api\Investor\AutoInvestController::class, 'show']);
+        Route::put('/auto-invest', [\App\Http\Controllers\Api\Investor\AutoInvestController::class, 'update'])->middleware('throttle:10,1');
         Route::get('/facility-content/{type}', [InvestorFacilityContentController::class, 'show']);
         Route::get('/projects/{id}', [InvestorProjectController::class, 'show']);
         Route::get('/projects/{id}/documents/{documentId}/download', [InvestorProjectController::class, 'downloadDocument']);
@@ -325,12 +328,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/notifications/unread-count', [InvestorNotificationController::class, 'unreadCount']);
         Route::post('/notifications/read-all', [InvestorNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [InvestorNotificationController::class, 'markRead']);
+        Route::post('/push-tokens/register', [InvestorPushTokenController::class, 'register'])->middleware('throttle:20,1');
+        Route::post('/push-tokens/revoke', [InvestorPushTokenController::class, 'revoke'])->middleware('throttle:20,1');
     });
 
     // Admin
     Route::middleware('role:admin')->prefix('admin')->group(function () {
         Route::get('/dashboard', AdminDashboardController::class);
         Route::get('/reports', ReportController::class);
+        Route::get('/auto-invest-commodities', [\App\Http\Controllers\Api\Admin\InvestorAutoInvestCommodityController::class, 'index']);
+        Route::post('/auto-invest-commodities', [\App\Http\Controllers\Api\Admin\InvestorAutoInvestCommodityController::class, 'store']);
+        Route::put('/auto-invest-commodities/{id}', [\App\Http\Controllers\Api\Admin\InvestorAutoInvestCommodityController::class, 'update'])->whereNumber('id');
+        Route::delete('/auto-invest-commodities/{id}', [\App\Http\Controllers\Api\Admin\InvestorAutoInvestCommodityController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/module-counts', [ModuleCountController::class, 'index']);
         Route::post('/module-views/{module}', [ModuleCountController::class, 'markViewed']);

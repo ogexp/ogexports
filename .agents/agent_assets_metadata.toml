@@ -2,62 +2,6 @@ uploads = []
 generated = []
 
 [[outputs]]
-id = "JjCaPu2HlXZCOm4rPNxIL"
-uri = "file://exports/OG%20Exports%20App.zip"
-type = "unspecified"
-title = "OG Exports App.zip"
-description = "Expo mobile app source, required shared API client, workspace configuration, and setup instructions. Cache folders and secret files excluded."
-logical_id = "44246337-903b-47be-aea2-4d929647bcdd"
-content_hash = "sha256:a451d7688af94dda2906bcff81e287342db97526fc17757bbd79f6c59bdc3a44"
-size = 1199532
-mtime_ms = 1791233122317
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/44246337-903b-47be-aea2-4d929647bcdd/6b618fec-f890-4650-9a0e-3a0024499380"
-storage_version_token = "1791233132668074"
-content_type = "application/octet-stream"
-
-[[outputs]]
-id = "16hcog7pY1JkGxkGmcXbY"
-uri = "file://exports/OG%20Exports%20app.zip"
-type = "unspecified"
-title = "OG Exports app"
-description = "Updated Expo source ZIP with the official OG Exports app name and premium branded native splash screen."
-logical_id = "2f1a67b0-a771-4423-9f3c-9a9604bf31cf"
-content_hash = "sha256:58b4fb73942e21c063f8336abed61d91ffe29b6723b6857d3b0c0043b1b11d17"
-size = 1305692
-mtime_ms = 1791442101356
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/2f1a67b0-a771-4423-9f3c-9a9604bf31cf/0048ac4b-6e1d-470c-ae20-776f458d2086"
-storage_version_token = "1791442169514825"
-content_type = "application/octet-stream"
-
-[[outputs]]
-id = "F-CUKxi4jm7PvIGUSZEdu"
-uri = "file://artifacts/mobile/assets/images/og-splash.png"
-type = "image"
-title = "OG Exports — resized full mobile splash"
-description = "Full portrait splash preview with the logo reduced to about 47% of screen width; name and subtle side circles retained."
-logical_id = "b9c44c36-143d-4a2a-82f3-699351ef0faf"
-content_hash = "sha256:49d0923d47db1da29914b73adc2c13417fa767bae4af325bb3aabbd90cc26e64"
-size = 137463
-mtime_ms = 1791443275555
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/b9c44c36-143d-4a2a-82f3-699351ef0faf/1d5d9565-5ba5-40e9-8134-ff578cbf2824"
-storage_version_token = "1791443302470491"
-content_type = "image/png"
-
-[[outputs]]
-id = "wsiFMcljeboGpkCrLcInF"
-uri = "file://exports/OG-Exports-Mobile-App-Source.zip"
-type = "unspecified"
-title = "OG Exports Mobile App — Source ZIP"
-description = "Complete Expo mobile app source with its shared API client and install lockfile. Excludes .env files, credentials, node_modules, and generated preview/build bundles."
-logical_id = "2c067f85-9a8d-4aaf-b7c5-429bbb387bfd"
-content_hash = "sha256:a6da3687c18fc39201e810fd1e2f35b4ef61bb3fd8fa0fc6f7de3830dd29f1c6"
-size = 1428484
-mtime_ms = 1791490564190
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/2c067f85-9a8d-4aaf-b7c5-429bbb387bfd/5c879cf1-62e4-4d3b-824b-55872ed71174"
-storage_version_token = "1791490598916086"
-content_type = "application/octet-stream"
-
-[[outputs]]
 id = "ppohR1iEqIVHy7BddDay5"
 uri = "file://exports/OG%20Exports%20app%2009-10-26.zip"
 type = "unspecified"
@@ -112,3 +56,115 @@ mtime_ms = 1791911821842
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/ab37c7c6-e394-4900-ae44-156fb3b8bf31/b629b663-041e-4dd6-8526-fc1ef6d658bf"
 storage_version_token = "1791911831230589"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "CDDVhWWnCoIHsJ6H8fVMu"
+uri = "file://artifacts/mobile/android/app/build/ogexports-upload-certificate.pem"
+type = "unspecified"
+title = "OG Exports upload-key certificate (.pem)"
+description = "Play Console ke Upload key reset request mein upload karne wala public certificate. Private keystore (.jks) is file mein nahi hai."
+logical_id = "dc2939f0-8ad2-4ea0-9178-eb47a2a18cdf"
+content_hash = "sha256:057a5bb20527faa2be1569f31e5395bee90c6fe52be66d2ed96376a2761c7a27"
+size = 1307
+mtime_ms = 1792255784990
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/dc2939f0-8ad2-4ea0-9178-eb47a2a18cdf/de676c81-24dc-4db3-aa89-ac0ba4703286"
+storage_version_token = "1792255802783922"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "DpP87IskgU9H5BT0lYU4q"
+uri = "file://generated-artifacts/OG%20Investor%2017-10-26.zip"
+type = "unspecified"
+title = "OG Investor 17-10-26"
+description = "OG Investor mobile app source for version 2.1.6, shared API client, workspace manifests, and the reference AAB. Private signing keys and secrets are excluded."
+logical_id = "47f99d00-7a35-49f5-8bfe-021fd1c8b549"
+content_hash = "sha256:4ee0222b90fe53cb541960c506f50fcc31ba1da26ea660a716c17f4394e09e99"
+size = 99737149
+mtime_ms = 1792257050379
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/47f99d00-7a35-49f5-8bfe-021fd1c8b549/4c648f69-1622-4dbf-bbd6-7c537906729c"
+storage_version_token = "1792257063279503"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "fhWt49ZaqiwWjtKx5n_eX"
+uri = "file://generated-artifacts/OG%20Exports%20Laravel%20Backend%2017-10-26.zip"
+type = "unspecified"
+title = "OG Exports Laravel Backend 17-10-26"
+description = "Laravel backend source, composer.lock and vendor dependencies. Environment secrets, logs, and generated caches are excluded."
+logical_id = "39f25cb8-3923-4832-b378-662b17b96a63"
+content_hash = "sha256:39370783ba01adf510db9b832e69d70dc476f651871580fd3ced9963a9a22aa7"
+size = 38658682
+mtime_ms = 1792257290111
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/39f25cb8-3923-4832-b378-662b17b96a63/fe7a38b2-c0ec-400f-9e6e-0ea86f89c763"
+storage_version_token = "1792257356511609"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-0cqAx7EtUJOW8k9oK2br"
+uri = "file://generated-artifacts/OG%20Exports%20Website%20Frontend%2017-10-26.zip"
+type = "unspecified"
+title = "OG Exports Website Frontend 17-10-26"
+description = "Website frontend from the supplied original source ZIP. Private .env files are excluded; .env.example is retained."
+logical_id = "bb4e3a1d-84db-49f9-a16b-439ef4d385b9"
+content_hash = "sha256:83a231d8099748c365ec59e308166383f3059646f2b3c618a2cdc68c24f4968d"
+size = 26662746
+mtime_ms = 1792257334299
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/bb4e3a1d-84db-49f9-a16b-439ef4d385b9/bdb508a0-1d77-4b0c-8bb2-6b13ee5a82c8"
+storage_version_token = "1792257357987530"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "MFaWpQR66-7qdo3GVv33h"
+uri = "file://artifacts/mobile/assets/images/og-app-icon.png"
+type = "image"
+title = "OG Exports app icon"
+description = "Official logo with the splash page’s teal gradient background. Configured for the next installed Android and iPhone app build."
+logical_id = "e293e32f-9c65-444e-a122-b149fdb06a43"
+content_hash = "sha256:461ac60d48ecfb1fb2b62c3b6b45699e296f39b9024241a7fa761d64cb509664"
+size = 215015
+mtime_ms = 1794679160906
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/e293e32f-9c65-444e-a122-b149fdb06a43/6650ed62-337c-45e7-bd69-8bef61a4c71e"
+storage_version_token = "1794679251992317"
+content_type = "image/png"
+
+[[outputs]]
+id = "reqHG5JhFGgpxLi5pYolG"
+uri = "file://generated-artifacts/OG-Exports-Mobile-App-Complete-Source.zip"
+type = "unspecified"
+title = "OG Exports — Complete Mobile App Source ZIP"
+description = "Latest mobile app source with all screens, assets, Firebase client configuration, shared API packages, lockfile and setup README. 308 source files; approximately 2.3 MB. Secrets, signing keys, installed dependencies, separate backend and admin portal are excluded."
+logical_id = "cd6494aa-c6f4-4e8b-9a1a-c53c0cc1c1de"
+content_hash = "sha256:7b1ce7e4f410e1a49296985c47330e1941df514234c5d65242d608754b27c63d"
+size = 2326833
+mtime_ms = 1794688437105
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/cd6494aa-c6f4-4e8b-9a1a-c53c0cc1c1de/b9fa8860-00fd-4050-a536-50c9a7fcf3b1"
+storage_version_token = "1794688485887008"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ToILOTvk236FtTpDA17Fu"
+uri = "file://generated-artifacts/OG-Exports-55-v2.1.10-code10.aab"
+type = "unspecified"
+title = "OG Exports 55 Android AAB"
+description = "Production Android App Bundle — version 2.1.10, build 10, SDK 57. Signing certificate matches the confirmed Play upload certificate. Not submitted to Google Play."
+logical_id = "387f6bb3-1c92-4566-aee3-9dcca0f203cb"
+content_hash = "sha256:20bb53b9fb0f4a2109b7df75d61ee5b0b9b04aae7b96d13011472c354d4f5312"
+size = 87181242
+mtime_ms = 1794733897107
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/387f6bb3-1c92-4566-aee3-9dcca0f203cb/fc1d18f7-f8aa-4f02-ba24-0dcf6cf6b9ab"
+storage_version_token = "1794733945250877"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "J4Rvp6uP_NwM99K305Byn"
+uri = "file://generated-artifacts/og-exports-com.ogexports.app-1.1.0-build1.aab"
+type = "unspecified"
+title = "OG Exports AAB 1.1.0 build 1"
+description = "Android production AAB for com.ogexports.app. Package, version, build number, and signing certificate verified."
+logical_id = "036f8a85-f63d-4a23-86be-f6242b27379d"
+content_hash = "sha256:73144946d7be41df47022fcff4ade4a922a0d3c587873d174ea158863598d50e"
+size = 87181035
+mtime_ms = 1794766500826
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/036f8a85-f63d-4a23-86be-f6242b27379d/a9330da8-47d6-4651-9cd0-dbfb151b8f55"
+storage_version_token = "1794766610777210"
+content_type = "application/octet-stream"

@@ -6,23 +6,36 @@ use App\Models\AppNotification;
 use App\Models\User;
 use App\Services\NotificationMailer;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class NotifiesUsers
 {
     public static function notify(User $user, string $type, string $title, ?string $body = null, ?array $data = null): ?AppNotification
     {
-        if (! self::shouldDeliverInApp($user, $type)) {
-            return null;
+        $notification = self::shouldDeliverInApp($user, $type)
+            ? AppNotification::create([
+                'user_id' => $user->id,
+                'type' => $type,
+                'title' => $title,
+                'body' => $body,
+                'data' => $data,
+                'created_at' => now(),
+            ])
+            : null;
+
+        if ($user->hasRole('investor') && $type !== InvestorNotificationTypes::PAYOUT_PROGRESS) {
+            DB::afterCommit(static function () use ($user, $notification, $type, $title, $body, $data): void {
+                if ($notification) {
+                    InvestorPushBridge::sendNotification($user, $notification);
+
+                    return;
+                }
+
+                InvestorPushBridge::sendPushOnly($user, $type, $title, $body, $data);
+            });
         }
 
-        return AppNotification::create([
-            'user_id' => $user->id,
-            'type' => $type,
-            'title' => $title,
-            'body' => $body,
-            'data' => $data,
-            'created_at' => now(),
-        ]);
+        return $notification;
     }
 
     /**

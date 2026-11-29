@@ -6,6 +6,11 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './adminAutoInvestCommodity';
+export * from './adminAutoInvestCommodityInput';
+export * from './adminAutoInvestCommodityListResponse';
+export * from './adminAutoInvestCommodityResponse';
+export * from './adminAutoInvestCommodityUpdate';
 export * from './adminInvestmentPayoutProgress';
 export * from './adminInvestmentPayoutProgressPage';
 export * from './adminInvestmentPayoutProgressPayoutStatus';
@@ -31,13 +36,18 @@ export * from './getAdminInvestorBankAccountsStatus';
 export * from './getInvestorDepositsParams';
 export * from './getInvestorInvestmentsParams';
 export * from './getInvestorKycParams';
+export * from './getInvestorNotificationsParams';
 export * from './getInvestorProjectsParams';
 export * from './getInvestorStatementParams';
+export * from './getInvestorSupportTicketsParams';
 export * from './getInvestorWalletTransactionsParams';
 export * from './getInvestorWithdrawalsParams';
 export * from './investmentPayoutProgressUpdate';
 export * from './investmentPayoutProgressUpdateStatus';
 export * from './investmentPeriodProgress';
+export * from './investorAutoInvestCommoditiesResponse';
+export * from './investorAutoInvestCommoditiesResponseDataItem';
+export * from './investorAutoInvestSettings';
 export * from './investorBankAccount';
 export * from './investorBankAccountInput';
 export * from './investorBankAccountsResponse';
@@ -57,6 +67,7 @@ export * from './investorMonthlyStatementResponseDataTransactionsItemWithdrawalB
 export * from './investorNotification';
 export * from './investorNotificationCategory';
 export * from './investorNotificationData';
+export * from './investorNotificationPushEvent';
 export * from './investorNotificationResponse';
 export * from './investorNotificationsResponse';
 export * from './investorNotificationsResponseLinksItem';
@@ -75,7 +86,6 @@ export * from './investorProjectListResponse';
 export * from './investorPushTokenRegistration';
 export * from './investorPushTokenRegistrationPlatform';
 export * from './investorPushTokenRevocation';
-export * from './investorWalletConversionRequest';
 export * from './investorWalletResponse';
 export * from './investorWalletResponseData';
 export * from './investorWalletTransaction';

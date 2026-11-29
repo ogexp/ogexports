@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { Feather } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetInvestorDeposit,
+  useGetInvestorDeposits,
+  useGetInvestorInvestment,
   useGetInvestorWalletTransaction,
   useGetInvestorWalletTransactions,
   useGetInvestorWithdrawal,
+  useGetInvestorWithdrawals,
 } from '@workspace/api-client-react';
 import { Card, ErrorState, Screen, Section, Status } from '@/components/InvestorUI';
 import { LocalizedPressable, LocalizedText as Text } from '@/components/LocalizedText';
@@ -15,8 +19,10 @@ import { amount, displayCurrencyCode, first, list, messageOf, money, record, unw
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
+import { findCachedTransactionDetail, findFinancialDetailRecord } from '@/lib/financial-detail-record';
+import { getRememberedFinancialDetail, loadFinancialDetail, saveFinancialDetail } from '@/lib/financial-detail-cache';
 import { resolveTransactionPaymentMethod } from '@/lib/transaction-payment-method';
-import { savedUsdEquivalentForRecordedAmount } from '@/lib/withdrawal-history';
+import { preferRecordedPositiveAmount, savedUsdEquivalentForRecordedAmount } from '@/lib/withdrawal-history';
 import {
   copyFinancialReference,
   resolveCanonicalFinancialId,
@@ -50,16 +56,46 @@ function DetailLine({ label, value }: { label: string; value: string }) {
 }
 
 export default function TransactionDetails() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const colors = useColors();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string; kind?: string; page?: string }>();
+  const userId = first(record(user), ['id']);
   const id = typeof params.id === 'string' && /^\d+$/.test(params.id) ? params.id : '';
   const sourcePage = typeof params.page === 'string' && /^\d+$/.test(params.page)
     ? Math.max(1, Number(params.page))
     : 1;
   const requestedKind = typeof params.kind === 'string' ? params.kind : 'wallet';
-  const kind = requestedKind === 'deposit' || requestedKind === 'withdrawal' ? requestedKind : 'wallet';
+  const kind = requestedKind === 'deposit' || requestedKind === 'withdrawal' || requestedKind === 'investment'
+    ? requestedKind
+    : 'wallet';
+  const savedCacheKey = userId && id && (kind === 'deposit' || kind === 'withdrawal')
+    ? `${userId}:${kind}:${id}`
+    : 'not-applicable';
+  const [savedCacheState, setSavedCacheState] = useState<{
+    key: string;
+    loaded: boolean;
+    record: Record<string, unknown>;
+  }>({ key: '', loaded: false, record: {} });
+  const [detailLoadingTimedOut, setDetailLoadingTimedOut] = useState(false);
+  const [detailRetryAttempt, setDetailRetryAttempt] = useState(0);
+  const savedTransaction = savedCacheState.key === savedCacheKey ? savedCacheState.record : {};
+  const savedTransactionLoaded = savedCacheState.key === savedCacheKey && savedCacheState.loaded;
+
+  useEffect(() => {
+    let active = true;
+    if (Platform.OS === 'web' || !userId || !id || (kind !== 'deposit' && kind !== 'withdrawal')) {
+      setSavedCacheState({ key: savedCacheKey, loaded: true, record: {} });
+      return () => { active = false; };
+    }
+    setSavedCacheState({ key: savedCacheKey, loaded: false, record: {} });
+    void loadFinancialDetail(userId, kind, id).then(saved => {
+      if (!active) return;
+      setSavedCacheState({ key: savedCacheKey, loaded: true, record: saved ?? {} });
+    });
+    return () => { active = false; };
+  }, [userId, id, kind, savedCacheKey]);
   const queryOptions = (sourceKind: 'deposit' | 'withdrawal', enabled: boolean) => ({
     query: {
       queryKey: ['investor-transaction-detail', sourceKind, id],
@@ -83,16 +119,101 @@ export default function TransactionDetails() {
   });
   const depositQuery = useGetInvestorDeposit(Number(id), queryOptions('deposit', kind === 'deposit'));
   const withdrawalQuery = useGetInvestorWithdrawal(Number(id), queryOptions('withdrawal', kind === 'withdrawal'));
+  const investmentQuery = useGetInvestorInvestment(id, {
+    query: {
+      queryKey: ['investor-transaction-investment', id],
+      enabled: Boolean(token && id && kind === 'investment'),
+      staleTime: 20_000,
+    },
+  });
+  const depositHistoryQuery = useGetInvestorDeposits({ page: sourcePage, per_page: 100 }, {
+    query: {
+      queryKey: ['investor-deposits', sourcePage, 100, 'transaction-detail'],
+      enabled: Boolean(token && id && kind === 'deposit'),
+      staleTime: 20_000,
+    },
+  });
+  const withdrawalHistoryQuery = useGetInvestorWithdrawals({ page: sourcePage, per_page: 100 }, {
+    query: {
+      queryKey: ['investor-withdrawals', sourcePage, 100, 'transaction-detail'],
+      enabled: Boolean(token && id && kind === 'withdrawal'),
+      staleTime: 20_000,
+    },
+  });
   const query = kind === 'deposit'
     ? depositQuery
     : kind === 'withdrawal'
       ? withdrawalQuery
-      : walletTransactionQuery;
+      : kind === 'investment'
+        ? investmentQuery
+        : walletTransactionQuery;
+  const historyQuery = kind === 'deposit'
+    ? depositHistoryQuery
+    : kind === 'withdrawal'
+      ? withdrawalHistoryQuery
+      : undefined;
+  const directTransaction = record(unwrap(query.data));
+  const historyRecord = kind === 'deposit'
+    ? findFinancialDetailRecord(list(depositHistoryQuery.data), id, ['id', 'deposit_id', 'depositId'])
+    : kind === 'withdrawal'
+      ? findFinancialDetailRecord(list(withdrawalHistoryQuery.data), id, ['id', 'withdrawal_id', 'withdraw_id'])
+      : undefined;
+  const cachedHistoryRecord = kind === 'deposit'
+    ? findFinancialDetailRecord(
+      queryClient.getQueriesData({ queryKey: ['investor-deposits'] }).flatMap(([, data]) => list(data)),
+      id,
+      ['id', 'deposit_id', 'depositId'],
+    )
+    : kind === 'withdrawal'
+      ? findFinancialDetailRecord(
+        queryClient.getQueriesData({ queryKey: ['investor-withdrawals'] }).flatMap(([, data]) => list(data)),
+        id,
+        ['id', 'withdrawal_id', 'withdraw_id'],
+      )
+      : undefined;
   const walletTransaction = kind === 'wallet'
     ? record(unwrap(walletTransactionQuery.data))
     : undefined;
-  const transaction = kind === 'wallet' ? walletTransaction ?? {} : record(unwrap(query.data));
+  const cachedWalletTransaction = kind === 'wallet'
+    ? findCachedTransactionDetail('wallet', id, {
+      walletTransactions: queryClient.getQueriesData({ queryKey: ['investor-wallet-transactions'] })
+        .flatMap(([, data]) => list(data)),
+    })
+    : undefined;
+  const cachedInvestment = kind === 'investment'
+    ? findCachedTransactionDetail('investment', id, {
+      investments: queryClient.getQueriesData({ queryKey: ['investor-positions'] })
+        .flatMap(([, data]) => list(data)),
+    })
+    : undefined;
+  const transaction = kind === 'wallet'
+    ? walletTransaction && Object.keys(walletTransaction).length
+      ? walletTransaction
+      : cachedWalletTransaction ?? {}
+    : kind === 'investment'
+      ? Object.keys(directTransaction).length ? directTransaction : cachedInvestment ?? {}
+      : Object.keys(directTransaction).length
+        ? directTransaction
+          : historyRecord ?? cachedHistoryRecord ?? getRememberedFinancialDetail(userId, kind, id) ?? savedTransaction;
   const hasRecord = Object.keys(transaction).length > 0;
+  const detailSourceIsLoading = (
+    query.isLoading
+    || Boolean(historyQuery?.isLoading)
+    || (Platform.OS !== 'web' && !savedTransactionLoaded)
+  );
+  useEffect(() => {
+    setDetailLoadingTimedOut(false);
+    if (!token || !id || hasRecord || !detailSourceIsLoading) return;
+    const timeout = setTimeout(() => setDetailLoadingTimedOut(true), 12_000);
+    return () => clearTimeout(timeout);
+  }, [detailRetryAttempt, detailSourceIsLoading, hasRecord, id, token]);
+  const detailIsLoading = !hasRecord && detailSourceIsLoading && !detailLoadingTimedOut;
+  const detailIsError = !hasRecord
+    && (detailLoadingTimedOut || (
+      query.isError
+      && (historyQuery?.isError ?? true)
+      && (Platform.OS === 'web' || savedTransactionLoaded)
+    ));
   const meta = record(transaction.meta);
   const bankDetails = record(transaction.bank_details);
   const walletType = first(transaction, ['type', 'transaction_type']).toLowerCase();
@@ -121,8 +242,8 @@ export default function TransactionDetails() {
       ['payment_method', 'method'],
       first(bankDetails, ['payment_method', 'method'], first(meta, ['payment_method', 'method'], unavailable)),
     );
-  const relatedInvestmentId = validRelatedId(transaction.investment_id, meta.investment_id);
-  const relatedTradeId = validRelatedId(transaction.trade_id, meta.trade_id);
+  const relatedInvestmentId = kind === 'investment' ? '' : validRelatedId(transaction.investment_id, meta.investment_id);
+  const relatedTradeId = validRelatedId(transaction.trade_id, transaction.project_id, meta.trade_id, meta.project_id);
   const primaryWithdrawalBreakdown = isWithdrawalTransaction
     ? {
       ...withdrawalLedgerMeta,
@@ -144,12 +265,40 @@ export default function TransactionDetails() {
       payout_amount_usd: amount(primaryWithdrawalBreakdown, ['payout_amount_usd', 'amount_usd'])
         ?? amount(withdrawalLedgerMetaBreakdown, ['payout_amount_usd', 'amount_usd'])
         ?? amount(withdrawalLedgerMeta, ['payout_amount_usd', 'amount_usd']),
-      fee: amount(primaryWithdrawalBreakdown, ['fee', 'withdrawal_fee'])
-        ?? amount(withdrawalLedgerMetaBreakdown, ['fee', 'withdrawal_fee'])
-        ?? amount(withdrawalLedgerMeta, ['fee', 'withdrawal_fee']),
-      fee_usd: amount(primaryWithdrawalBreakdown, ['fee_usd', 'withdrawal_fee_usd'])
-        ?? amount(withdrawalLedgerMetaBreakdown, ['fee_usd', 'withdrawal_fee_usd'])
-        ?? amount(withdrawalLedgerMeta, ['fee_usd', 'withdrawal_fee_usd']),
+      fee: preferRecordedPositiveAmount(
+        amount(primaryWithdrawalBreakdown, ['fee']),
+        amount(primaryWithdrawalBreakdown, ['withdrawal_fee']),
+        amount(record(transaction.withdrawal_breakdown), ['fee']),
+        amount(record(transaction.withdrawal_breakdown), ['withdrawal_fee']),
+        amount(transaction, ['fee']),
+        amount(transaction, ['withdrawal_fee']),
+        amount(record(meta.withdrawal_breakdown), ['fee']),
+        amount(record(meta.withdrawal_breakdown), ['withdrawal_fee']),
+        amount(meta, ['fee']),
+        amount(meta, ['withdrawal_fee']),
+        amount(withdrawalLedgerBreakdown, ['fee']),
+        amount(withdrawalLedgerBreakdown, ['withdrawal_fee']),
+        amount(withdrawalLedgerMetaBreakdown, ['fee']),
+        amount(withdrawalLedgerMetaBreakdown, ['withdrawal_fee']),
+        amount(withdrawalLedgerMeta, ['fee']),
+        amount(withdrawalLedgerMeta, ['withdrawal_fee']),
+      ),
+      fee_usd: preferRecordedPositiveAmount(
+        amount(record(transaction.withdrawal_breakdown), ['fee_usd']),
+        amount(record(transaction.withdrawal_breakdown), ['withdrawal_fee_usd']),
+        amount(transaction, ['fee_usd']),
+        amount(transaction, ['withdrawal_fee_usd']),
+        amount(record(meta.withdrawal_breakdown), ['fee_usd']),
+        amount(record(meta.withdrawal_breakdown), ['withdrawal_fee_usd']),
+        amount(meta, ['fee_usd']),
+        amount(meta, ['withdrawal_fee_usd']),
+        amount(withdrawalLedgerBreakdown, ['fee_usd']),
+        amount(withdrawalLedgerBreakdown, ['withdrawal_fee_usd']),
+        amount(withdrawalLedgerMetaBreakdown, ['fee_usd']),
+        amount(withdrawalLedgerMetaBreakdown, ['withdrawal_fee_usd']),
+        amount(withdrawalLedgerMeta, ['fee_usd']),
+        amount(withdrawalLedgerMeta, ['withdrawal_fee_usd']),
+      ),
       total_debit: amount(primaryWithdrawalBreakdown, ['total_debit'])
         ?? amount(withdrawalLedgerMetaBreakdown, ['total_debit'])
         ?? amount(withdrawalLedgerMeta, ['total_debit'])
@@ -162,7 +311,7 @@ export default function TransactionDetails() {
         ?? amount(withdrawalLedgerMeta, ['exchange_rate']),
       currency: first(
         primaryWithdrawalBreakdown,
-        ['wallet_currency', 'currency', 'fee_currency', 'total_debit_currency'],
+        ['wallet_currency', 'currency', 'fee_currency', 'withdrawal_fee_currency', 'total_debit_currency'],
         first(
           withdrawalLedgerMetaBreakdown,
           ['wallet_currency', 'currency'],
@@ -182,25 +331,38 @@ export default function TransactionDetails() {
   const transactionCopyTarget = resolveFinancialCopyTarget(
     transaction,
     ['id', 'transaction_id'],
-    ['transaction_id', 'reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'],
+    ['investment_reference', 'transaction_id', 'reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'],
   );
   const transactionId = resolveCanonicalFinancialId(transaction, ['id', 'transaction_id']) || unavailable;
+  useEffect(() => {
+    if (
+      Platform.OS === 'web'
+      || !userId
+      || !id
+      || (kind !== 'deposit' && kind !== 'withdrawal')
+      || !hasRecord
+    ) return;
+    void saveFinancialDetail(userId, kind, id, transaction).catch(() => undefined);
+  }, [userId, id, kind, hasRecord, transaction]);
+  const investmentProject = record(transaction.project ?? transaction.trade ?? transaction.trade_details);
   const title = kind === 'deposit'
     ? 'Deposit'
     : kind === 'withdrawal'
       ? 'Withdrawal'
-      : first(transaction, ['description', 'title'], first(transaction, ['type', 'transaction_type'], 'Transaction'));
+      : kind === 'investment'
+        ? first(investmentProject, ['title', 'name'], first(transaction, ['project_title', 'description', 'title'], 'Investment'))
+        : first(transaction, ['description', 'title'], first(transaction, ['type', 'transaction_type'], 'Transaction'));
   const currency = first(
     transaction,
-    ['currency', 'amount_currency'],
+    ['currency', 'amount_currency', 'wallet_currency'],
     first(meta, ['currency', 'wallet_currency'], first(withdrawalLedgerMeta, ['currency', 'wallet_currency'])),
   );
   const breakdownCurrency = first(
     withdrawalBreakdown,
     ['currency', 'wallet_currency', 'fee_currency', 'total_debit_currency'],
-    currency,
+    first(bankDetails, ['currency'], currency),
   );
-  const reportedAmount = amount(transaction, ['amount'])
+  const reportedAmount = amount(transaction, kind === 'investment' ? ['amount', 'investment_amount', 'principal'] : ['amount'])
     ?? (kind === 'withdrawal' ? amount(withdrawalBreakdown, ['payout_amount']) : null);
   const amountLabel = reportedAmount === null
     ? 'Not recorded'
@@ -263,7 +425,7 @@ export default function TransactionDetails() {
         transaction,
         value => Clipboard.setStringAsync(value),
         ['id', 'transaction_id'],
-        ['transaction_id', 'reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'],
+        ['investment_reference', 'transaction_id', 'reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'],
       );
       setCopiedRecordId(copiedTarget.value);
     } catch {
@@ -273,12 +435,23 @@ export default function TransactionDetails() {
   }
 
   return <Screen title="Transaction details" subtitle="Transaction information reported by OG Exports">
-    {query.isLoading ? <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
+    {detailIsLoading ? <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
       <ActivityIndicator color={colors.primary} />
       <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 10 }}>Loading transaction details…</Text>
     </Card> : null}
-    {query.isError ? <ErrorState message="Transaction details could not be loaded." error={query.error} onRetry={() => void query.refetch()} /> : null}
-    {!query.isLoading && !query.isError && hasRecord && transactionId ? <>
+    {detailIsError ? <ErrorState
+      message={detailLoadingTimedOut
+        ? 'This transaction is taking longer than expected. Check your connection and try again.'
+        : 'Transaction details are temporarily unavailable.'}
+      error={query.error}
+      onRetry={() => {
+        setDetailLoadingTimedOut(false);
+        setDetailRetryAttempt(current => current + 1);
+        void query.refetch();
+        if (historyQuery) void historyQuery.refetch();
+      }}
+    /> : null}
+    {!detailIsLoading && !detailIsError && hasRecord && transactionId ? <>
       <Card style={{ padding: 18 }}>
         <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700' }}>{title}</Text>
         <Text selectable style={{ color: colors.primary, fontSize: 24, fontWeight: '700', marginTop: 10 }}>{amountLabel}</Text>
@@ -287,16 +460,17 @@ export default function TransactionDetails() {
       <Section title="Transaction record" />
       <Card>
         <DetailLine label="Transaction ID" value={transactionId} />
-        <DetailLine label="Type" value={kind === 'wallet' ? first(transaction, ['type', 'transaction_type'], unavailable) : title} />
+        <DetailLine label="Type" value={kind === 'wallet' ? first(transaction, ['type', 'transaction_type'], unavailable) : kind === 'investment' ? 'Investment' : title} />
         <DetailLine label="Status" value={status} />
         <DetailLine label="Amount" value={amountLabel} />
-        <DetailLine label="Date / time" value={formatDateTime(first(transaction, ['created_at', 'occurred_at', 'date']))} />
+        <DetailLine label="Date / time" value={formatDateTime(first(transaction, kind === 'investment' ? ['invested_at', 'created_at', 'date'] : ['created_at', 'occurred_at', 'date']))} />
         <DetailLine
           label="Reference"
           value={transactionCopyTarget?.kind === 'reference'
             ? transactionCopyTarget.value
-            : first(transaction, ['reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'], unavailable)}
+            : first(transaction, ['investment_reference', 'reference', 'transaction_reference', 'deposit_reference', 'withdraw_id'], unavailable)}
         />
+        {kind === 'investment' ? <DetailLine label="Trade" value={first(investmentProject, ['reference', 'trade_id', 'title', 'name'], first(transaction, ['trade_id', 'project_id']))} /> : null}
         <DetailLine label="Payment method" value={paymentMethod} />
         {first(meta, ['investment_id']) ? <DetailLine label="Investment ID" value={first(meta, ['investment_id'])} /> : null}
         {first(meta, ['trade_id', 'trade_reference']) ? <DetailLine label="Trade ID" value={first(meta, ['trade_id', 'trade_reference'])} /> : null}
@@ -357,13 +531,12 @@ export default function TransactionDetails() {
         style={{ alignSelf: 'flex-start', paddingVertical: 12 }}
       >
         <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
-          {receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+          {receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
         </Text>
       </Pressable>
     </> : null}
-    {!query.isLoading && !query.isError && !id ? <ErrorState message="This transaction link is invalid." /> : null}
-    {!query.isLoading && !query.isError && Boolean(id) && !hasRecord ? <ErrorState message="This transaction was not found in your account." /> : null}
-    {!query.isLoading && query.isError && query.error && String(query.error).includes('404') ? <Text accessibilityRole="alert" style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 8 }}>This transaction was not found in your account.</Text> : null}
+    {!detailIsLoading && !detailIsError && !id ? <ErrorState message="This transaction link is invalid." /> : null}
+    {!detailIsLoading && !detailIsError && Boolean(id) && !hasRecord ? <ErrorState message="This transaction was not found in your account." /> : null}
     <Pressable accessibilityRole="button" onPress={() => router.replace('/account/transactions')} style={{ alignSelf: 'flex-start', paddingVertical: 14 }}>
       <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>Open transaction history</Text>
     </Pressable>

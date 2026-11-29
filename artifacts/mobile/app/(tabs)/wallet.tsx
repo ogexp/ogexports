@@ -1,19 +1,23 @@
+import { BalanceGlass } from '@/components/BalanceGlass';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/LocalizedText';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useGetInvestorDashboard, useGetInvestorWallet, useGetInvestorWalletTransactions } from '@workspace/api-client-react';
+import { useGetInvestorDashboard, useGetInvestorDeposits, useGetInvestorWallet, useGetInvestorWalletTransactions } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, LoadingCard, Screen, Section, Status } from '@/components/InvestorUI';
-import { amount, availableBalanceFromDashboard, first, list, money, record, unwrap, walletCurrencyFromDashboard, type Json } from '@/lib/data';
+import { allocatedToTradesFromSources, amount, availableBalanceFromDashboard, first, list, money, record, unwrap, walletCurrencyFromSources, type Json } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MotionReveal } from '@/lib/motion';
+import { mergeDepositRequests, resolveActivityTransactionTarget } from '@/lib/deposit-activity';
+import { latestRecords } from '@/lib/latest-records';
 
 type WalletCategory = 'All' | 'Deposits' | 'Investments' | 'Withdrawals' | 'Distributions';
 const walletCategories: WalletCategory[] = ['All', 'Deposits', 'Investments', 'Withdrawals', 'Distributions'];
 const pageSize = 100;
+const recentLimit = 5;
 
 function categoryFor(item: Json): Exclude<WalletCategory, 'All'> | null {
   const type = `${first(item, ['type', 'transaction_type', 'category'])} ${first(item, ['description', 'title'])}`.toLowerCase();
@@ -38,9 +42,10 @@ function displayDate(value: string) {
 
 function balanceLabel(value: number | null, currency: string, loading: boolean, error: boolean) {
   if (loading) return 'Loading…';
+  if (currency !== 'USD') return 'Unavailable';
   if (error && value == null) return 'Unavailable';
-  if (value == null) return money(null, currency || 'USD');
-  return money(value, currency || 'USD');
+  if (value == null) return money(null, 'USD');
+  return money(value, 'USD');
 }
 
 export default function Wallet() {
@@ -56,38 +61,51 @@ export default function Wallet() {
   const transactions = useGetInvestorWalletTransactions({ page: 1, per_page: pageSize }, {
     query: { queryKey: ['investor-wallet-transactions', 1, pageSize], enabled: Boolean(token), staleTime: 30_000 },
   });
+  const deposits = useGetInvestorDeposits({ page: 1, per_page: pageSize }, {
+    query: { queryKey: ['investor-deposits', 1, pageSize], enabled: Boolean(token), staleTime: 30_000 },
+  });
+  const refreshWallet = React.useCallback(async () => {
+    if (!token) return;
+    await Promise.all([
+      wallet.refetch({ cancelRefetch: false }),
+      dashboard.refetch({ cancelRefetch: false }),
+      transactions.refetch({ cancelRefetch: false }),
+      deposits.refetch({ cancelRefetch: false }),
+    ]);
+  }, [token, wallet.refetch, dashboard.refetch, transactions.refetch, deposits.refetch]);
+  useFocusEffect(React.useCallback(() => {
+    void refreshWallet();
+  }, [refreshWallet]));
 
   const walletData = record(record(wallet.data).data ?? wallet.data);
-  const currency = walletCurrencyFromDashboard(
-    dashboard.data,
-    first(walletData, ['currency', 'default_currency'], 'USD'),
-  );
+  const currency = walletCurrencyFromSources(walletData, dashboard.data);
+  const walletCurrencyLoading = (wallet.isLoading || wallet.isFetching)
+    && !first(walletData, ['currency', 'default_currency']);
+  const usdWalletReady = currency === 'USD' && !walletCurrencyLoading;
   const available = availableBalanceFromDashboard(dashboard.data);
-  const allocated = amount(walletData, ['allocated_to_trades', 'allocated_balance']);
-  const pending = amount(walletData, ['pending_balance']);
+  const allocated = allocatedToTradesFromSources(walletData, dashboard.data);
+  const pendingDeposits = amount(record(unwrap(dashboard.data).summary), ['pending_deposits_amount', 'pending_deposits']);
   const withdrawable = available;
 
-  const ledger = list(transactions.data);
+  const ledger = mergeDepositRequests(list(transactions.data), list(deposits.data));
   const filteredLedger = category === 'All'
     ? ledger
     : ledger.filter(item => categoryFor(item) === category);
-  const visibleTransactions = filteredLedger.slice(0, 8);
-  const transactionsEnvelope = record(transactions.data);
-  const nestedTransactionsEnvelope = record(transactionsEnvelope.data);
-  const transactionsMeta = record(transactionsEnvelope.meta ?? nestedTransactionsEnvelope.meta);
-  const totalTransactions = amount(transactionsMeta, ['total']) ?? amount(transactionsEnvelope, ['total']);
-  const hasMoreTransactions = !transactions.isLoading && !transactions.isError
-    && (totalTransactions != null ? totalTransactions > ledger.length : ledger.length >= pageSize);
+  const visibleTransactions = latestRecords(filteredLedger, ['created_at', 'date', 'submitted_at'], recentLimit);
+  const activityLoading = transactions.isLoading || deposits.isLoading;
+  const activityError = transactions.isError || deposits.isError;
+  const activityFetching = transactions.isFetching || deposits.isFetching;
 
   const balanceMetrics = [
     { label: 'Available', value: available },
     { label: 'Allocated to Trades', value: allocated },
-    { label: 'Pending', value: pending },
+    { label: 'Pending Deposits', value: pendingDeposits },
     { label: 'Withdrawable Balance', value: withdrawable },
   ];
 
   return <Screen title="Wallet" subtitle="Your account balance and wallet activity" refreshable>
     <LinearGradient
+      testID="wallet-balance-card"
       colors={[colors.balanceCardStart, colors.balanceCardEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
@@ -100,6 +118,7 @@ export default function Wallet() {
         justifyContent: 'space-between',
       }}
     >
+      <BalanceGlass radius={22} />
       <View
         accessible={false}
         style={{
@@ -133,24 +152,57 @@ export default function Wallet() {
         <Feather name="credit-card" size={20} color={colors.accent} />
       </View>
       <View style={{ height: 1, width: 34, backgroundColor: colors.accent, opacity: 0.8, marginTop: 25 }} />
-      <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, marginTop: 13, opacity: 0.88 }}>AVAILABLE BALANCE</Text>
-      <MotionReveal key={balanceLabel(available, currency, dashboard.isLoading, dashboard.isError)}>
-      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 33, fontWeight: '700', letterSpacing: -0.45, marginTop: 6 }}>
-        {balanceLabel(available, currency, dashboard.isLoading, dashboard.isError)}
-      </Text>
-      </MotionReveal>
-      <Text style={{ color: colors.balanceCardText, fontSize: 11, opacity: 0.82, marginTop: 7 }}>
-        {currency || 'USD'} account
-      </Text>
+      {usdWalletReady || dashboard.isLoading || dashboard.isError || walletCurrencyLoading ? <>
+        <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, marginTop: 13, opacity: 0.9 }}>AVAILABLE BALANCE</Text>
+        <MotionReveal key={balanceLabel(available, currency, dashboard.isLoading, dashboard.isError)}>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 33, fontWeight: '700', letterSpacing: -0.45, marginTop: 6 }}>
+            {balanceLabel(available, currency, dashboard.isLoading || walletCurrencyLoading, dashboard.isError)}
+          </Text>
+        </MotionReveal>
+        <Text style={{ color: colors.balanceCardText, fontSize: 11, opacity: 0.9, marginTop: 7 }}>
+          {usdWalletReady ? 'USD account' : dashboard.isLoading || walletCurrencyLoading ? 'Checking wallet status' : 'Wallet status unavailable'}
+        </Text>
+      </> : <View style={{ marginTop: 15 }}>
+        <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, opacity: 0.9 }}>WALLET STATUS</Text>
+        <Text style={{ color: colors.balanceCardText, fontSize: 22, fontWeight: '700', marginTop: 7 }}>USD wallet setup required</Text>
+        <Text style={{ color: colors.balanceCardText, fontSize: 11, opacity: 0.9, marginTop: 6 }}>Balance protected until conversion is confirmed</Text>
+      </View>}
     </LinearGradient>
 
+    {usdWalletReady ? <>
+    <Section title="Quick Actions" />
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flex: 1 }}><Action title="Add Funds" icon="plus" disabled={!usdWalletReady} onPress={() => router.push('/wallet/deposit')} /></View>
+      <View style={{ flex: 1 }}><Action title="Withdraw" icon="arrow-up-right" secondary disabled={!usdWalletReady} onPress={() => router.push('/wallet/withdraw')} /></View>
+    </View>
+    </> : null}
+
+    {!dashboard.isLoading && !dashboard.isError && !walletCurrencyLoading && !usdWalletReady ? <Card testID="wallet-usd-conversion-pending">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
+          <Feather name="shield" size={17} color={colors.primary} />
+        </View>
+        <Text style={{ color: colors.foreground, fontWeight: '700', flex: 1 }}>Wallet conversion required</Text>
+      </View>
+      <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
+        Your existing wallet is not yet confirmed in USD. Your balance stays protected and hidden until OG Exports completes and records the conversion.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 9, marginTop: 12 }}>
+        <View style={{ flex: 1 }}><Action title="Refresh status" icon="refresh-cw" loading={dashboard.isFetching} onPress={() => void dashboard.refetch()} /></View>
+        <View style={{ flex: 1 }}><Action title="Contact Support" icon="message-circle" secondary onPress={() => router.push('/account/messages' as never)} /></View>
+      </View>
+    </Card> : null}
+
+    {usdWalletReady ? <>
     <Section title="Balance Breakdown" />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
       {balanceMetrics.map(metric => {
-        const isDashboardBalance = metric.label === 'Available' || metric.label === 'Withdrawable Balance';
-        return <Card key={metric.label} style={{ width: '48%', minHeight: 91, padding: 13, marginBottom: 0 }}>
+        const isPendingDeposit = metric.label === 'Pending Deposits';
+        const isDashboardBalance = isPendingDeposit || metric.label === 'Available'
+          || metric.label === 'Allocated to Trades' || metric.label === 'Withdrawable Balance';
+        const content = <Card style={{ minHeight: 91, padding: 13, marginBottom: 0 }}>
           <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{metric.label}</Text>
-          <Text testID={metric.label === 'Withdrawable Balance' ? 'wallet-withdrawable-balance' : undefined}
+          <Text testID={isPendingDeposit ? 'wallet-pending-deposits-amount' : metric.label === 'Withdrawable Balance' ? 'wallet-withdrawable-balance' : undefined}
             numberOfLines={2} adjustsFontSizeToFit style={{ color: colors.foreground, fontSize: 15, fontWeight: '700', marginTop: 8 }}>
             {balanceLabel(
               metric.value,
@@ -160,22 +212,27 @@ export default function Wallet() {
             )}
           </Text>
         </Card>;
+        return <View key={metric.label} style={{ width: '48%' }}>
+          {isPendingDeposit ? <Pressable testID="wallet-open-pending-deposits" accessibilityRole="button" accessibilityLabel="View pending deposits"
+            accessibilityHint="Awaiting review. Not included in your available balance."
+            accessibilityValue={{ text: balanceLabel(pendingDeposits, currency, dashboard.isLoading, dashboard.isError) }}
+            onPress={() => router.push({ pathname: '/account/transactions', params: { tab: 'Deposits', status: 'pending' } })}>
+            {content}
+          </Pressable> : content}
+        </View>;
       })}
     </View>
+    </> : null}
     {dashboard.isError ? <ErrorState message="Account balance could not be loaded from OG Exports." error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
     {wallet.isError ? <ErrorState message="Wallet breakdown could not be loaded from OG Exports." error={wallet.error} onRetry={() => void wallet.refetch()} /> : null}
 
-    <Section title="Quick Actions" />
-    <View style={{ flexDirection: 'row', gap: 10 }}>
-      <View style={{ flex: 1 }}><Action title="Add Funds" icon="plus" onPress={() => router.push('/wallet/deposit')} /></View>
-      <View style={{ flex: 1 }}><Action title="Withdraw" icon="arrow-up-right" secondary onPress={() => router.push('/wallet/withdraw')} /></View>
-    </View>
-
-    <Section title="Transaction History" right={<Pressable
+    <Section title="Recent Transactions" right={<Pressable
       accessibilityRole="button"
-      accessibilityLabel="Refresh transaction history"
+      accessibilityLabel="Refresh wallet activity"
+      accessibilityState={{ busy: activityFetching }}
+      disabled={activityFetching}
       testID="refresh-wallet-history"
-      onPress={() => void transactions.refetch()}
+      onPress={() => void refreshWallet()}
       style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
     ><Feather name="refresh-cw" size={15} color={colors.primary} /></Pressable>} />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingBottom: 12 }}>
@@ -194,17 +251,18 @@ export default function Wallet() {
       })}
     </ScrollView>
 
-    {transactions.isLoading ? <LoadingCard label="Loading transactions…" /> : null}
+    {activityLoading ? <LoadingCard label="Loading transactions…" /> : null}
     {transactions.isError ? <ErrorState message="Wallet activity could not be loaded." error={transactions.error} onRetry={() => void transactions.refetch()} /> : null}
-    {!transactions.isLoading && !transactions.isError && visibleTransactions.length === 0
+    {deposits.isError ? <ErrorState message="Deposit requests could not be loaded. Recent activity may be incomplete." error={deposits.error} onRetry={() => void deposits.refetch()} /> : null}
+    {!activityLoading && !activityError && visibleTransactions.length === 0
       ? <EmptyState
         title={category === 'All' ? 'No transactions yet' : `No ${category.toLowerCase()} yet`}
         body="Transactions returned by OG Exports will appear here."
       />
       : null}
     {visibleTransactions.map((item, index) => {
-      const id = first(item, ['transaction_id', 'reference', 'id'], '—');
-      const detailId = first(item, ['id', 'transaction_id']);
+      const id = first(item, ['id', 'transaction_id'], '—');
+      const target = resolveActivityTransactionTarget(item);
       const rawType = first(item, ['type', 'transaction_type', 'category']);
       const date = displayDate(first(item, ['created_at', 'date']));
       const status = first(item, ['status', 'state'], '—');
@@ -215,12 +273,14 @@ export default function Wallet() {
         : itemCategory === 'Investments' ? 'briefcase'
           : itemCategory === 'Distributions' ? 'trending-up' : 'arrow-down-left';
       return <Pressable
-        key={`${id}-${index}`}
+        key={`${target?.kind || 'unknown'}-${id}-${index}`}
         accessibilityRole="button"
         accessibilityLabel={`Open ${humanizeType(rawType)} transaction details`}
-        testID={`wallet-transaction-${detailId || index}`}
-        disabled={!/^\d+$/.test(detailId)}
-        onPress={() => router.push({ pathname: '/account/transaction/[id]', params: { id: detailId, kind: 'wallet' } })}
+        testID={`wallet-transaction-${target?.kind || 'unknown'}-${target?.id || index}`}
+        disabled={!target}
+        onPress={() => {
+          if (target) router.push({ pathname: '/account/transaction/[id]', params: target });
+        }}
       >
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14 }}>
         <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' }}>
@@ -240,9 +300,9 @@ export default function Wallet() {
       </Card>
       </Pressable>;
     })}
-    {hasMoreTransactions ? <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 2 }}>
-      Categories above use the latest {ledger.length}{totalTransactions != null ? ` of ${totalTransactions}` : ''} transactions. Choose View All to browse older records.
-    </Text> : null}
-    {!transactions.isLoading && !transactions.isError ? <Action title="View All Transactions" icon="list" secondary onPress={() => router.push('/account/transactions')} /> : null}
+    <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 2, marginBottom: 10 }}>
+      Showing up to 5 recent transactions. View all for complete history.
+    </Text>
+    <Action title="View All Transactions" icon="list" secondary onPress={() => router.push('/account/transactions')} />
   </Screen>;
 }

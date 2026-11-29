@@ -45,7 +45,7 @@ function RootLayoutNav() {
   const isDarkStatusBar = resolvedAppearance === 'dark';
   const useLightStatusBar = isHomeRoute || isDarkStatusBar;
   const statusBar = Platform.OS === 'android'
-    ? <NativeStatusBar barStyle={useLightStatusBar ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
+    ? <NativeStatusBar barStyle={useLightStatusBar ? 'light-content' : 'dark-content'} />
     : <ExpoStatusBar style={useLightStatusBar ? 'light' : 'dark'} />;
   const safeBackButton = (fallbackHref: Href, testID: string) => () => (
     <Pressable
@@ -78,7 +78,10 @@ function RootLayoutNav() {
   useEffect(() => {
     if (!ready || !token) return;
 
-    const refreshInvestorRecords = () => {
+    const refreshInvestorRecords = (isForegroundRefresh = false) => {
+      // Keep the active withdrawal flow visually stable; its own guarded
+      // refresh button and explicit balance checks still refresh server data.
+      if (pathname === '/wallet/withdraw' && !isForegroundRefresh) return;
       const prefixes = [
         'investor-profile',
         'investor-wallet',
@@ -98,15 +101,15 @@ function RootLayoutNav() {
       });
     };
 
-    const interval = setInterval(refreshInvestorRecords, 30_000);
+    const interval = setInterval(() => refreshInvestorRecords(), 30_000);
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') refreshInvestorRecords();
+      if (state === 'active') refreshInvestorRecords(true);
     });
     return () => {
       clearInterval(interval);
       subscription.remove();
     };
-  }, [ready, token, sessionQueryClient]);
+  }, [ready, token, pathname, sessionQueryClient]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || (Platform.OS === 'android' && isRunningInExpoGo())) return;
@@ -126,6 +129,23 @@ function RootLayoutNav() {
     };
     void import('expo-notifications').then(notificationsApi => {
       if (!active) return;
+      notificationsApi.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+        }),
+      });
+      if (Platform.OS === 'android') {
+        void notificationsApi.setNotificationChannelAsync('investor-updates', {
+          name: 'Investor updates',
+          importance: notificationsApi.AndroidImportance.HIGH,
+          sound: 'default',
+          vibrationPattern: [0, 250, 250, 250],
+          lockscreenVisibility: notificationsApi.AndroidNotificationVisibility.PUBLIC,
+        }).catch(() => undefined);
+      }
       subscription = notificationsApi.addNotificationResponseReceivedListener(response => handleResponse(notificationsApi, response));
       return notificationsApi.getLastNotificationResponseAsync().then(response => {
         if (response) handleResponse(notificationsApi, response);
@@ -140,7 +160,7 @@ function RootLayoutNav() {
   useEffect(() => {
     if (!ready) return;
     const firstSegment = String(segments[0] ?? '');
-    const publicSegments = new Set(['', 'index', 'onboarding', '(auth)']);
+    const publicSegments = new Set(['', 'index', 'onboarding', '(auth)', 'forgot-password']);
     if (token && !appUnlocked && firstSegment !== 'lock' && firstSegment !== '(auth)') {
       router.replace({ pathname: '/lock', params: { returnTo } });
       return;
@@ -178,6 +198,17 @@ function RootLayoutNav() {
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="lock" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{
+          title: t('Reset password'),
+          presentation: 'formSheet',
+          headerShown: false,
+          sheetAllowedDetents: [0.82, 1],
+          sheetInitialDetentIndex: 0,
+          sheetGrabberVisible: true,
+          sheetCornerRadius: 28,
+          sheetElevation: 16,
+          sheetExpandsWhenScrolledToEdge: true,
+        }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="project/[id]" options={{
           title: t('Opportunity'),

@@ -31,32 +31,18 @@ import { verifyAppPin } from '@/lib/app-pin';
 import { motionHaptic } from '@/lib/motion';
 import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
 import { goBackOrReplace } from '@/lib/safe-navigation';
+import {
+  formatEstimatedDistributionDate,
+  formatTargetReturnPercentage,
+  targetReturnPercentage,
+} from '@/lib/investment-metrics';
+import { GlassLayers } from '@/components/GlassSurface';
 
-function formatEstimatedDistributionDate(value: string): string {
-  const raw = value.trim();
-  if (!raw) return '—';
-
-  const dateParts = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-  let date: Date;
-  if (dateParts) {
-    const [, year, month, day] = dateParts;
-    date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-    if (
-      date.getUTCFullYear() !== Number(year)
-      || date.getUTCMonth() !== Number(month) - 1
-      || date.getUTCDate() !== Number(day)
-    ) return '—';
-  } else {
-    date = new Date(raw);
-    if (!Number.isFinite(date.getTime())) return '—';
-  }
-
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
+function parseCycleDays(value: string): number | null {
+  const match = /\b(\d{1,5})\s*-?\s*(?:days?|d)\b/i.exec(value);
+  if (!match) return null;
+  const days = Number(match[1]);
+  return Number.isSafeInteger(days) && days > 0 ? days : null;
 }
 
 export default function OpportunityDetail() {
@@ -138,11 +124,19 @@ export default function OpportunityDetail() {
     && walletCurrency
     && currency.toUpperCase() !== walletCurrency.toUpperCase(),
   );
-  const reportedReturn = first(project, ['roi_label', 'target_return', 'projected_return', 'expected_return', 'return_rate', 'roi']);
-  const returnRate = amount(project, ['expected_return_pct']);
-  const projectedReturn = reportedReturn || (returnRate != null ? `${returnRate}%` : '');
-  const projectedDistribution = first(project, ['target_distribution', 'projected_distribution', 'estimated_distribution']);
-  const projectedCycle = first(project, ['projected_cycle', 'expected_timeline'], amount(project, ['investment_period_days']) == null ? '' : `${amount(project, ['investment_period_days'])} days`);
+  const returnRate = targetReturnPercentage([project]);
+  const projectedReturn = formatTargetReturnPercentage(returnRate) ?? '';
+  const cycleDaysFromApi = [
+    amount(project, ['investment_period_days', 'trade_cycle_days', 'duration_days', 'trade_duration_days', 'cycle_days']),
+    amount(projectMeta, ['investment_period_days', 'trade_cycle_days', 'duration_days', 'trade_duration_days', 'cycle_days']),
+    amount(tradeData, ['investment_period_days', 'trade_cycle_days', 'duration_days', 'trade_duration_days', 'cycle_days']),
+    amount(tradeMeta, ['investment_period_days', 'trade_cycle_days', 'duration_days', 'trade_duration_days', 'cycle_days']),
+  ].find(days => days != null && Number.isSafeInteger(days) && days > 0) ?? null;
+  const projectedCycle = first(
+    project,
+    ['projected_cycle', 'expected_timeline'],
+    cycleDaysFromApi == null ? '' : `${cycleDaysFromApi} days`,
+  );
   const investmentStatus = [
     'trade_status',
     'project_status',
@@ -176,6 +170,7 @@ export default function OpportunityDetail() {
   const formatTradeMoney = (value: number | null) => money(value, tradeCurrency || currency || 'USD');
   const feeValue = first(project, ['investment_fee', 'investor_fee', 'fee', 'fees', 'transaction_fee', 'platform_fee']);
   const cycleValue = first(project, ['estimated_trade_cycle', 'trade_cycle', 'duration', 'term'], projectedCycle || '—');
+  const cycleDays = cycleDaysFromApi ?? parseCycleDays(cycleValue);
   const distributionDateKeys = [
     'target_distribution_date',
     'estimated_distribution_date',
@@ -183,13 +178,16 @@ export default function OpportunityDetail() {
     'expected_payout_date',
     'distribution_date',
     'profit_payout_date',
+    'target_distribution',
+    'projected_distribution',
+    'estimated_distribution',
   ];
   const distributionDateRaw = first(
     project,
     distributionDateKeys,
     first(projectMeta, distributionDateKeys, first(tradeData, distributionDateKeys, first(tradeMeta, distributionDateKeys))),
   );
-  const distributionDate = formatEstimatedDistributionDate(distributionDateRaw);
+  const distributionDate = formatEstimatedDistributionDate(distributionDateRaw, cycleDays);
   const projectTradeAssociation = first(project, ['trade_id', 'trade_code', 'code', 'reference'], '—');
   const tradeLabel = projectTradeAssociation !== '—'
     ? `Trade #${projectTradeAssociation}`
@@ -339,7 +337,7 @@ export default function OpportunityDetail() {
   async function viewProjectDocument(url: string) {
     setDocumentError('');
     try {
-      if (!/^https?:\/\//i.test(url) && !apiOrigin) throw new Error('The investor server is not configured.');
+      if (!/^https?:\/\//i.test(url) && !apiOrigin) throw new Error('The investor service is not configured for this app. Contact OG Exports support.');
       const resolved = /^https?:\/\//i.test(url) ? new URL(url) : new URL(url, apiOrigin);
       if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') throw new Error('This document link is not supported.');
       await Linking.openURL(resolved.href);
@@ -352,7 +350,7 @@ export default function OpportunityDetail() {
     setDocumentError('');
     setDocumentBusy(key);
     try {
-      if (!apiOrigin) throw new Error('Set the OG Exports investor server address in Settings before downloading.');
+      if (!apiOrigin) throw new Error('The investor service is not configured for this app. Contact OG Exports support.');
       const serverOrigin = new URL(apiOrigin).origin;
       const resolved = new URL(url, apiOrigin);
       if (resolved.origin !== serverOrigin) throw new Error('For your security, downloads must be hosted by the OG Exports investor server.');
@@ -470,7 +468,7 @@ export default function OpportunityDetail() {
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 19, marginTop: 5, marginBottom: 16 }}>
           Enter the amount in {currency || 'the opportunity currency'}. This summary uses your Profile currency, and OG Exports converts the wallet debit at its server rate when you submit.
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, marginBottom: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, marginBottom: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden', backgroundColor: colors.glassFill }}><GlassLayers />
           <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lightGreen }}>
             <Feather name="shield" size={19} color={colors.primary} />
           </View>
@@ -491,7 +489,7 @@ export default function OpportunityDetail() {
           </Text>
         </View> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-          {amountFacts.map(([label, value]) => <View key={label} style={{ flexGrow: 1, flexBasis: '46%', minWidth: '44%', padding: 11, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+          {amountFacts.map(([label, value]) => <View key={label} style={{ flexGrow: 1, flexBasis: '46%', minWidth: '44%', padding: 11, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden', backgroundColor: colors.glassFill }}><GlassLayers />
             <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{label}</Text>
             <Text style={{ color: value === 'Unavailable' ? colors.mutedForeground : colors.foreground, fontSize: 14, fontWeight: '700', marginTop: 5 }}>{value}</Text>
           </View>)}
@@ -535,7 +533,7 @@ export default function OpportunityDetail() {
           <Text style={{ color: colors.mutedForeground, flex: 1 }}>{label}</Text>
           <Text style={{ color: value === '—' ? colors.mutedForeground : colors.foreground, fontWeight: '700', flex: 1, textAlign: 'right' }}>{value}</Text>
         </View>)}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: 12, marginTop: 12, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: 12, marginTop: 12, borderRadius: 12, backgroundColor: colors.glassFill, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}><GlassLayers />
           <Feather name="info" size={15} color={colors.primary} style={{ marginTop: 2 }} />
           <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, flex: 1 }}>The distribution date is an estimate, not a guarantee. Returns are targets, not guarantees. Fees and currency conversion are confirmed by OG Exports; this screen does not estimate them.</Text>
         </View>
@@ -554,7 +552,10 @@ export default function OpportunityDetail() {
               1. <Text style={{ color: colors.foreground, fontWeight: '700' }}>Capital at Risk:</Text> All investments involve risk. Capital is not guaranteed.
             </Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 14, lineHeight: 21, marginBottom: 16 }}>
-              2. <Text style={{ color: colors.foreground, fontWeight: '700' }}>Returns:</Text> The stated return of 4% is an expected target.
+              2. <Text style={{ color: colors.foreground, fontWeight: '700' }}>Returns:</Text>{' '}
+              {projectedReturn
+                ? `The stated return of ${projectedReturn} is an expected target, not a guarantee.`
+                : 'OG Exports has not provided a target return.'}
             </Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 14, lineHeight: 21 }}>
               3. <Text style={{ color: colors.foreground, fontWeight: '700' }}>Completion:</Text> When the project completes, principal plus profit will be credited back to your wallet.
@@ -640,7 +641,7 @@ export default function OpportunityDetail() {
           {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, lineHeight: 18, marginTop: 10 }}>{receiptError}</Text> : null}
           <View style={{ marginTop: 14 }}>
             <Action
-              title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+              title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
               icon="download"
               loading={receiptBusy}
               disabled={receiptBusy}

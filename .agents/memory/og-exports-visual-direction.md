@@ -1,17 +1,61 @@
 ---
 name: OG Exports mobile visual direction
-description: The requested premium light brand style and data-safe visual constraints for the investor app.
+description: The requested premium glass mobile UI with branded teal backgrounds, plus data-safe visual constraints.
 ---
 
-Across OG Exports web and mobile, keep a calm premium visual language: warm off-white surfaces, clear emerald hierarchy, soft green highlights, and muted gold only as a small accent. Use moderate heading sizes and weights; avoid oversized heavy type, black-heavy surfaces, strong glows, and metallic shimmer. Light is the default appearance; users can choose Light, Dark, or System.
+Keep a calm premium visual language with warm off-white surfaces and muted gold only as a small accent. The user requested that the mobile splash match their supplied dark-teal OG artwork and that mobile brand-green accents use that same teal hue. This mobile change does not authorize restyling the web portal. Use moderate heading sizes and weights; avoid oversized heavy type or making all app surfaces dark. Light is the default appearance; users can choose Light, Dark, or System.
 
-Use five bottom tabs: Dashboard, Opportunities, Portfolio, Wallet, and Profile. The Home screen uses a full-width emerald hero with a bank glyph, greeting, notifications and settings, an Investor account pill, and the centered live available balance. Keep the OG Exports logo/name in the account menu.
+Use premium glass-style cards throughout the mobile app, over soft branded colour-wash backgrounds like the user's supplied pastel-card reference. This supersedes the earlier plain-white card/dock treatment, not the existing content hierarchy or functionality.
 
-The metallic emerald “OG” artwork supplied by the user is the official logo. Use that artwork for app identity instead of the previous sprout mark, with a transparent background and its original emerald colors.
+**Why:** The user asked to make all app cards glassy and update backgrounds with branded colours for a full premium look.
 
-Use spacious typography, rounded cards with subtle borders and shadows, and light secondary actions with emerald borders. Avoid crypto, gambling, or speculative-return visual cues. Decorative portfolio illustrations must not imply actual performance or introduce financial amounts, forecasts, or other unreported data.
+**How to apply:** Carry the treatment through shared and custom surfaces, authentication and detail screens, while preserving readable balances, distinct financial/status colours, the exact splash-teal primary buttons and smooth native scrolling. Use the existing cross-platform glass fallback constraints rather than requiring unsupported blur.
 
-On Home, use the supplied screenshot direction: a full-width emerald gradient hero and a white floating action dock with Deposit Funds, Invest Now, Withdraw Funds, and View Portfolio. Keep the balance API-driven, preserve the privacy toggle, and keep the decorative circles subtle. The white content begins with Account Overview, followed by verification and investment summaries; move Portfolio Performance and Recent Transactions lower.
+**Why:** The user supplied a new OG Exports splash reference and explicitly asked to replace the mobile app's green colour with its colour.
+
+**How to apply:** Use the supplied splash artwork and teal brand family throughout mobile controls and highlights. The user specifically asked for button colours to match the splash background exactly: filled primary buttons should use its dark teal in both light and dark appearances, with readable light labels. Retain light surfaces, accessible dark-mode links and distinct financial-status colours.
+
+Use five bottom tabs: Dashboard, Opportunities, Portfolio, Wallet, and Profile. The Home screen uses a full-width brand-teal hero with a bank glyph, greeting, notifications and settings, an Investor account pill, and the centered live available balance. Keep the OG Exports logo/name in the account menu.
+
+The silver-and-green interlocking OG mark shown on the current dark-teal splash is the official OG Exports logo. Use that exact artwork throughout the mobile app, not the older blocky emerald OG mark or the previous sprout mark. Preserve its silver, green and gold details; use transparent artwork on app surfaces. Installed home-screen icons must use the new logo with the same teal gradient background as the splash page.
+
+**Why:** The user explicitly said, “jo logo splash ma ha ab OG Exports ka Official logo yahi ha,” and asked to update the complete mobile app with it.
+
+**How to apply:** Keep mobile screen branding, app icons and locally generated receipt/report branding consistent with the approved splash artwork. This instruction does not authorize changing the web portal.
+
+Keep the mobile splash visible for seven seconds before navigating onward, including when Reduce Motion is enabled; reduced motion should disable animation, not shorten the splash.
+
+**Why:** The user said, “Splash page 7 second rehna chahye phir next page.”
+
+**How to apply:** Enforce the duration independently of animation preferences while still waiting for session initialization before choosing a safe destination.
+
+Keep the native Android launch window on the branded teal background without a second small logo; the seven-second in-app OG Exports splash is the single logo-led splash. Fit the full “OG EXPORTS” wordmark on narrow screens.
+
+**Why:** the user reported two splash screens after install and that the wordmark was clipped on some phones.
+
+**How to apply:** retain a valid transparent PNG for the native splash resource, and make the in-app splash wordmark responsive. Removing the native logo requires a new installed build; do not claim an already-installed binary changed through a JavaScript preview update.
+
+Use spacious typography, rounded cards with subtle borders and shadows, and light secondary actions with brand-teal borders on mobile. Avoid crypto, gambling, or speculative-return visual cues. Decorative portfolio illustrations must not imply actual performance or introduce financial amounts, forecasts, or other unreported data.
+
+On Home, preserve the supplied screenshot's layout: a full-width brand gradient hero and a floating glass action dock with Deposit Funds, Invest Now, Withdraw Funds, and View Portfolio. Keep the balance API-driven, preserve the privacy toggle, and keep the decorative circles subtle. The main content begins with Account Overview, followed by verification and investment summaries; move Portfolio Performance and Recent Transactions lower.
+
+Keep the Home balance hero and its four-action dock fixed together at the top; only the account overview and the rest of the page below them should scroll.
+
+**Why:** The user explicitly asked for the green card and Deposit/Invest/Withdrawal/View Portfolio card to stay fixed while the remaining Home content scrolls. They clarified that the background behind the quick-action card, below the green hero, must also move rather than remaining a fixed panel.
+
+**How to apply:** Fix only the hero and actual glass action card, not a full-height background panel behind the actions. The scrolling plane must extend behind both lower rounded hero corners, not start below them; the user specifically corrected stationary patches there. Transparent overlay/corner areas must pass drag gestures through while controls remain tappable. Keep branded background inside scrolling content with measured fixed-control clearance. Preserve privacy, navigation, pull-to-refresh and bottom-navigation clearance.
+
+For Home's My Investments card, limit the admin-status change to its Container Status value. Preserve the existing card layout and Portfolio Performance section; do not change unrelated refresh or dashboard elements.
+
+**Why:** the user explicitly said only the My Investments container status needed updating, and objected to unrelated Home/dashboard changes.
+
+**How to apply:** source the value from the investment/container record and do not substitute a generic trade or project status.
+
+Trade Progress uses a stable color per milestone across the investor app: Funding gold, Investment Confirmed emerald, Cargo Loaded blue, In Transit orange, Custom Clearance deep green, and Settled success green. Unreported stages remain muted; derive color from the stage rather than storing presentation color with admin status data.
+
+**Why:** the user asked that updated milestones retain the distinct colors shown in the supplied trade-progress reference.
+
+**How to apply:** apply the same stage palette to completed and in-progress markers, connectors, and status labels in every Trade Progress variant; keep status and completion sourced from admin/API records.
 
 Country selectors in the investor mobile app should share a polished, searchable country list like the website. Keep free-text market filters distinct from actual country fields.
 

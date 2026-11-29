@@ -13,11 +13,11 @@ The OG Exports investor app must communicate:
 
 Use server-provided trade identifiers, shipment details, documents, and statuses as the source of truth. Do not invent missing values or imply live logistics tracking. Make an investment's trade/container association easy to find, and state clearly when OG Exports has not supplied information.
 
-The six container milestones use explicit, append-only per-stage admin records, separate from the trade-update feed and container journey. Show each stage from its latest saved record. Scoped exception requested on 2026-10-06: when the server's project status is `settled` and no explicit Settled milestone exists, show only the final Settled milestone as completed; do not infer earlier milestones or event details.
+The six container milestones use explicit, append-only per-stage admin records, separate from the trade-update feed and container journey. Show each stage from its latest saved record. Where an explicit per-stage record is absent, mirror the admin progress rail using the furthest server-reported canonical project status or `current_project_stage`: earlier milestones are completed, the current milestone is in progress, and later ones remain unreported. A settled project status completes all six. Never infer event dates or descriptions.
 
-**Why:** per-stage records preserve milestone history. The user additionally reported that an admin-updated project status of Settled must appear in the investor detail timeline.
+**Why:** the user asked for investor milestone dots to fill in the same sequence as admin stage updates.
 
-**How to apply:** prefer each stage's latest saved admin record. Only use `project.status === settled` as a fallback for the final Settled milestone when no explicit record exists; never invent its date or description, and leave all other missing stages unavailable.
+**How to apply:** latest saved per-stage records override derived progress. Otherwise derive sequential completion from the furthest canonical project status/current stage; `settled` fills the whole timeline. Do not invent dates or descriptions, and keep later stages unreported.
 
 Project/trade update feeds are separate append-only event records, not reconstructions of the standard journey stages. Each event's status, description, event time, and optional attachment must be explicitly supplied by OG Exports; leave the feed empty until an update is published. Require admins to enter the event time instead of defaulting it from the device clock.
 
@@ -31,11 +31,11 @@ When no carrier/shipping API is integrated, label only a backend-supplied timest
 
 **How to apply:** make live-data claims conditional on a real carrier integration, and keep shipment refresh/update timestamps server-sourced.
 
-KYC gating applies to investments only: require a server-reported `Verified` status before allowing an investment, and leave deposits and withdrawals unchanged. Never infer verification from submitted forms or uploaded documents.
+Require a server-reported `Verified` identity before allowing investments or selecting any deposit payment method. Withdrawals keep their separate verification flow. Never infer verification from submitted forms or uploaded documents.
 
-**Why:** the user chose to gate only investments; approval must remain authoritative to OG Exports.
+**Why:** the user asked that investors verify identity before choosing any of the four deposit methods; approval must remain authoritative to OG Exports.
 
-**How to apply:** fail closed for investment access when KYC status is missing, loading, or unavailable. Do not add KYC checks to deposits or withdrawals unless the user changes this scope.
+**How to apply:** fail closed for investment access and deposit-method selection when KYC status is missing, loading, or unavailable. Deposit taps should open a clear identity-verification prompt; do not begin deposit details until the server confirms `Verified`.
 
 **Why:** the user established these as platform-wide acceptance criteria for the OG Exports investor app.
 

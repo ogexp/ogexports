@@ -7,10 +7,13 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGetPublicInvestorAppSettings, getGetPublicInvestorAppSettingsQueryKey, useGetInvestorAdminConversation, useGetInvestorConversationMessages, useSendInvestorConversationMessage, useGetInvestorSupportTickets, useCreateInvestorSupportTicket } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { first, list, messageOf, record, unwrap } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
+import { GlassLayers } from '@/components/GlassSurface';
 
 type SupportMode = 'help' | 'chat' | 'tickets';
 
@@ -104,6 +107,18 @@ function normalizedTicketStatus(value: string) {
   return ticketStatusSteps.find(status => status.toLowerCase() === normalized) ?? '';
 }
 
+function chatTimestamp(value: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 function TicketStatusProgress({ status }: { status: string }) {
   const colors = useColors();
   const current = ticketStatusSteps.indexOf(normalizedTicketStatus(status) as typeof ticketStatusSteps[number]);
@@ -124,7 +139,8 @@ function TicketStatusProgress({ status }: { status: string }) {
 
 export default function Messages() {
   const params = useLocalSearchParams<{ mode?: string; subject?: string; body?: string }>();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const investorId = first(record(user), ['id'], '');
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<SupportMode>('help');
@@ -136,6 +152,7 @@ export default function Messages() {
   const [chatSentVisible, setChatSentVisible] = useState(false);
   const [chatSentCount, setChatSentCount] = useState(0);
   const [ticketFeedbackVisible, setTicketFeedbackVisible] = useState(false);
+  const [ticketPage, setTicketPage] = useState(1);
   const animatedChatMessageIds = useRef(new Set<string>());
 
   useEffect(() => {
@@ -149,13 +166,20 @@ export default function Messages() {
     query: { queryKey: getGetPublicInvestorAppSettingsQueryKey(), staleTime: 300_000 },
   });
   const platformSettings = unwrap(settingsQuery.data);
-  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], 'support@ogexports.co');
+  const contact = record(record(platformSettings.site).contact);
+  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], first(contact, ['email']));
+  const whatsappNumber = first(contact, ['whatsapp', 'whatsapp_phone']).replace(/\D/g, '');
 
   const conversationQuery = useGetInvestorAdminConversation({
     query: { queryKey: ['investor-admin-conversation'], enabled: !!token && mode === 'chat' },
   });
-  const conversation = unwrap(conversationQuery.data);
-  const conversationId = first(conversation, ['id', 'conversation_id'], '');
+  const conversationResponse = unwrap(conversationQuery.data);
+  const conversation = record(conversationResponse.conversation);
+  const conversationId = first(
+    conversation,
+    ['id', 'conversation_id'],
+    first(conversationResponse, ['id', 'conversation_id'], ''),
+  );
   const messagesQuery = useGetInvestorConversationMessages(conversationId, {
     query: {
       queryKey: ['investor-conversation-messages', conversationId],
@@ -165,12 +189,14 @@ export default function Messages() {
     },
   });
   const send = useSendInvestorConversationMessage();
-  const ticketsQuery = useGetInvestorSupportTickets({
-    query: { queryKey: ['investor-support-tickets'], enabled: !!token && mode === 'tickets' },
+  const ticketPageSize = 50;
+  const ticketsQuery = useGetInvestorSupportTickets({ page: ticketPage, per_page: ticketPageSize }, {
+    query: { queryKey: ['investor-support-tickets', ticketPage, ticketPageSize], enabled: !!token && mode === 'tickets' },
   });
   const createTicket = useCreateInvestorSupportTicket();
   const messages = list(messagesQuery.data);
   const tickets = list(ticketsQuery.data);
+  const ticketPageInfo = serverPageInfo(ticketsQuery.data);
   const chatMessages = [...messages].sort((left, right) => {
     const leftTime = Date.parse(first(left, ['created_at', 'date'], ''));
     const rightTime = Date.parse(first(right, ['created_at', 'date'], ''));
@@ -188,7 +214,7 @@ export default function Messages() {
     setNotice('');
     if (!conversationId || !message.trim()) return;
     try {
-      await send.mutateAsync({ conversation: conversationId, data: { message: message.trim() } });
+      await send.mutateAsync({ conversation: conversationId, data: { body: message.trim() } });
       motionHaptic('success');
       setMessage('');
       setChatSentCount(count => count + 1);
@@ -205,7 +231,7 @@ export default function Messages() {
       return;
     }
     try {
-      await createTicket.mutateAsync({ data: { subject: subject.trim(), message: ticketBody.trim() } });
+      await createTicket.mutateAsync({ data: { subject: subject.trim(), body: ticketBody.trim() } });
       setSubject('');
       setTicketBody('');
       setNotice('Your support ticket was sent. Its latest status will appear in ticket history.');
@@ -217,10 +243,27 @@ export default function Messages() {
 
   async function emailSupport() {
     setError('');
+    if (!supportEmail) {
+      setError('The published support email is not available right now. Create a support ticket instead.');
+      return;
+    }
     try {
       await Linking.openURL(`mailto:${supportEmail}`);
     } catch {
-      setError(`Could not open an email app. Contact support at ${supportEmail}, or create a ticket.`);
+      setError(`Could not open an email app for ${supportEmail}. Create a support ticket instead.`);
+    }
+  }
+
+  async function whatsappSupport() {
+    setError('');
+    if (whatsappNumber.length < 7 || whatsappNumber.length > 15) {
+      setError('The published WhatsApp contact is not available right now. Create a support ticket instead.');
+      return;
+    }
+    try {
+      await Linking.openURL(`https://wa.me/${whatsappNumber}`);
+    } catch {
+      setError('Could not open WhatsApp. Create a support ticket instead.');
     }
   }
 
@@ -266,13 +309,15 @@ export default function Messages() {
             gap: 12,
             padding: 15,
             marginBottom: 9,
-            borderRadius: colors.radius,
-            backgroundColor: colors.card,
+            borderRadius: 18,
+            backgroundColor: colors.glassFill,
             borderWidth: 1,
-            borderColor: colors.border,
+            borderColor: colors.glassBorder,
+            overflow: 'hidden',
             opacity: pressed ? 0.78 : 1,
           })}
         >
+          <GlassLayers />
           <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
             <Feather name={topic.icon} size={18} color={colors.primary} />
           </View>
@@ -287,10 +332,33 @@ export default function Messages() {
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>Prefer email?</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
-          {supportEmail}
-          {settingsQuery.isError ? ' · Showing the published default support address.' : ''}
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : supportEmail || 'No support email is published right now.'}
         </Text>
-        <Action title="Email support" icon="mail" onPress={() => void emailSupport()} />
+        <Action title="Email support" icon="mail" disabled={!supportEmail || settingsQuery.isLoading} onPress={() => void emailSupport()} />
+      </Card>
+      <Section title="WhatsApp support" />
+      <Card testID="support-whatsapp-card">
+        <Text style={{ color: colors.foreground, fontWeight: '700' }}>Chat with OG Exports Support</Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : whatsappNumber
+                ? `+${whatsappNumber}`
+                : 'No WhatsApp contact is published right now.'}
+        </Text>
+        <Action
+          title="Open WhatsApp"
+          icon="message-circle"
+          testID="support-whatsapp-button"
+          disabled={settingsQuery.isLoading || settingsQuery.isError || !whatsappNumber}
+          onPress={() => void whatsappSupport()}
+        />
       </Card>
     </> : null}
 
@@ -309,7 +377,7 @@ export default function Messages() {
         {conversationId ? <FlatList
           testID="support-chat-messages"
           data={chatMessages}
-          inverted
+          inverted={chatMessages.length > 0}
           keyExtractor={(item, index) => first(item, ['id'], String(index))}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
@@ -318,16 +386,23 @@ export default function Messages() {
             messagesQuery.isLoading
               ? <Card><Text style={{ color: colors.mutedForeground }}>Loading messages…</Text></Card>
               : messagesQuery.isError
-                ? null
+                ? undefined
                 : <EmptyState title="Start a conversation" body="Send a message to investor support. Replies will appear here." />
           }
           renderItem={({ item, index }) => {
-            const own = /investor|user/i.test(first(record(item.sender), ['role', 'type'], first(item, ['sender_type', 'role'], '')));
+            const sender = record(item.sender);
+            const senderId = first(item, ['sender_id'], first(sender, ['id'], ''));
+            const senderRole = first(sender, ['role', 'type'], first(item, ['sender_type', 'role'], ''));
+            const own = (investorId !== '' && senderId === investorId) || /investor|user/i.test(senderRole);
             const messageId = first(item, ['id'], first(item, ['created_at', 'date'], String(index)));
+            const createdAt = first(item, ['created_at', 'date'], '');
             return <ChatBubbleReveal key={messageId} id={messageId} seenIds={animatedChatMessageIds}>
-              <Card style={{ backgroundColor: own ? colors.secondary : colors.card, alignSelf: own ? 'flex-end' : 'stretch', width: own ? '88%' : '100%' }}>
+              <Card style={{ backgroundColor: own ? colors.secondary : colors.card, alignSelf: own ? 'flex-end' : 'flex-start', width: '88%', borderRadius: 18 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700', marginBottom: 5 }}>
+                {own ? 'You' : 'OG Exports Support'}
+              </Text>
               <Text style={{ color: colors.foreground, lineHeight: 20 }}>{first(item, ['message', 'body', 'content'], '')}</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 7 }}>{first(item, ['created_at', 'date'], '')}</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 7 }}>{chatTimestamp(createdAt)}</Text>
               </Card>
             </ChatBubbleReveal>;
           }}
@@ -375,6 +450,13 @@ export default function Messages() {
         </Card>
         </MotionReveal>;
       })}
+      <ServerPagination
+        pageInfo={ticketPageInfo}
+        loading={ticketsQuery.isFetching}
+        onPageChange={setTicketPage}
+        label="tickets"
+        testID="support-tickets-pagination"
+      />
     </> : null}
 
     <SuccessFeedback

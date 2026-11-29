@@ -13,13 +13,16 @@ import {
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSegments } from 'expo-router';
+import { useFocusEffect, useSegments } from 'expo-router';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useColors } from '@/hooks/useColors';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
+import { useTabBarBehavior } from '@/context/TabBarBehaviorContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { translateUi } from '@/lib/strings';
+import { GlassPopupSurface } from '@/components/GlassPopupSurface';
+import { BrandBackdrop, GlassLayers } from '@/components/GlassSurface';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
 import {
   shouldPlayTransactionChime,
@@ -46,9 +49,15 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
   refreshable?: boolean;
 }) {
   const colors = useColors();
+  const tabBarBehavior = useTabBarBehavior();
   const insets = useSafeAreaInsets();
   const segments = useSegments();
   const isHeaderlessTabRoute = segments[0] === '(tabs)';
+  const [screenFocused, setScreenFocused] = React.useState(false);
+  useFocusEffect(React.useCallback(() => {
+    setScreenFocused(true);
+    return () => setScreenFocused(false);
+  }, []));
   const topPadding = Platform.OS === 'web'
     ? 67
     : Platform.OS === 'android'
@@ -81,19 +90,27 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
     return (
       <View style={{
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: 'transparent',
         paddingTop: topPadding,
         paddingBottom: Platform.OS === 'web' ? 34 : 0,
         paddingHorizontal: 20,
-      }}>
+      }} onTouchStart={tabBarBehavior.reveal}>
+        <BrandBackdrop active={screenFocused} />
         {header}
         <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
       </View>
     );
   }
   return (
-    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: colors.background }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'never' : 'automatic'}
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <BrandBackdrop active={screenFocused} />
+    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'never' : 'automatic'}
       keyboardShouldPersistTaps="handled" bottomOffset={24}
+      onTouchStart={tabBarBehavior.reveal}
+      onScroll={tabBarBehavior.onScroll}
+      onScrollEndDrag={tabBarBehavior.onScrollSettled}
+      onMomentumScrollEnd={tabBarBehavior.onScrollSettled}
+      scrollEventThrottle={16}
       refreshControl={refreshable ? <RefreshControl
         testID="screen-pull-to-refresh"
         refreshing={refreshing}
@@ -106,15 +123,23 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
       {header}
       <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
     </KeyboardAwareScrollViewCompat>
+    </View>
   );
 }
 
 export function Card({ children, style, testID }: { children: React.ReactNode; style?: object; testID?: string }) {
   const colors = useColors();
+  const flat = (StyleSheet.flatten(style as object) || {}) as { backgroundColor?: string };
+  // Semantic background overrides (status, warnings) keep their colour; glass only replaces the default surface.
+  const ordinarySurfaces = [colors.card, colors.background, colors.secondary, colors.muted, colors.input, colors.glassFill];
+  const semanticBackground = flat.backgroundColor && !ordinarySurfaces.includes(flat.backgroundColor) ? flat.backgroundColor : undefined;
   const cardShadow = Platform.OS === 'web'
-    ? { boxShadow: `0 5px 16px ${colors.shadow}` }
-    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.045, shadowRadius: 10, elevation: 1 };
-  return <View testID={testID} style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }, cardShadow, style]}>{children}</View>;
+    ? { boxShadow: `0 10px 28px ${colors.glassShadow}` }
+    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 16, elevation: 2 };
+  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
+    {semanticBackground ? null : <GlassLayers />}
+    {children}
+  </View>;
 }
 
 export function Action({ title, onPress, icon, secondary = false, destructive = false, disabled = false, loading = false, testID }: {
@@ -133,8 +158,8 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
     ? { backgroundColor: colors.destructive, borderWidth: 1, borderColor: colors.destructive }
     : secondary
     ? { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }
-    : { backgroundColor: colors.primary, borderWidth: 1, borderColor: colors.primary };
-  const buttonTextColor = secondary ? colors.primary : destructive ? colors.destructiveForeground : colors.primaryForeground;
+    : { backgroundColor: colors.buttonBackground, borderWidth: 1, borderColor: colors.buttonBackground };
+  const buttonTextColor = secondary ? colors.primary : destructive ? colors.destructiveForeground : colors.buttonForeground;
   return (
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || loading, busy: loading }} testID={testID} onPress={() => {
       if (disabled || loading) return;
@@ -500,12 +525,6 @@ export function SuccessFeedback({
         style={{
           width: '100%',
           maxWidth: 390,
-          padding: 23,
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.card,
-          alignItems: 'center',
           shadowColor: colors.shadowColor,
           shadowOpacity: 0.16,
           shadowRadius: 28,
@@ -513,6 +532,13 @@ export function SuccessFeedback({
           elevation: 14,
         }}
       >
+        <GlassPopupSurface style={{
+          padding: 23,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: colors.border,
+          alignItems: 'center',
+        }}>
         <SuccessMark feedback={feedback} />
         <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 15 }}>
           {title}
@@ -576,13 +602,14 @@ export function SuccessFeedback({
             borderRadius: 14,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: colors.primary,
+            backgroundColor: colors.buttonBackground,
             opacity: pressed ? 0.88 : 1,
             transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
           })}
         >
-          <Text style={{ color: colors.primaryForeground, fontSize: 14, fontWeight: '700' }}>Continue</Text>
+          <Text style={{ color: colors.buttonForeground, fontSize: 14, fontWeight: '700' }}>Continue</Text>
         </Pressable>
+        </GlassPopupSurface>
       </Animated.View>
     </Animated.View> : null}
   </Modal>;
@@ -628,11 +655,10 @@ export function ConfirmationSheet({
         onPress={loading ? undefined : onCancel}
         style={StyleSheet.absoluteFill}
       />
-      <View style={{
+      <GlassPopupSurface style={{
         alignSelf: 'center',
         width: '100%',
         maxWidth: 560,
-        backgroundColor: colors.card,
         borderColor: colors.border,
         borderWidth: 1,
         borderBottomWidth: 0,
@@ -653,7 +679,7 @@ export function ConfirmationSheet({
             <Action title={confirmLabel} icon={destructive ? 'log-out' : 'check'} destructive={destructive} loading={loading} onPress={onConfirm} testID={testID ? `${testID}-confirm` : undefined} />
           </View>
         </View>
-      </View>
+      </GlassPopupSurface>
     </View>
   </Modal>;
 }

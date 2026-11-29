@@ -295,11 +295,88 @@ paths:
       summary: List investment opportunities
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
         - { name: status, in: query, schema: { type: string } }
         - { name: type, in: query, schema: { type: string } }
-        - { name: per_page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         "200": { description: Opportunity list, content: { application/json: { schema: { $ref: "#/components/schemas/InvestorProjectListResponse" } } } }
+  /investor/auto-invest:
+    get:
+      operationId: getInvestorAutoInvestSettings
+      tags: [investor]
+      summary: Get the signed-in investor's automatic investment rule
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Auto-invest settings, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+    put:
+      operationId: updateInvestorAutoInvestSettings
+      tags: [investor]
+      summary: Save or disable automatic investment settings
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvestorAutoInvestSettings" }
+      responses:
+        "200": { description: Saved auto-invest settings, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+  /investor/auto-invest/commodities:
+    get:
+      operationId: getInvestorAutoInvestCommodities
+      tags: [investor]
+      summary: List administrator-enabled commodities for auto-invest rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Publicly approved commodity names
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestorAutoInvestCommoditiesResponse" }
+  /admin/auto-invest-commodities:
+    get:
+      operationId: getAdminAutoInvestCommodities
+      tags: [admin]
+      summary: List commodities configured for investor mobile Auto-invest
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Admin mobile Auto-invest catalog, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAutoInvestCommodityListResponse" } } } }
+    post:
+      operationId: createAdminAutoInvestCommodity
+      tags: [admin]
+      summary: Add a commodity to investor mobile Auto-invest
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminAutoInvestCommodityInput" }
+      responses:
+        "201": { description: Created mobile Auto-invest commodity, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAutoInvestCommodityResponse" } } } }
+  /admin/auto-invest-commodities/{id}:
+    put:
+      operationId: updateAdminAutoInvestCommodity
+      tags: [admin]
+      summary: Rename or enable a mobile Auto-invest commodity
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminAutoInvestCommodityUpdate" }
+      responses:
+        "200": { description: Updated mobile Auto-invest commodity, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAutoInvestCommodityResponse" } } } }
+    delete:
+      operationId: deleteAdminAutoInvestCommodity
+      tags: [admin]
+      summary: Remove a commodity from investor mobile Auto-invest
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Commodity removed, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
   /investor/projects/{id}:
     get:
       operationId: getInvestorProject
@@ -439,22 +516,6 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Rates, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
-  /investor/wallet/convert-to-usd:
-    post:
-      operationId: convertInvestorWalletToUsd
-      tags: [investor]
-      summary: Convert the authenticated investor's wallet to USD
-      security: [{ BearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InvestorWalletConversionRequest"
-      responses:
-        "200": { description: Converted USD wallet, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
-        "409": { description: Exchange quote changed; review and confirm the new quote }
-        "422": { description: Wallet has unresolved financial activity and cannot be converted }
   /investor/deposit-options:
     get:
       operationId: getInvestorDepositOptions
@@ -693,6 +754,9 @@ paths:
       tags: [communication]
       summary: List investor notifications
       security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         "200": { description: Notifications with server-classified categories, content: { application/json: { schema: { $ref: "#/components/schemas/InvestorNotificationsResponse" } } } }
   /investor/push-tokens/register:
@@ -750,6 +814,33 @@ paths:
         "202": { description: The same event is already being delivered, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
         "401": { description: "Missing, invalid, or expired request signature", content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
         "422": { description: Invalid payout event, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+        "502": { description: Push delivery failed and may be retried with the same event id, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+  /internal/investor-notification:
+    post:
+      operationId: receiveInternalInvestorNotificationPush
+      tags: [communication]
+      summary: Deliver an in-app notification to opted-in investor devices
+      description: Internal Laravel-to-API-Server bridge. Requests require a timestamped HMAC signature.
+      x-internal: true
+      parameters:
+        - name: X-OG-Notification-Timestamp
+          in: header
+          required: true
+          schema: { type: string, pattern: "^[0-9]{10}$" }
+        - name: X-OG-Notification-Signature
+          in: header
+          required: true
+          schema: { type: string, pattern: "^sha256=[a-f0-9]{64}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvestorNotificationPushEvent" }
+      responses:
+        "200": { description: Event recorded and push delivery attempted, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+        "202": { description: The same event is already being delivered, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+        "401": { description: "Missing, invalid, or expired request signature", content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
+        "422": { description: Invalid notification event, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
         "502": { description: Push delivery failed and may be retried with the same event id, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
   /investor/notifications/unread-count:
     get:
@@ -815,6 +906,10 @@ paths:
       tags: [communication]
       summary: List support tickets
       security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
       responses:
         "200": { description: Tickets, content: { application/json: { schema: { $ref: "#/components/schemas/JsonObject" } } } }
     post:
@@ -1442,6 +1537,67 @@ components:
           type: number
           minimum: 1
           description: Investment amount in the opportunity's reported investment currency.
+    InvestorAutoInvestSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, amount, commodity]
+      properties:
+        enabled: { type: boolean }
+        amount: { type: number, minimum: 1, maximum: 10000000 }
+        commodity: { type: string, minLength: 1, maxLength: 120 }
+        container_type: { type: [string, "null"], maxLength: 80, description: Omit to match any container size. }
+    InvestorAutoInvestCommoditiesResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: { type: string }
+    AdminAutoInvestCommodity:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled, sort_order]
+      properties:
+        id: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        enabled: { type: boolean }
+        sort_order: { type: integer, minimum: 0, maximum: 10000 }
+    AdminAutoInvestCommodityInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        enabled: { type: boolean, default: true }
+        sort_order: { type: integer, minimum: 0, maximum: 10000 }
+    AdminAutoInvestCommodityUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        enabled: { type: boolean }
+        sort_order: { type: integer, minimum: 0, maximum: 10000 }
+    AdminAutoInvestCommodityListResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAutoInvestCommodity" }
+    AdminAutoInvestCommodityResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/AdminAutoInvestCommodity" }
     InvestorProjectInvestmentResponse:
       type: object
       additionalProperties: true
@@ -1675,7 +1831,7 @@ components:
           description: Confirmed profit amounts from investor distribution records with a distributed_at timestamp.
         pending_distribution:
           type: number
-          description: Sum of explicit pending profit credits and estimated profit on pending or active investments using each project's expected return percentage. Estimates are not realized profit and are excluded from total portfolio value.
+          description: Sum of pending credit ledger entries explicitly typed as profit, distribution, or dividend; forecast payouts are excluded.
         display_currency:
           type: string
           description: Currency used for all financial summary amounts, matching the investor wallet currency.
@@ -1740,14 +1896,6 @@ components:
             estimated_processing_time:
               type: string
               description: Server-provided estimated withdrawal processing time.
-    InvestorWalletConversionRequest:
-      type: object
-      required: [confirmed, expected_to_amount, expected_exchange_rate]
-      properties:
-        confirmed: { type: boolean, enum: [true] }
-        expected_to_amount: { type: number, minimum: 0 }
-        expected_exchange_rate: { type: number, exclusiveMinimum: 0 }
-        rates_as_of: { type: [string, "null"] }
     InvestorWalletTransaction:
       type: object
       additionalProperties: true
@@ -1982,6 +2130,17 @@ components:
         project_name: { type: string, minLength: 1, maxLength: 200 }
         status: { type: string, enum: [scheduled, processing] }
         planned_date: { type: string, format: date, nullable: true }
+    InvestorNotificationPushEvent:
+      type: object
+      required: [event_id, investor_email, notification_id, type, title, body, href]
+      properties:
+        event_id: { type: string, format: uuid }
+        investor_email: { type: string, format: email, maxLength: 255 }
+        notification_id: { type: string, minLength: 1, maxLength: 64 }
+        type: { type: string, minLength: 1, maxLength: 100 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 1500 }
+        href: { type: string, minLength: 1, maxLength: 500 }
     InvestorProfileUpdate:
       type: object
       properties:

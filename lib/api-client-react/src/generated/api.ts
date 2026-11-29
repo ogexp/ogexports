@@ -20,6 +20,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminAutoInvestCommodityInput,
+  AdminAutoInvestCommodityListResponse,
+  AdminAutoInvestCommodityResponse,
+  AdminAutoInvestCommodityUpdate,
   AdminInvestmentPayoutProgressPage,
   AdminLoginCredentials,
   AdminProjectListResponse,
@@ -35,16 +39,21 @@ import type {
   GetInvestorDepositsParams,
   GetInvestorInvestmentsParams,
   GetInvestorKycParams,
+  GetInvestorNotificationsParams,
   GetInvestorProjectsParams,
   GetInvestorStatementParams,
+  GetInvestorSupportTicketsParams,
   GetInvestorWalletTransactionsParams,
   GetInvestorWithdrawalsParams,
   InvestmentPayoutProgressUpdate,
+  InvestorAutoInvestCommoditiesResponse,
+  InvestorAutoInvestSettings,
   InvestorBankAccountInput,
   InvestorBankAccountsResponse,
   InvestorDashboardResponse,
   InvestorInvestmentDetailResponse,
   InvestorMonthlyStatementResponse,
+  InvestorNotificationPushEvent,
   InvestorNotificationResponse,
   InvestorNotificationsResponse,
   InvestorProfileUpdate,
@@ -54,7 +63,6 @@ import type {
   InvestorProjectListResponse,
   InvestorPushTokenRegistration,
   InvestorPushTokenRevocation,
-  InvestorWalletConversionRequest,
   InvestorWalletResponse,
   InvestorWalletTransactionResponse,
   InvestorWalletTransactionsResponse,
@@ -2262,6 +2270,576 @@ export function useGetInvestorProjects<TData = Awaited<ReturnType<typeof getInve
 
 
 
+export const getGetInvestorAutoInvestSettingsUrl = () => {
+
+
+
+
+  return `/api/investor/auto-invest`
+}
+
+/**
+ * @summary Get the signed-in investor's automatic investment rule
+ */
+export const getInvestorAutoInvestSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+
+  return customFetch<JsonObject>(getGetInvestorAutoInvestSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInvestorAutoInvestSettingsQueryKey = () => {
+    return [
+    `/api/investor/auto-invest`
+    ] as const;
+    }
+
+
+export const getGetInvestorAutoInvestSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorAutoInvestSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>> = ({ signal }) => getInvestorAutoInvestSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetInvestorAutoInvestSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>>
+export type GetInvestorAutoInvestSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the signed-in investor's automatic investment rule
+ */
+
+export function useGetInvestorAutoInvestSettings<TData = Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetInvestorAutoInvestSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateInvestorAutoInvestSettingsUrl = () => {
+
+
+
+
+  return `/api/investor/auto-invest`
+}
+
+/**
+ * @summary Save or disable automatic investment settings
+ */
+export const updateInvestorAutoInvestSettings = async (investorAutoInvestSettings: InvestorAutoInvestSettings, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JsonObject>(getUpdateInvestorAutoInvestSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(investorAutoInvestSettings)
+  }
+);}
+
+
+
+
+
+export const getUpdateInvestorAutoInvestSettingsMutationKey = () => ['updateInvestorAutoInvestSettings'] as const;
+
+export const getUpdateInvestorAutoInvestSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>, TError,UpdateInvestorAutoInvestSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>, TError,UpdateInvestorAutoInvestSettingsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateInvestorAutoInvestSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>, UpdateInvestorAutoInvestSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateInvestorAutoInvestSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateInvestorAutoInvestSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>>
+    export type UpdateInvestorAutoInvestSettingsMutationBody = BodyType<InvestorAutoInvestSettings>
+    export type UpdateInvestorAutoInvestSettingsMutationError = ErrorType<unknown>
+    export type UpdateInvestorAutoInvestSettingsMutationVariables = {data: BodyType<InvestorAutoInvestSettings>}
+
+    /**
+ * @summary Save or disable automatic investment settings
+ */
+export const useUpdateInvestorAutoInvestSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>, TError,UpdateInvestorAutoInvestSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateInvestorAutoInvestSettings>>,
+        TError,
+        UpdateInvestorAutoInvestSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateInvestorAutoInvestSettingsMutationOptions(options));
+    }
+
+export const getGetInvestorAutoInvestCommoditiesUrl = () => {
+
+
+
+
+  return `/api/investor/auto-invest/commodities`
+}
+
+/**
+ * @summary List administrator-enabled commodities for auto-invest rules
+ */
+export const getInvestorAutoInvestCommodities = async ( options?: Parameters<typeof customFetch>[1]): Promise<InvestorAutoInvestCommoditiesResponse> => {
+
+  return customFetch<InvestorAutoInvestCommoditiesResponse>(getGetInvestorAutoInvestCommoditiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInvestorAutoInvestCommoditiesQueryKey = () => {
+    return [
+    `/api/investor/auto-invest/commodities`
+    ] as const;
+    }
+
+
+export const getGetInvestorAutoInvestCommoditiesQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorAutoInvestCommoditiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>> = ({ signal }) => getInvestorAutoInvestCommodities({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetInvestorAutoInvestCommoditiesQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>>
+export type GetInvestorAutoInvestCommoditiesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List administrator-enabled commodities for auto-invest rules
+ */
+
+export function useGetInvestorAutoInvestCommodities<TData = Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorAutoInvestCommodities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetInvestorAutoInvestCommoditiesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAutoInvestCommoditiesUrl = () => {
+
+
+
+
+  return `/api/admin/auto-invest-commodities`
+}
+
+/**
+ * @summary List commodities configured for investor mobile Auto-invest
+ */
+export const getAdminAutoInvestCommodities = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAutoInvestCommodityListResponse> => {
+
+  return customFetch<AdminAutoInvestCommodityListResponse>(getGetAdminAutoInvestCommoditiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAutoInvestCommoditiesQueryKey = () => {
+    return [
+    `/api/admin/auto-invest-commodities`
+    ] as const;
+    }
+
+
+export const getGetAdminAutoInvestCommoditiesQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAutoInvestCommoditiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>> = ({ signal }) => getAdminAutoInvestCommodities({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminAutoInvestCommoditiesQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>>
+export type GetAdminAutoInvestCommoditiesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List commodities configured for investor mobile Auto-invest
+ */
+
+export function useGetAdminAutoInvestCommodities<TData = Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAutoInvestCommodities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminAutoInvestCommoditiesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAdminAutoInvestCommodityUrl = () => {
+
+
+
+
+  return `/api/admin/auto-invest-commodities`
+}
+
+/**
+ * @summary Add a commodity to investor mobile Auto-invest
+ */
+export const createAdminAutoInvestCommodity = async (adminAutoInvestCommodityInput: AdminAutoInvestCommodityInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminAutoInvestCommodityResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAutoInvestCommodityResponse>(getCreateAdminAutoInvestCommodityUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminAutoInvestCommodityInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminAutoInvestCommodityMutationKey = () => ['createAdminAutoInvestCommodity'] as const;
+
+export const getCreateAdminAutoInvestCommodityMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>, TError,CreateAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>, TError,CreateAdminAutoInvestCommodityMutationVariables, TContext> => {
+
+const mutationKey = getCreateAdminAutoInvestCommodityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>, CreateAdminAutoInvestCommodityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminAutoInvestCommodity(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminAutoInvestCommodityMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>>
+    export type CreateAdminAutoInvestCommodityMutationBody = BodyType<AdminAutoInvestCommodityInput>
+    export type CreateAdminAutoInvestCommodityMutationError = ErrorType<unknown>
+    export type CreateAdminAutoInvestCommodityMutationVariables = {data: BodyType<AdminAutoInvestCommodityInput>}
+
+    /**
+ * @summary Add a commodity to investor mobile Auto-invest
+ */
+export const useCreateAdminAutoInvestCommodity = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>, TError,CreateAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminAutoInvestCommodity>>,
+        TError,
+        CreateAdminAutoInvestCommodityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAdminAutoInvestCommodityMutationOptions(options));
+    }
+
+export const getUpdateAdminAutoInvestCommodityUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/auto-invest-commodities/${id}`
+}
+
+/**
+ * @summary Rename or enable a mobile Auto-invest commodity
+ */
+export const updateAdminAutoInvestCommodity = async (id: number,
+    adminAutoInvestCommodityUpdate: AdminAutoInvestCommodityUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminAutoInvestCommodityResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAutoInvestCommodityResponse>(getUpdateAdminAutoInvestCommodityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminAutoInvestCommodityUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminAutoInvestCommodityMutationKey = () => ['updateAdminAutoInvestCommodity'] as const;
+
+export const getUpdateAdminAutoInvestCommodityMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>, TError,UpdateAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>, TError,UpdateAdminAutoInvestCommodityMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminAutoInvestCommodityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>, UpdateAdminAutoInvestCommodityMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAdminAutoInvestCommodity(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminAutoInvestCommodityMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>>
+    export type UpdateAdminAutoInvestCommodityMutationBody = BodyType<AdminAutoInvestCommodityUpdate>
+    export type UpdateAdminAutoInvestCommodityMutationError = ErrorType<unknown>
+    export type UpdateAdminAutoInvestCommodityMutationVariables = {id: number;data: BodyType<AdminAutoInvestCommodityUpdate>}
+
+    /**
+ * @summary Rename or enable a mobile Auto-invest commodity
+ */
+export const useUpdateAdminAutoInvestCommodity = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>, TError,UpdateAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminAutoInvestCommodity>>,
+        TError,
+        UpdateAdminAutoInvestCommodityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminAutoInvestCommodityMutationOptions(options));
+    }
+
+export const getDeleteAdminAutoInvestCommodityUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/auto-invest-commodities/${id}`
+}
+
+/**
+ * @summary Remove a commodity from investor mobile Auto-invest
+ */
+export const deleteAdminAutoInvestCommodity = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+
+  return customFetch<JsonObject>(getDeleteAdminAutoInvestCommodityUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAdminAutoInvestCommodityMutationKey = () => ['deleteAdminAutoInvestCommodity'] as const;
+
+export const getDeleteAdminAutoInvestCommodityMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>, TError,DeleteAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>, TError,DeleteAdminAutoInvestCommodityMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAdminAutoInvestCommodityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>, DeleteAdminAutoInvestCommodityMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAdminAutoInvestCommodity(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAdminAutoInvestCommodityMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>>
+
+    export type DeleteAdminAutoInvestCommodityMutationError = ErrorType<unknown>
+    export type DeleteAdminAutoInvestCommodityMutationVariables = {id: number}
+
+    /**
+ * @summary Remove a commodity from investor mobile Auto-invest
+ */
+export const useDeleteAdminAutoInvestCommodity = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>, TError,DeleteAdminAutoInvestCommodityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAdminAutoInvestCommodity>>,
+        TError,
+        DeleteAdminAutoInvestCommodityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAdminAutoInvestCommodityMutationOptions(options));
+    }
+
 export const getGetInvestorProjectUrl = (id: string,) => {
 
 
@@ -3076,94 +3654,6 @@ export function useGetInvestorExchangeRates<TData = Awaited<ReturnType<typeof ge
 
 
 
-
-export const getConvertInvestorWalletToUsdUrl = () => {
-
-
-
-
-  return `/api/investor/wallet/convert-to-usd`
-}
-
-/**
- * @summary Convert the authenticated investor's wallet to USD
- */
-export const convertInvestorWalletToUsd = async (investorWalletConversionRequest: InvestorWalletConversionRequest, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<JsonObject>(getConvertInvestorWalletToUsdUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(investorWalletConversionRequest)
-  }
-);}
-
-
-
-
-
-export const getConvertInvestorWalletToUsdMutationKey = () => ['convertInvestorWalletToUsd'] as const;
-
-export const getConvertInvestorWalletToUsdMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertInvestorWalletToUsd>>, TError,ConvertInvestorWalletToUsdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof convertInvestorWalletToUsd>>, TError,ConvertInvestorWalletToUsdMutationVariables, TContext> => {
-
-const mutationKey = getConvertInvestorWalletToUsdMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof convertInvestorWalletToUsd>>, ConvertInvestorWalletToUsdMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  convertInvestorWalletToUsd(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ConvertInvestorWalletToUsdMutationResult = NonNullable<Awaited<ReturnType<typeof convertInvestorWalletToUsd>>>
-    export type ConvertInvestorWalletToUsdMutationBody = BodyType<InvestorWalletConversionRequest>
-    export type ConvertInvestorWalletToUsdMutationError = ErrorType<void>
-    export type ConvertInvestorWalletToUsdMutationVariables = {data: BodyType<InvestorWalletConversionRequest>}
-
-    /**
- * @summary Convert the authenticated investor's wallet to USD
- */
-export const useConvertInvestorWalletToUsd = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertInvestorWalletToUsd>>, TError,ConvertInvestorWalletToUsdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof convertInvestorWalletToUsd>>,
-        TError,
-        ConvertInvestorWalletToUsdMutationVariables,
-        TContext
-      > => {
-      return useMutation(getConvertInvestorWalletToUsdMutationOptions(options));
-    }
 
 export const getGetInvestorDepositOptionsUrl = () => {
 
@@ -4885,20 +5375,27 @@ export const useCreateInvestorReport = <TError = ErrorType<unknown>,
       return useMutation(getCreateInvestorReportMutationOptions(options));
     }
 
-export const getGetInvestorNotificationsUrl = () => {
+export const getGetInvestorNotificationsUrl = (params?: GetInvestorNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/investor/notifications`
+  return stringifiedParams.length > 0 ? `/api/investor/notifications?${stringifiedParams}` : `/api/investor/notifications`
 }
 
 /**
  * @summary List investor notifications
  */
-export const getInvestorNotifications = async ( options?: Parameters<typeof customFetch>[1]): Promise<InvestorNotificationsResponse> => {
+export const getInvestorNotifications = async (params?: GetInvestorNotificationsParams, options?: Parameters<typeof customFetch>[1]): Promise<InvestorNotificationsResponse> => {
 
-  return customFetch<InvestorNotificationsResponse>(getGetInvestorNotificationsUrl(),
+  return customFetch<InvestorNotificationsResponse>(getGetInvestorNotificationsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -4911,23 +5408,23 @@ export const getInvestorNotifications = async ( options?: Parameters<typeof cust
 
 
 
-export const getGetInvestorNotificationsQueryKey = () => {
+export const getGetInvestorNotificationsQueryKey = (params?: GetInvestorNotificationsParams,) => {
     return [
-    `/api/investor/notifications`
+    `/api/investor/notifications`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetInvestorNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetInvestorNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>(params?: GetInvestorNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorNotificationsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorNotificationsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorNotifications>>> = ({ signal }) => getInvestorNotifications({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorNotifications>>> = ({ signal }) => getInvestorNotifications(params, { signal, ...requestOptions });
 
 
 
@@ -4945,11 +5442,11 @@ export type GetInvestorNotificationsQueryError = ErrorType<unknown>
  */
 
 export function useGetInvestorNotifications<TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetInvestorNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetInvestorNotificationsQueryOptions(options)
+  const queryOptions = getGetInvestorNotificationsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -5225,6 +5722,95 @@ export const useReceiveInternalInvestorPayoutProgress = <TError = ErrorType<Json
         TContext
       > => {
       return useMutation(getReceiveInternalInvestorPayoutProgressMutationOptions(options));
+    }
+
+export const getReceiveInternalInvestorNotificationPushUrl = () => {
+
+
+
+
+  return `/api/internal/investor-notification`
+}
+
+/**
+ * Internal Laravel-to-API-Server bridge. Requests require a timestamped HMAC signature.
+ * @summary Deliver an in-app notification to opted-in investor devices
+ */
+export const receiveInternalInvestorNotificationPush = async (investorNotificationPushEvent: InvestorNotificationPushEvent, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JsonObject>(getReceiveInternalInvestorNotificationPushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(investorNotificationPushEvent)
+  }
+);}
+
+
+
+
+
+export const getReceiveInternalInvestorNotificationPushMutationKey = () => ['receiveInternalInvestorNotificationPush'] as const;
+
+export const getReceiveInternalInvestorNotificationPushMutationOptions = <TError = ErrorType<JsonObject>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>, TError,ReceiveInternalInvestorNotificationPushMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>, TError,ReceiveInternalInvestorNotificationPushMutationVariables, TContext> => {
+
+const mutationKey = getReceiveInternalInvestorNotificationPushMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>, ReceiveInternalInvestorNotificationPushMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  receiveInternalInvestorNotificationPush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveInternalInvestorNotificationPushMutationResult = NonNullable<Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>>
+    export type ReceiveInternalInvestorNotificationPushMutationBody = BodyType<InvestorNotificationPushEvent>
+    export type ReceiveInternalInvestorNotificationPushMutationError = ErrorType<JsonObject>
+    export type ReceiveInternalInvestorNotificationPushMutationVariables = {data: BodyType<InvestorNotificationPushEvent>}
+
+    /**
+ * @summary Deliver an in-app notification to opted-in investor devices
+ */
+export const useReceiveInternalInvestorNotificationPush = <TError = ErrorType<JsonObject>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>, TError,ReceiveInternalInvestorNotificationPushMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receiveInternalInvestorNotificationPush>>,
+        TError,
+        ReceiveInternalInvestorNotificationPushMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReceiveInternalInvestorNotificationPushMutationOptions(options));
     }
 
 export const getGetInvestorUnreadNotificationCountUrl = () => {
@@ -5695,20 +6281,27 @@ export const useSendInvestorConversationMessage = <TError = ErrorType<unknown>,
       return useMutation(getSendInvestorConversationMessageMutationOptions(options));
     }
 
-export const getGetInvestorSupportTicketsUrl = () => {
+export const getGetInvestorSupportTicketsUrl = (params?: GetInvestorSupportTicketsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/support/tickets`
+  return stringifiedParams.length > 0 ? `/api/support/tickets?${stringifiedParams}` : `/api/support/tickets`
 }
 
 /**
  * @summary List support tickets
  */
-export const getInvestorSupportTickets = async ( options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+export const getInvestorSupportTickets = async (params?: GetInvestorSupportTicketsParams, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
 
-  return customFetch<JsonObject>(getGetInvestorSupportTicketsUrl(),
+  return customFetch<JsonObject>(getGetInvestorSupportTicketsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -5721,23 +6314,23 @@ export const getInvestorSupportTickets = async ( options?: Parameters<typeof cus
 
 
 
-export const getGetInvestorSupportTicketsQueryKey = () => {
+export const getGetInvestorSupportTicketsQueryKey = (params?: GetInvestorSupportTicketsParams,) => {
     return [
-    `/api/support/tickets`
+    `/api/support/tickets`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetInvestorSupportTicketsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetInvestorSupportTicketsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>(params?: GetInvestorSupportTicketsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorSupportTicketsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorSupportTicketsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorSupportTickets>>> = ({ signal }) => getInvestorSupportTickets({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorSupportTickets>>> = ({ signal }) => getInvestorSupportTickets(params, { signal, ...requestOptions });
 
 
 
@@ -5755,11 +6348,11 @@ export type GetInvestorSupportTicketsQueryError = ErrorType<unknown>
  */
 
 export function useGetInvestorSupportTickets<TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetInvestorSupportTicketsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetInvestorSupportTicketsQueryOptions(options)
+  const queryOptions = getGetInvestorSupportTicketsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

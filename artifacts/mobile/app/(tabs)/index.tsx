@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { BalanceGlass } from '@/components/BalanceGlass';
+import React, { useEffect, useState } from 'react';
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -11,6 +13,7 @@ import {
   useGetInvestorDeposits,
   useGetInvestorInvestments,
   useGetInvestorNotifications,
+  useGetInvestorUnreadNotificationCount,
   useGetInvestorProjects,
   useGetInvestorWalletTransactions,
 } from '@workspace/api-client-react';
@@ -22,6 +25,9 @@ import { latestRecords } from '@/lib/latest-records';
 import { isInvestorNotificationUnread } from '@/lib/notification-utils';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
+import { useTabBarScrollBehavior } from '@/context/TabBarBehaviorContext';
+import { GlassPopupSurface } from '@/components/GlassPopupSurface';
+import { RouteBrandBackdrop, GlassLayers, GlassEffectsProvider } from "@/components/GlassSurface";
 import { PortfolioHistoryCard } from '@/components/PortfolioHistoryCard';
 import {
   DashboardMetric,
@@ -32,6 +38,12 @@ import {
 } from '@/components/DashboardWidgets';
 import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
+import { getLocalTimeGreeting } from '@/lib/time-greeting';
+import {
+  estimateDistributionDateFromInvestment,
+  formatContainerStatus,
+  formatReportedPayoutDate,
+} from '@/lib/investment-metrics';
 
 const accountMenuSections = [
   {
@@ -120,6 +132,7 @@ function activityLabel(item: Record<string, unknown>) {
 
 const investmentDateFields = ['invested_at', 'invest_date', 'investment_date', 'created_at', 'createdAt', 'date'];
 const activityDateFields = ['created_at', 'createdAt', 'occurred_at', 'transacted_at', 'transaction_date', 'date', 'timestamp'];
+const quickActionsOverlap = 31;
 
 function activityDate(item: Record<string, unknown>) {
   return first(item, activityDateFields);
@@ -136,27 +149,36 @@ function HomeSection({ title, right }: { title: string; right?: React.ReactNode 
 }
 
 export default function InvestorHome() {
+  const tabBarBehavior = useTabBarScrollBehavior();
   const { token, user } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const [timeGreeting, setTimeGreeting] = useState(() => getLocalTimeGreeting());
   const [balanceHidden, setBalanceHidden] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    const refreshGreeting = () => setTimeGreeting(getLocalTimeGreeting());
+    const interval = setInterval(refreshGreeting, 60_000);
+    return () => clearInterval(interval);
+  }, []);
   const dashboard = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: !!token, staleTime: 30_000 } });
   const investments = useGetInvestorInvestments({ per_page: 50 }, { query: { queryKey: ['investor-positions', 50], enabled: !!token, staleTime: 30_000 } });
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
   const transactions = useGetInvestorWalletTransactions({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-wallet-transactions', 1, 3], enabled: !!token, staleTime: 30_000 } });
   const deposits = useGetInvestorDeposits({ page: 1, per_page: 5 }, { query: { queryKey: ['investor-deposits', 1, 5], enabled: !!token, staleTime: 30_000 } });
-  const notificationsQuery = useGetInvestorNotifications({ query: { queryKey: ['investor-notifications'], enabled: !!token, staleTime: 20_000 } });
+  const notificationsQuery = useGetInvestorNotifications({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-notifications', 1, 3], enabled: !!token, staleTime: 20_000 } });
+  const unreadNotificationsQuery = useGetInvestorUnreadNotificationCount({ query: { queryKey: ['investor-notifications-unread-count'], enabled: !!token, staleTime: 20_000 } });
   useFocusEffect(React.useCallback(() => {
     if (token) {
       void dashboard.refetch();
       void investments.refetch();
       void deposits.refetch();
       void notificationsQuery.refetch();
+      void unreadNotificationsQuery.refetch();
     }
-  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch]));
+  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch, unreadNotificationsQuery.refetch]));
   const data = unwrap(dashboard.data);
   const summary = record(data.summary);
   const wallet = record(data.wallet);
@@ -198,13 +220,28 @@ export default function InvestorHome() {
   const dashboardAlerts = list(data.notifications);
   const notificationFeed = list(notificationsQuery.data);
   const notificationSource = notificationFeed.length ? notificationFeed : dashboardAlerts;
-  const unreadNotificationCount = notificationSource.filter(isInvestorNotificationUnread).length;
+  const unreadCountValue = first(unwrap(unreadNotificationsQuery.data), ['unread_count', 'count'], '');
+  const unreadCountFromApi = unreadCountValue.trim() ? Number(unreadCountValue) : Number.NaN;
+  const unreadNotificationCount = Number.isFinite(unreadCountFromApi) && unreadCountFromApi >= 0
+    ? unreadCountFromApi
+    : notificationSource.filter(isInvestorNotificationUnread).length;
   const recentAlerts = (dashboardAlerts.length ? dashboardAlerts : notificationFeed).slice(0, 3);
   const monthlyProfitHistory = list(data.profit_monthly);
-  const allocation: AllocationSlice[] = list(data.allocation).flatMap(item => {
-    const value = amount(item, ['value', 'percentage', 'share']);
-    return [{ name: first(item, ['name', 'label', 'category'], '—'), value: value ?? 0 }];
-  });
+  const allocation: AllocationSlice[] = [
+    { name: 'Available Balance', value: availableBalance, color: colors.allocationBalance },
+    {
+      name: 'Withdrawals',
+      value: amount(summary, ['total_withdrawals', 'total_withdrawals_usd']),
+      color: colors.allocationWithdrawals,
+    },
+    { name: 'Active Investments', value: activeInvestment, color: colors.allocationInvestments },
+    { name: 'Profits', value: netReturns, color: colors.allocationProfits },
+    {
+      name: 'Pending payout',
+      value: amount(summary, ['pending_withdrawals_amount', 'pending_withdrawals_amount_usd']),
+      color: colors.allocationPending,
+    },
+  ];
   const benchmarkSeries = record(data.benchmark_series);
   const benchmarkAvailable = data.benchmark_available === true;
   const displayMoney = (value: number | null, unit = currency) =>
@@ -279,13 +316,21 @@ export default function InvestorHome() {
     if (/status/.test(kind)) return 'truck';
     return 'arrow-down-left';
   };
+  const heroTopPadding = Platform.OS === 'web' ? 79 : insets.top + (Platform.OS === 'ios' ? 10 : 16);
   const dockShadow = Platform.OS === 'web'
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };
 
-  return <View style={{ flex:  1, backgroundColor: colors.background }}>
+  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.background }}
+    onTouchStart={tabBarBehavior.onTouchStart} onTouchEnd={tabBarBehavior.onTouchEnd} onTouchCancel={tabBarBehavior.onTouchCancel}>
   <ScrollView
+    testID="home-scroll-content"
+    onScrollBeginDrag={tabBarBehavior.onScrollBeginDrag}
     contentInsetAdjustmentBehavior="never"
+    onScroll={tabBarBehavior.onScroll}
+    onScrollEndDrag={tabBarBehavior.onScrollSettled}
+    onMomentumScrollEnd={tabBarBehavior.onScrollSettled}
+    scrollEventThrottle={32}
     refreshControl={<RefreshControl
       testID="home-pull-to-refresh"
       refreshing={refreshing}
@@ -294,31 +339,35 @@ export default function InvestorHome() {
       colors={[colors.primary]}
       progressBackgroundColor={colors.card}
     />}
-    style={{ flex: 1, backgroundColor: 'transparent' }}
+    style={{ flex: 1, minHeight: 0, backgroundColor: 'transparent' }}
     contentContainerStyle={{
       paddingTop: 0,
       paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 112,
-      paddingHorizontal: 18,
+      paddingHorizontal: 20,
     }}
     showsVerticalScrollIndicator={false}
   >
-    <MotionReveal>
+    <View testID="home-scrolling-background" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <RouteBrandBackdrop />
+    </View>
+  <View testID="home-scrolling-hero" style={{ marginHorizontal: -20, backgroundColor: 'transparent' }}>
+    <MotionReveal pointerEvents="box-none">
     <LinearGradient
+      testID="home-balance-card"
+      pointerEvents="box-none"
        colors={[colors.balanceCardEnd, colors.balanceCardStart]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
        style={{
          overflow: 'hidden',
-         marginHorizontal: -18,
          paddingHorizontal: 21,
-          paddingTop: Platform.OS === 'web'
-            ? 79
-            : insets.top + (Platform.OS === 'ios' ? 10 : 16),
+          paddingTop: heroTopPadding,
          paddingBottom: 45,
          borderBottomLeftRadius: 30,
          borderBottomRightRadius: 30,
        }}
     >
+       <BalanceGlass radius={30} bottomOnly />
        <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -328,7 +377,7 @@ export default function InvestorHome() {
          </Pressable>
          <View style={{ flex: 1, minWidth: 0 }}>
            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 14, fontWeight: '700' }}>{greeting}, {firstName}</Text>
-           <Text style={{ color: colors.balanceCardText, opacity: 0.76, fontSize: 10, marginTop: 2 }}>Good morning</Text>
+           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 11, marginTop: 2 }}>{timeGreeting}</Text>
          </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
@@ -364,27 +413,30 @@ export default function InvestorHome() {
 
        <View style={{ position: 'relative', zIndex: 1, alignItems: 'center', marginTop: 20 }}>
          <View style={{ minHeight: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-           <Text style={{ color: colors.balanceCardText, opacity: 0.78, fontSize: 12 }}>Available balance</Text>
+           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 12 }}>Available balance</Text>
            <Feather name="help-circle" size={13} color={colors.balanceCardText} />
          </View>
          <Pressable testID="home-toggle-sensitive-values" accessibilityRole="button" accessibilityLabel={balanceHidden ? 'Show account balances' : 'Hide account balances'}
            onPress={() => setBalanceHidden(current => !current)} hitSlop={8}
            style={({ pressed }) => ({ position: 'absolute', top: -2, right: 0, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(248, 251, 248, 0.12)', opacity: pressed ? 0.72 : 1 })}>
-           <Feather name={balanceHidden ? 'eye-off' : 'eye'} size={15} color={colors.balanceCardText} />
+            <Feather name={balanceHidden ? 'lock' : 'unlock'} size={15} color={colors.balanceCardText} />
          </Pressable>
          <Text testID="home-available-balance" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.balanceCardText, fontSize: 40, fontWeight: '700', letterSpacing: -0.9, lineHeight: 45, marginTop: 5, textAlign: 'center' }}>
              {dashboard.isLoading ? '…' : displayMoney(availableBalance, currency)}
          </Text>
-         {dashboard.isError ? <Text style={{ color: colors.balanceCardText, opacity: 0.7, fontSize: 10, marginTop: 4 }}>
+         {dashboard.isError ? <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 10, marginTop: 4 }}>
            Balance details unavailable right now
          </Text> : null}
        </View>
     </LinearGradient>
     </MotionReveal>
+  </View>
 
-    <View style={{ marginHorizontal: -18, paddingHorizontal: 20, paddingTop: 1, backgroundColor: colors.background }}>
-    <MotionReveal delay={MOTION.revealStagger}>
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 9, paddingHorizontal: 8, marginTop: -31, marginBottom: 20, zIndex: 2 }, dockShadow]}>
+    <View testID="home-quick-actions-layer" style={{ marginTop: -quickActionsOverlap, paddingHorizontal: 20, backgroundColor: 'transparent' }}>
+    <MotionReveal pointerEvents="box-none" delay={MOTION.revealStagger}>
+    <View testID="home-quick-actions"
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
+      <GlassLayers />
       {quickActions.map((action, index) => {
         const isPrimary = action.title === 'Deposit Funds';
         return (
@@ -407,9 +459,9 @@ export default function InvestorHome() {
             borderRadius: 17,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: isPrimary ? colors.primary : colors.lightGreen,
+            backgroundColor: isPrimary ? colors.buttonBackground : colors.lightGreen,
           }}>
-            <Feather name={action.icon} size={17} color={isPrimary ? colors.primaryForeground : colors.primary} />
+            <Feather name={action.icon} size={17} color={isPrimary ? colors.buttonForeground : colors.primary} />
           </View>
           <Text numberOfLines={1} adjustsFontSizeToFit style={{
             color: colors.mutedForeground,
@@ -423,7 +475,7 @@ export default function InvestorHome() {
       })}
     </View>
     </MotionReveal>
-
+    </View>
     {dashboard.isError ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4, paddingVertical: 5 }}>
       <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 11 }}>Portfolio data is unavailable.</Text>
       <Pressable accessibilityRole="button" onPress={() => void dashboard.refetch()}><Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Try again</Text></Pressable>
@@ -454,7 +506,7 @@ export default function InvestorHome() {
     {!investments.isLoading && !investments.isError && investmentItems.length === 0 ? <EmptyState title="No investment records" body="Investment details will appear here when supplied by OG Exports." /> : null}
     {investmentItems.map((position, index) => {
       const trade = record(position.trade ?? position.project ?? position.trade_details);
-      const container = record(trade.container);
+      const container = record(position.container ?? position.container_details ?? trade.container ?? trade.container_details);
       const tradeId = first(position, ['trade_id', 'trade_code'], first(trade, ['trade_id', 'trade_code', 'project_code', 'code'], '—'));
       const tradeLabel = tradeId === '—' || /^trade\s*#/i.test(tradeId) ? tradeId : `Trade #${tradeId}`;
       const title = first(trade, ['commodity_name', 'commodity', 'title', 'name'], first(position, ['project_name', 'title', 'name'], '—'));
@@ -462,14 +514,29 @@ export default function InvestorHome() {
       const destination = first(position, ['destination', 'destination_country', 'to_country'], first(trade, ['destination', 'destination_country', 'to_country', 'destination_market']));
       const route = origin && destination ? `${origin} → ${destination}` : '—';
       const containerStatus = first(
-        position,
-        ['container_status', 'shipment_status', 'trade_status'],
+        container,
+        ['trade_status', 'container_status', 'status', 'current_status', 'shipment_status'],
         first(
-          container,
-          ['trade_status', 'status', 'current_status'],
-          first(trade, ['container_status', 'shipment_status', 'trade_status', 'current_project_stage', 'status'], '—'),
+          position,
+          ['container_status', 'shipment_status', 'trade_status'],
+          first(trade, ['container_status', 'shipment_status', 'trade_status'], '—'),
         ),
       );
+      const payoutProgress = record(position.profit_distribution ?? position.distribution);
+      const payoutCandidates = [
+        first(payoutProgress, ['planned_distribution_date'], ''),
+        first(position, ['planned_distribution_date', 'next_payout_date', 'next_distribution_date', 'payout_date'], ''),
+        first(trade, ['next_payout_date', 'next_distribution_date', 'payout_date'], ''),
+      ];
+      const reportedPayout = payoutCandidates.find(value => value && value !== '—') ?? '';
+      const period = record(position.investment_period_progress);
+      const cycleDays = amount(period, ['total_days'])
+        ?? amount(position, ['investment_period_days', 'trade_cycle_days', 'duration_days'])
+        ?? amount(trade, ['investment_period_days', 'trade_cycle_days', 'duration_days']);
+      const estimatedPayout = !reportedPayout
+        ? estimateDistributionDateFromInvestment(cycleDays, first(position, investmentDateFields, ''))
+        : null;
+      const payoutDate = reportedPayout || estimatedPayout;
       const eta = first(position, ['estimated_arrival', 'eta'], first(trade, ['estimated_arrival', 'eta'], '—'));
       const progress = amount(position, ['trade_progress_percent', 'trade_progress_pct', 'progress_percentage'])
         ?? amount(trade, ['trade_progress_percent', 'trade_progress_pct', 'progress_percentage']);
@@ -490,7 +557,7 @@ export default function InvestorHome() {
           </View>
           <View style={{ alignItems: 'flex-end', gap: 5 }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 8, fontWeight: '700', letterSpacing: 0.5 }}>CONTAINER STATUS</Text>
-            <Status value={containerStatus} />
+            <Status value={formatContainerStatus(containerStatus)} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 15, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
@@ -510,10 +577,13 @@ export default function InvestorHome() {
           </View>
           <MotionProgress value={boundedProgress} height={6} color={colors.primary} trackColor={colors.secondary} accessibilityLabel="Trade cycle progress" />
         </View> : <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 12 }}>Trade cycle progress has not been provided.</Text>}
+        <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 9 }}>
+          Next payout{estimatedPayout ? ' · estimated' : ''}: {formatReportedPayoutDate(payoutDate ?? '') ?? 'Not announced'}
+        </Text>
         <Pressable testID={`home-track-trade-${index}`} accessibilityRole="button" accessibilityLabel={`Track ${title}`} disabled={!positionId} onPress={() => router.push({ pathname: '/position/[id]', params: { id: positionId } })}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 42, borderRadius: 12, backgroundColor: positionId ? colors.primary : colors.secondary, marginTop: 14, opacity: pressed ? 0.82 : 1 })}>
-          <Text style={{ color: positionId ? colors.primaryForeground : colors.mutedForeground, fontSize: 12, fontWeight: '700' }}>Track Trade</Text>
-          <Feather name="arrow-up-right" size={14} color={positionId ? colors.primaryForeground : colors.mutedForeground} />
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 42, borderRadius: 12, backgroundColor: positionId ? colors.buttonBackground : colors.secondary, marginTop: 14, opacity: pressed ? 0.82 : 1 })}>
+          <Text style={{ color: positionId ? colors.buttonForeground : colors.mutedForeground, fontSize: 12, fontWeight: '700' }}>Track Trade</Text>
+          <Feather name="arrow-up-right" size={14} color={positionId ? colors.buttonForeground : colors.mutedForeground} />
         </Pressable>
       </Card>
       </MotionReveal>;
@@ -619,10 +689,11 @@ export default function InvestorHome() {
     <ProfitAnalyticsCard points={monthlyProfitHistory} currency={currency} loading={dashboard.isLoading} hideValues={balanceHidden} />
     <AllocationDonut
       title="Allocation"
-      subtitle="Portfolio distribution"
+      subtitle="Share of reported financial figures"
       data={allocation}
       currency={currency}
-      valueMode="percentage"
+      valueMode="amount"
+      displayMode="financial"
     />
 
     <HomeSection title="Upcoming payouts" />
@@ -637,7 +708,6 @@ export default function InvestorHome() {
       <Feather name="calendar" size={18} color={colors.accent} />
       <View style={{ flex: 1 }}><Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 13 }}>Payout schedule</Text><Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 4 }}>Upcoming payout details have not been reported.</Text></View>
     </Card>}
-    </View>
   </ScrollView>
   <Modal
     visible={accountMenuOpen}
@@ -647,10 +717,9 @@ export default function InvestorHome() {
     onRequestClose={() => setAccountMenuOpen(false)}
   >
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(10, 22, 16, 0.36)' }}>
-      <View accessibilityViewIsModal style={{
+      <GlassPopupSurface accessibilityViewIsModal style={{
         width: '84%',
         maxWidth: 340,
-        backgroundColor: colors.card,
         borderColor: colors.border,
         borderRightWidth: 1,
         borderTopRightRadius: 26,
@@ -666,10 +735,10 @@ export default function InvestorHome() {
       }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Image source={require('../../assets/images/og-logo.png')} resizeMode="contain" style={{ width: 38, height: 38 }} />
+            <BrandMark width={52} />
             <View>
               <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 }}>OG Exports</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '600', letterSpacing: 0.8, marginTop: 2 }}>INVESTOR</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '600', letterSpacing: 0.8, marginTop: 2 }}>INVESTOR PORTAL</Text>
             </View>
           </View>
           <Pressable testID="home-menu-close" accessibilityRole="button" accessibilityLabel="Close navigation menu" hitSlop={8} onPress={() => setAccountMenuOpen(false)}
@@ -717,9 +786,9 @@ export default function InvestorHome() {
             </View>
           ))}
         </ScrollView>
-      </View>
+      </GlassPopupSurface>
       <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={() => setAccountMenuOpen(false)} style={{ flex: 1 }} />
     </View>
   </Modal>
-  </View>;
+  </View></GlassEffectsProvider>;
 }

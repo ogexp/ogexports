@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, View, ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, View, ViewStyle, type ViewProps } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -87,17 +87,23 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
   return <MotionContext.Provider value={value}>{children}</MotionContext.Provider>;
 }
 
+/** Decorative surfaces also appear in recovery UI outside app providers. */
+export function useOptionalMotion() {
+  return useContext(MotionContext);
+}
+
 export function useMotion() {
-  const value = useContext(MotionContext);
+  const value = useOptionalMotion();
   if (!value) throw new Error('useMotion must be used inside MotionProvider.');
   return value;
 }
 
-export function MotionReveal({ children, delay = 0, style, testID }: {
+export function MotionReveal({ children, delay = 0, style, testID, pointerEvents }: {
   children: React.ReactNode;
   delay?: number;
   style?: ViewStyle;
   testID?: string;
+  pointerEvents?: ViewProps['pointerEvents'];
 }) {
   const { reduceMotion } = useMotion();
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -118,7 +124,7 @@ export function MotionReveal({ children, delay = 0, style, testID }: {
     return () => animation.stop();
   }, [delay, opacity, reduceMotion]);
 
-  return <Animated.View testID={testID} style={[style, { opacity }]}>{children}</Animated.View>;
+  return <Animated.View testID={testID} pointerEvents={pointerEvents} style={[style, { opacity }]}>{children}</Animated.View>;
 }
 
 export function MotionProgress({ value, height = 6, color, trackColor, style, accessibilityLabel }: {

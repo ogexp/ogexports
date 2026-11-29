@@ -101,6 +101,13 @@ export function availableBalanceFromDashboard(value: unknown): number | null {
   return amount(summary, ['available_balance']) ?? amount(wallet, ['available_balance']);
 }
 
+export function allocatedToTradesFromSources(walletValue: unknown, dashboardValue: unknown): number | null {
+  const wallet = unwrap(walletValue);
+  const summary = record(unwrap(dashboardValue).summary);
+  return amount(wallet, ['allocated_to_trades', 'allocated_balance'])
+    ?? amount(summary, ['active_investment_usd', 'active_investment']);
+}
+
 export function walletCurrencyFromDashboard(value: unknown, fallback = 'USD'): string {
   const dashboard = unwrap(value);
   const wallet = record(dashboard.wallet);
@@ -112,6 +119,13 @@ export function walletCurrencyFromDashboard(value: unknown, fallback = 'USD'): s
   ).toUpperCase();
   if (/^[A-Z]{3}$/.test(currency)) return currency;
   return /^[A-Z]{3}$/.test(fallbackCurrency) ? fallbackCurrency : '';
+}
+
+export function walletCurrencyFromSources(walletValue: unknown, dashboardValue: unknown, fallback = 'USD'): string {
+  const wallet = unwrap(walletValue);
+  const walletCurrency = first(wallet, ['currency', 'default_currency']).toUpperCase();
+  if (/^[A-Z]{3}$/.test(walletCurrency)) return walletCurrency;
+  return walletCurrencyFromDashboard(dashboardValue, fallback);
 }
 
 export function money(value: unknown, currency?: string, options: { preserveSource?: boolean; targetCurrency?: string } = {}): string {

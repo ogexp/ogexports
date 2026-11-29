@@ -143,6 +143,12 @@ class WithdrawalController extends Controller
         $user = $request->user()->fresh();
         $amount = round((float) $data['amount'], 2);
         $walletCurrency = UserDisplayCurrency::currencyForUser($user);
+        if ($walletCurrency !== 'USD') {
+            throw ValidationException::withMessages([
+                'amount' => ['Withdrawals are only available once your wallet has been converted to USD.'],
+            ]);
+        }
+
         $snapshot = ExchangeRateService::toUsdSnapshot($amount, $walletCurrency);
         $amountUsd = $walletCurrency === 'USD' ? null : $snapshot['amount_usd'];
         $exchangeRate = $walletCurrency === 'USD' ? null : $snapshot['exchange_rate'];
@@ -395,7 +401,7 @@ class WithdrawalController extends Controller
             'payment_method' => $this->withdrawalPaymentMethod($bankDetails),
             'withdrawal_fee' => $breakdown['fee'],
             'withdrawal_fee_usd' => $breakdown['fee_usd'],
-            'estimated_processing_time' => (string) config('withdrawal.estimated_processing_time', '1 to 2 working days'),
+            'estimated_processing_time' => (string) config('withdrawal.estimated_processing_time', '2 Working days'),
             'bank_details' => InvestorBankAccountPresenter::maskBankDetails(
                 is_array($withdrawal->bank_details) ? $withdrawal->bank_details : []
             ),

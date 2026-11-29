@@ -87,6 +87,76 @@ it('returns zeroed empty dashboard for investor with no records', function () {
         ->and($response->json('data.portfolio_series.points'))->toBe([]);
 });
 
+it('includes the available wallet balance in portfolio value when there are no investments or distributions', function () {
+    Wallet::query()->create([
+        'user_id' => $this->investorA->id,
+        'currency' => 'USD',
+        'available_balance' => 800,
+        'pending_balance' => 0,
+    ]);
+
+    $this->actingAs($this->investorA)
+        ->getJson('/api/investor/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.summary.total_portfolio_value', 800)
+        ->assertJsonPath('data.summary.available_balance', 800)
+        ->assertJsonPath('data.summary.distributed_returns', 0)
+        ->assertJsonPath('data.summary.pending_distribution', 0)
+        ->assertJsonPath('data.summary.display_currency', 'USD');
+});
+
+it('does not add confirmed distributed returns twice when they are already in the wallet', function () {
+    $wallet = Wallet::query()->create([
+        'user_id' => $this->investorA->id,
+        'currency' => 'USD',
+        'available_balance' => 20,
+        'pending_balance' => 0,
+    ]);
+    $project = InvestmentProject::query()->create([
+        'title' => 'Distributed return balance',
+        'type' => 'container',
+        'status' => 'settled',
+        'target_amount' => 100,
+        'raised_amount' => 100,
+        'investors_count' => 1,
+        'expected_return_pct' => 20,
+        'min_investment' => 100,
+        'investment_period_days' => 30,
+    ]);
+    $investment = Investment::query()->create([
+        'project_id' => $project->id,
+        'investor_id' => $this->investorA->id,
+        'amount' => 100,
+        'status' => 'completed',
+        'invested_at' => now()->subDays(30),
+    ]);
+    InvestmentProfitDistribution::query()->create([
+        'investment_id' => $investment->id,
+        'project_id' => $project->id,
+        'investor_id' => $this->investorA->id,
+        'project_type' => 'container',
+        'invested_amount' => 100,
+        'profit_amount' => 20,
+        'total_return' => 120,
+        'roi_pct' => 20,
+        'distributed_at' => now()->subDay(),
+    ]);
+    WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'distribution',
+        'amount' => 20,
+        'direction' => 'credit',
+        'status' => 'completed',
+    ]);
+
+    $this->actingAs($this->investorA)
+        ->getJson('/api/investor/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.summary.available_balance', 20)
+        ->assertJsonPath('data.summary.distributed_returns', 20)
+        ->assertJsonPath('data.summary.total_portfolio_value', 20);
+});
+
 it('returns scoped dashboard totals lists and analytics for the logged in investor', function () {
     $walletA = Wallet::query()->create([
         'user_id' => $this->investorA->id,
@@ -644,7 +714,7 @@ it('uses stored amount_usd for pending withdrawal usd totals on pkr investors', 
         ->assertJsonPath('data.summary.pending_withdrawals_amount_usd', 300);
 });
 
-it('includes active project ROI estimates with explicit pending distribution credits', function () {
+it('returns authoritative PKR portfolio and distribution totals without counting forecasts as pending', function () {
     $wallet = Wallet::query()->create([
         'user_id' => $this->investorA->id,
         'currency' => 'PKR',
@@ -726,12 +796,12 @@ it('includes active project ROI estimates with explicit pending distribution cre
         ->assertOk()
         ->assertJsonPath('data.summary.total_portfolio_value', 29220)
         ->assertJsonPath('data.summary.distributed_returns', 5570)
-        ->assertJsonPath('data.summary.pending_distribution', 2905)
+        ->assertJsonPath('data.summary.pending_distribution', 120)
         ->assertJsonPath('data.summary.display_currency', 'PKR')
         ->assertJsonPath('data.next_distribution_available', true);
 });
 
-it('calculates pending distribution estimates from each active investment and its project ROI', function () {
+it('does not use a projected next payout as a pending distribution', function () {
     $wallet = Wallet::query()->create([
         'user_id' => $this->investorB->id,
         'currency' => 'USD',
@@ -753,24 +823,6 @@ it('calculates pending distribution estimates from each active investment and it
         'project_id' => $project->id,
         'investor_id' => $this->investorB->id,
         'amount' => 100,
-        'status' => 'active',
-        'invested_at' => now()->subDays(5),
-    ]);
-    $secondProject = InvestmentProject::query()->create([
-        'title' => 'Four percent project',
-        'type' => 'container',
-        'status' => 'active',
-        'target_amount' => 100000,
-        'raised_amount' => 500,
-        'investors_count' => 1,
-        'expected_return_pct' => 4,
-        'min_investment' => 100,
-        'investment_period_days' => 30,
-    ]);
-    Investment::query()->create([
-        'project_id' => $secondProject->id,
-        'investor_id' => $this->investorB->id,
-        'amount' => 500,
         'status' => 'active',
         'invested_at' => now()->subDays(5),
     ]);
@@ -796,9 +848,118 @@ it('calculates pending distribution estimates from each active investment and it
     $this->actingAs($this->investorB)
         ->getJson('/api/investor/dashboard')
         ->assertOk()
-        ->assertJsonPath('data.summary.total_portfolio_value', 750)
+        ->assertJsonPath('data.summary.total_portfolio_value', 250)
         ->assertJsonPath('data.summary.distributed_returns', 12)
-        ->assertJsonPath('data.summary.pending_distribution', 30)
+        ->assertJsonPath('data.summary.pending_distribution', 0)
         ->assertJsonPath('data.summary.display_currency', 'USD')
         ->assertJsonPath('data.next_distribution_available', true);
+});
+
+it('reports profit from a completed wallet return credit when no distribution row exists', function () {
+    $wallet = Wallet::query()->create([
+        'user_id' => $this->investorB->id,
+        'currency' => 'USD',
+        'available_balance' => 5200,
+        'pending_balance' => 0,
+    ]);
+    $project = InvestmentProject::query()->create([
+        'title' => 'Settled maize shipment',
+        'type' => 'container',
+        'status' => 'settled',
+        'target_amount' => 100000,
+        'raised_amount' => 2500,
+        'investors_count' => 1,
+        'expected_return_pct' => 8,
+        'min_investment' => 100,
+        'investment_period_days' => 45,
+    ]);
+    $investment = Investment::query()->create([
+        'project_id' => $project->id,
+        'investor_id' => $this->investorB->id,
+        'amount' => 2500,
+        'profit_amount' => 200,
+        'status' => 'completed',
+        'invested_at' => now()->subDays(45),
+    ]);
+    WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'investment_return',
+        'amount' => 2700,
+        'direction' => 'credit',
+        'status' => 'completed',
+        'meta' => [
+            'investment_id' => $investment->id,
+            'profit_amount' => 200,
+            'currency' => 'USD',
+        ],
+    ]);
+
+    $this->actingAs($this->investorB)
+        ->getJson('/api/investor/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.summary.total_portfolio_value', 5200)
+        ->assertJsonPath('data.summary.distributed_returns', 200)
+        ->assertJsonPath('data.summary.pending_distribution', 0)
+        ->assertJsonPath('data.summary.total_profit_earned', 200)
+        ->assertJsonPath('data.summary.lifetime_roi', 8);
+});
+
+it('does not count the same profit twice when its credit and distribution record both exist', function () {
+    $wallet = Wallet::query()->create([
+        'user_id' => $this->investorB->id,
+        'currency' => 'USD',
+        'available_balance' => 5200,
+        'pending_balance' => 0,
+    ]);
+    $project = InvestmentProject::query()->create([
+        'title' => 'Recorded maize payout',
+        'type' => 'container',
+        'status' => 'settled',
+        'target_amount' => 100000,
+        'raised_amount' => 2500,
+        'investors_count' => 1,
+        'expected_return_pct' => 8,
+        'min_investment' => 100,
+        'investment_period_days' => 45,
+    ]);
+    $investment = Investment::query()->create([
+        'project_id' => $project->id,
+        'investor_id' => $this->investorB->id,
+        'amount' => 2500,
+        'profit_amount' => 200,
+        'status' => 'completed',
+        'invested_at' => now()->subDays(45),
+    ]);
+    $returnCredit = WalletTransaction::query()->create([
+        'wallet_id' => $wallet->id,
+        'type' => 'investment_return',
+        'amount' => 2700,
+        'direction' => 'credit',
+        'status' => 'completed',
+        'meta' => [
+            'investment_id' => $investment->id,
+            'profit_amount' => 200,
+            'currency' => 'USD',
+        ],
+    ]);
+    InvestmentProfitDistribution::query()->create([
+        'investment_id' => $investment->id,
+        'project_id' => $project->id,
+        'investor_id' => $this->investorB->id,
+        'project_type' => 'container',
+        'invested_amount' => 2500,
+        'profit_amount' => 200,
+        'total_return' => 2700,
+        'roi_pct' => 8,
+        'wallet_transaction_id' => $returnCredit->id,
+        'distributed_at' => now(),
+    ]);
+
+    $this->actingAs($this->investorB)
+        ->getJson('/api/investor/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.summary.total_portfolio_value', 5200)
+        ->assertJsonPath('data.summary.distributed_returns', 200)
+        ->assertJsonPath('data.summary.total_profit_earned', 200)
+        ->assertJsonPath('data.summary.pending_distribution', 0);
 });

@@ -1,18 +1,24 @@
-- [OG Exports API contract](investor-api-contract.md) — Laravel owns financial data; align available-balance displays across web/mobile and preserve explicit missing-money rules.
+- [OG Exports API contract](investor-api-contract.md) — Laravel owns financial data; align portfolio totals with available funds without counting paid returns twice.
+- [Wallet activity preview](wallet-activity-preview.md) — show only five latest entries, include unposted deposits, and keep pending amounts separate from spendable funds.
 - [KYC latest-application ordering](kyc-latest-application-ordering.md) — break timestamp ties by descending ID so resubmissions keep status and application details aligned.
 - [Financial transaction IDs](financial-transaction-ids.md) — use the database primary ID itself as the exact 8-digit ID across backend and investor/admin interfaces.
-- [OG Exports mobile visual direction](og-exports-visual-direction.md) — premium light/emerald UI, five investor tabs, default-USD display currency, and source-currency transactions.
+- [OG Exports mobile visual direction](og-exports-visual-direction.md) — premium glass cards, branded teal backgrounds, official splash identity and data-safe investor layouts.
+- [Mobile navigation motion](mobile-navigation-motion.md) — hide bottom tabs while scrolling down; reveal on screen tap, reverse scroll, or brief idle.
 - [Node TypeScript test imports](node-ts-test-imports.md) — native Node tests reject extensionless sibling TypeScript imports; `.ts` suffixes conflict with default `tsc`.
 - [Generated API declaration freshness](generated-api-declaration-freshness.md) — rebuild API-client project declarations when mobile cannot see a hook present in generated source.
 - [API origin configuration](api-origin-configuration.md) — keep the API address off the login screen; use app environment or existing Settings configuration.
 - [Investor email auth & profile](investor-auth-rollout.md) — email codes cover signup verification, recovery, and optional 2FA; mobile/country stay profile-only.
-- [Investor push delivery](investor-push-delivery.md) — signed Laravel events map by normalized email to active opted-in devices; live delivery still needs a real Expo project ID.
+- [Investor push delivery](investor-push-delivery.md) — token registration, FCM V1 credentials, and actual device delivery are separate checks; verify ticket, receipt, and lock-screen result.
 - [Notification preference migration](investor-notification-preference-migration.md) — category preferences override matching legacy settings without dropping old keys or changing email/push controls.
 - [Expo DevTools runtime](expo-devtools-runtime.md) — a missing libglib can break the optional debugger without blocking Metro or the app preview.
 - [Expo workflow log freshness](expo-workflow-log-freshness.md) — when Metro errors conflict with exports, restart the managed Expo workflow and inspect fresh logs before changing code.
-- [OG Exports Expo and GitHub separation](og-exports-expo-account.md) — use OG Exports' own Expo project and `ogexp/ogexports` repo, never OG Landmark's.
-- [Play Store test releases](play-console-testing.md) — the investor app is published in Play Console; source fixes need an updated Android build before testers receive them.
+- [Expo Go RTL reload behavior](expo-go-rtl-reload.md) — avoid automatic app reloads in Expo Go when authenticated profile preferences switch text direction.
+- [OG Exports Expo and GitHub separation](og-exports-expo-account.md) — build OG Exports on its confirmed `og-exports-50` Expo project and `ogexp/ogexports` repo, never OG Landmark's.
 - [Android splash release resource](android-splash-release-resource.md) — the Expo splash plugin needs a valid image path so EAS generates the Android drawable referenced by its splash theme.
+- [Android release build environment](android-release-build-environment.md) — Nix Android SDK is read-only; local release builds need a temporary writable SDK and JDK 17.
+- [Android AAB build approval](android-aab-build-approval.md) — do not create or rebuild an Android App Bundle without the user's explicit request.
+- [Android upload signing identity](android-upload-signing-identity.md) — OG Exports 50's existing EAS key does not match the Play upload certificate; restore the original before release builds.
+- [Android package identity](android-package-identity.md) — regenerate React Native autolinking data after package changes so generated BuildConfig references stay aligned.
 - [OG Exports platform principles](og-exports-platform-principles.md) — make trade traceability, verified documents/status, simple real-trade data, and financial security visible throughout the investor app.
 - [Account deletion review](account-deletion-review.md) — verify ownership and review investments/legal retention before deleting or anonymizing eligible investor data.
 - [OG Exports phase workflow](og-exports-phase-workflow.md) — implement the investor app one user-provided phase at a time, then verify before moving on.
@@ -23,8 +29,17 @@
 - [Admin dashboard source](admin-dashboard-source.md) — use the dashboard from the user's original frontend ZIP; do not create a replacement.
 - [Backend source archive](backend-source-archive.md) — check the supplied Laravel ZIP before asking for a backend repository; never expose its `.env`.
 - [Android file picker uploads](android-file-picker-uploads.md) — keep the Expo FileSystem `File` object for native uploads; Android cache-copy URIs can fail readability checks.
+- [Android PDF asset URIs](android-pdf-asset-uris.md) — Expo Android bundled assets may not expose an absolute `localUri`; avoid reading them through `File.base64()`.
 - [Laravel test storage isolation](laravel-testing-storage-isolation.md) — avoid `Storage::fake('local')` when its shared framework test-disk directory contains tracked fixtures.
-- [OG Exports mobile motion performance](og-mobile-motion-performance.md) — keep other motion short; startup rings loop for six seconds with three dots spaced evenly around each.
+- [OG Exports mobile motion performance](og-mobile-motion-performance.md) — allow slow branded background motion, keep card effects bounded and preserve accessibility, responsiveness and splash timing.
 - [OpenAPI date query serialization](openapi-date-query-serialization.md) — date-only query params must remain strings with a YYYY-MM-DD pattern under the current Orval client generator.
 - [ZIP delivery preference](zip-delivery-preference.md) — create or refresh an app ZIP only when the user explicitly asks for one.
 - [Local Android SDK quota](local-android-sdk-quota.md) — account for quota limits, `/dev/shm` noexec, and tmpfs memory when staging the NDK.
+- [Mobile popup glass treatment](mobile-popup-glass.md) — use blur where supported and a translucent fallback on Android unless a valid modal blur target is available.
+- [Investor auto-invest rules](investor-auto-invest.md) — use the admin-managed mobile catalog, match any container size, and never backfill already-open opportunities.
+- [Investor bank profile details](investor-bank-profile-details.md) — save bank details to the investor profile without requiring a proof upload; keep identifiers masked.
+- [Hostinger API deployment](hostinger-api-deployment.md) — production Laravel API runs on Hostinger Business; Replit publishing does not deploy it.
+- [App preference validation](app-preferences-validation.md) — Laravel drops undeclared preference siblings once nested rules exist; verify language/theme survive update and reload.
+- [OG Exports app identity](og-exports-app-identity.md) — `com.ogexports.app` is a separate Play listing, not a replacement for `com.ogexports.investor`.
+- [Expo pnpm injected peers](expo-pnpm-injected-peers.md) — after an SDK bumps React, refresh pnpm injected workspaces before changing shared catalog versions or overrides.
+- [Expo store versioning](expo-store-versioning.md) — EAS reads the user-facing release version from shared `expo.version`; changing it affects both platforms.

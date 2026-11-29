@@ -134,6 +134,9 @@ class ProfileController extends Controller
             'risk_profile' => ['nullable', 'string', 'max:50'],
             'notification_prefs' => ['nullable', 'array'],
             'preferences' => ['nullable', 'array'],
+            'preferences.language' => ['sometimes', 'string', Rule::in(['en', 'ur', 'ar'])],
+            'preferences.appearance' => ['sometimes', 'string', Rule::in(['light', 'dark', 'system'])],
+            'preferences.theme' => ['sometimes', 'string', Rule::in(['light', 'dark', 'system'])],
             'preferences.currency' => ['sometimes', 'string', Rule::in(['USD', 'PKR', 'EUR', 'GBP'])],
             'account_status' => ['sometimes', 'string', Rule::in(['active', 'suspended'])],
             'meta' => ['nullable', 'array'],
@@ -168,10 +171,23 @@ class ProfileController extends Controller
             }
             if (array_key_exists('withdraw_bank', $data)) {
                 $meta['withdraw_bank'] = $data['withdraw_bank'];
-                $meta['bank_accounts'] = InvestorBankAccounts::upsertAccount(
+                $bankAccounts = InvestorBankAccounts::upsertAccount(
                     InvestorBankAccounts::normalizeFromMeta($meta),
                     is_array($data['withdraw_bank']) ? $data['withdraw_bank'] : []
                 );
+                $incomingBank = InvestorBankAccounts::normalizeAccount(
+                    is_array($data['withdraw_bank']) ? $data['withdraw_bank'] : []
+                );
+                foreach ($bankAccounts as $bankAccount) {
+                    if (InvestorBankAccounts::fingerprint($bankAccount) === InvestorBankAccounts::fingerprint($incomingBank)) {
+                        $bankAccounts = InvestorBankAccounts::setDefault(
+                            $bankAccounts,
+                            (string) ($bankAccount['id'] ?? '')
+                        );
+                        break;
+                    }
+                }
+                $meta['bank_accounts'] = $bankAccounts;
             }
             if (array_key_exists('bank_accounts', $data)) {
                 $meta['bank_accounts'] = InvestorBankAccounts::sanitizeForStorage(
@@ -194,7 +210,14 @@ class ProfileController extends Controller
                 $meta['notification_prefs'] = array_merge($meta['notification_prefs'] ?? [], $data['notification_prefs'] ?? []);
             }
             if (array_key_exists('preferences', $data)) {
-                $meta['preferences'] = array_merge($meta['preferences'] ?? [], $data['preferences'] ?? []);
+                $preferences = $data['preferences'] ?? [];
+                // Keep mobile's appearance and the legacy web theme in agreement.
+                if (isset($preferences['appearance'])) {
+                    $preferences['theme'] = $preferences['appearance'];
+                } elseif (isset($preferences['theme'])) {
+                    $preferences['appearance'] = $preferences['theme'];
+                }
+                $meta['preferences'] = array_merge($meta['preferences'] ?? [], $preferences);
             }
             if (! empty($data['meta']) && is_array($data['meta'])) {
                 $meta = array_replace_recursive($meta, $data['meta']);
@@ -230,6 +253,7 @@ class ProfileController extends Controller
             ->latest('created_at')
             ->orderByDesc('id')
             ->first();
+        $previousStatus = $kyc?->status;
 
         if ($kyc && $kyc->status === 'approved') {
             KycDocument::query()
@@ -287,6 +311,20 @@ class ProfileController extends Controller
             'Investor uploaded '.($data['doc_type']).' for review.',
             ['href' => '/admin/compliance', 'user_id' => $user->id, 'kyc_id' => $kyc->id]
         );
+
+        if ($previousStatus !== 'pending') {
+            \App\Support\NotifiesUsers::notify(
+                $user,
+                \App\Support\InvestorNotificationTypes::KYC_SUBMITTED,
+                'Verification started',
+                'Your verification documents have been received. Check OG Exports for any remaining steps.',
+                [
+                    'kyc_id' => $kyc->id,
+                    'kyc_status' => 'pending',
+                    'href' => '/invest/kyc',
+                ],
+            );
+        }
 
         return response()->json([
             'message' => 'Document uploaded for review.',

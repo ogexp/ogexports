@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { Pressable, View, Platform } from 'react-native';
+import { Modal, Pressable, View, Platform } from 'react-native';
 import { LocalizedPressable, LocalizedText as Text } from '@/components/LocalizedText';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as ExpoFile } from 'expo-file-system';
@@ -13,11 +13,19 @@ import {
   useGetInvestorDeposits,
   useGetInvestorPaymentBankAccounts,
   useGetInvestorDashboard,
+  useGetInvestorProfile,
+  useGetInvestorWallet,
 } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
+import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { formatUiStatus } from '@/lib/strings';
-import { amount as readAmount, first, list, messageOf, money, record, unwrap, walletCurrencyFromDashboard } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
+import { amount as readAmount, first, list, messageOf, money, record, unwrap, walletCurrencyFromSources } from '@/lib/data';
 import { DEPOSIT_PAYMENT_METHODS, type DepositPaymentMethodId } from '@/lib/deposit-methods';
+import { getInvestorKycStatus } from '@/lib/kyc';
+import { canChooseDepositPaymentMethod } from '@/lib/deposit-identity-gate';
+import { formatIbanForDisplay } from '@/lib/bank-detail-display';
 import { uploadInvestorFile } from '@/lib/file-upload';
 import { INVESTOR_DOCUMENT_MIME_TYPES } from '@/lib/upload-rules';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +33,8 @@ import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { useColors } from '@/hooks/useColors';
 import { motionHaptic } from '@/lib/motion';
 import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
+import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const depositStages = ['Submitted', 'Under Review', 'Verified', 'Credited'] as const;
 const verificationStatuses = new Set(['approved', 'verified']);
@@ -98,20 +108,29 @@ function exactBankDetail(row: Record<string, unknown>, keys: string[]): string {
 
 type PaymentBankDetailKey = 'account-number' | 'iban' | 'swift';
 
-function CopyableBankDetailRow({ label, value, copied, accessibilityLabel, testID, onCopy }: {
+function CopyableBankDetailRow({ label, value, copied, accessibilityLabel, testID, onCopy, valueFormat = 'plain' }: {
   label: string;
   value: string;
   copied: boolean;
   accessibilityLabel: string;
   testID: string;
   onCopy: () => void;
+  valueFormat?: 'plain' | 'iban';
 }) {
   const colors = useColors();
+  const isIban = valueFormat === 'iban';
+  const displayValue = isIban ? formatIbanForDisplay(value) : value;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
     <Text style={{ color: colors.mutedForeground, fontSize: 12, width: 76 }}>{label}</Text>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} selectable accessibilityLabel={`${label}: ${value || '—'}`}
-      style={{ color: colors.foreground, fontSize: 12, fontWeight: '600', textAlign: 'right', writingDirection: 'ltr', flex: 1, minWidth: 0 }}>
-      {value || '—'}
+    <Text
+      numberOfLines={isIban ? 2 : 1}
+      adjustsFontSizeToFit={!isIban}
+      minimumFontScale={0.85}
+      selectable
+      accessibilityLabel={`${label}: ${value || '—'}`}
+      style={{ color: colors.foreground, fontSize: 12, lineHeight: 18, fontWeight: '600', textAlign: 'right', writingDirection: 'ltr', flex: 1, minWidth: 0 }}
+    >
+      {displayValue || '—'}
     </Text>
     {value ? <LocalizedPressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint="Copies value to clipboard"
       testID={testID} onPress={onCopy} style={{ width: 40, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 10 }}>
@@ -121,25 +140,38 @@ function CopyableBankDetailRow({ label, value, copied, accessibilityLabel, testI
 }
 
 export default function Deposit() {
-  const { token, apiOrigin, beginExternalFilePicker, endExternalFilePicker } = useAuth();
+  const { token, user, apiOrigin, beginExternalFilePicker, endExternalFilePicker } = useAuth();
   const appPreferences = useAppPreferences();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const profileQuery = useGetInvestorProfile({
+    query: {
+      queryKey: ['investor-profile'],
+      enabled: Boolean(token),
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: true,
+    },
+  });
   const dashboardQuery = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
+  const walletQuery = useGetInvestorWallet({ query: { queryKey: ['investor-wallet'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const optionsQuery = useGetInvestorDepositOptions({ query: { queryKey: ['investor-deposit-options'], enabled: Boolean(token) } });
   const banksQuery = useGetInvestorPaymentBankAccounts({ query: { queryKey: ['investor-payment-bank-accounts'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const depositsQuery = useGetInvestorDeposits({ per_page: 5 }, { query: { queryKey: ['investor-deposits'], enabled: Boolean(token) } });
+  const [depositPage, setDepositPage] = useState(1);
+  const depositPageSize = 50;
+  const depositsQuery = useGetInvestorDeposits({ page: depositPage, per_page: depositPageSize }, { query: { queryKey: ['investor-deposits', depositPage, depositPageSize], enabled: Boolean(token) } });
   const create = useCreateInvestorDeposit();
   const banks = list(banksQuery.data);
   const projects = list(optionsQuery.data);
   const deposits = list(depositsQuery.data);
+  const depositPageInfo = serverPageInfo(depositsQuery.data);
   const dashboard = unwrap(dashboardQuery.data);
   const wallet = record(dashboard.wallet);
-  const walletCurrency = walletCurrencyFromDashboard(
-    dashboardQuery.data,
-    first(wallet, ['currency', 'default_currency'], ''),
-  );
-  const currencyCheckLoading = dashboardQuery.isLoading || dashboardQuery.isFetching;
+  const walletEndpoint = record(record(walletQuery.data).data ?? walletQuery.data);
+  const walletCurrency = walletCurrencyFromSources(walletEndpoint, dashboardQuery.data);
+  const walletCurrencyLoading = (walletQuery.isLoading || walletQuery.isFetching)
+    && !first(walletEndpoint, ['currency', 'default_currency']);
+  const currencyCheckLoading = dashboardQuery.isLoading || dashboardQuery.isFetching || walletCurrencyLoading;
   const [amount, setAmount] = useState('');
   const [bankId, setBankId] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -153,6 +185,8 @@ export default function Deposit() {
   const [notice, setNotice] = useState('');
   const [stage, setStage] = useState<'method' | 'form' | 'review' | 'submitted'>('method');
   const [paymentMethodId, setPaymentMethodId] = useState<DepositPaymentMethodId | ''>('');
+  const [pendingPaymentMethodId, setPendingPaymentMethodId] = useState<DepositPaymentMethodId | ''>('');
+  const [identityPromptVisible, setIdentityPromptVisible] = useState(false);
   const [confirmation, setConfirmation] = useState<Record<string, unknown> | null>(null);
   const [successFeedbackVisible, setSuccessFeedbackVisible] = useState(false);
   const [selectedDepositId, setSelectedDepositId] = useState('');
@@ -179,6 +213,45 @@ export default function Deposit() {
   const proofRequired = isEnabled(first(selectedBank ?? {}, ['proof_required', 'requires_proof']));
   const timelineDeposit = confirmation ?? deposits.find(item => first(item, ['id', 'reference', 'deposit_reference']) === selectedDepositId);
   const confirmationCurrency = first(confirmation ?? {}, ['currency', 'wallet_currency'], paymentCurrency);
+  const investorProfile = unwrap(profileQuery.data);
+  const identityStatusConfirmed = profileQuery.isSuccess && !profileQuery.isFetching && !profileQuery.isError;
+  const identityStatusVerified = canChooseDepositPaymentMethod(getInvestorKycStatus(investorProfile), identityStatusConfirmed);
+  const identityStatusChecking = profileQuery.isLoading || profileQuery.isFetching;
+  const identityStatusUnavailable = profileQuery.isError || !profileQuery.data;
+  const identityStatus = getInvestorKycStatus(investorProfile);
+
+  const enterDepositDetails = useCallback((methodId: DepositPaymentMethodId) => {
+    setPaymentMethodId(methodId);
+    setError('');
+    setNotice('');
+    setStage('form');
+  }, []);
+
+  function chooseDepositMethod(methodId: DepositPaymentMethodId) {
+    if (!identityStatusVerified) {
+      setPendingPaymentMethodId(methodId);
+      setIdentityPromptVisible(true);
+      return;
+    }
+    enterDepositDetails(methodId);
+  }
+
+  function closeIdentityPrompt() {
+    setIdentityPromptVisible(false);
+    setPendingPaymentMethodId('');
+  }
+
+  function openIdentityVerification() {
+    closeIdentityPrompt();
+    router.push('/account/kyc');
+  }
+
+  useEffect(() => {
+    if (!identityPromptVisible || !pendingPaymentMethodId || !identityStatusVerified) return;
+    setIdentityPromptVisible(false);
+    setPendingPaymentMethodId('');
+    enterDepositDetails(pendingPaymentMethodId);
+  }, [enterDepositDetails, identityPromptVisible, pendingPaymentMethodId, identityStatusVerified]);
 
   async function downloadReceipt(source: Record<string, unknown>) {
     setReceiptError('');
@@ -259,6 +332,10 @@ export default function Deposit() {
         : 'Wait for the wallet currency to load before continuing.');
       return false;
     }
+    if (paymentCurrency !== 'USD') {
+      setError('A USD wallet is required before you can add funds.');
+      return false;
+    }
     if (!selectedPaymentMethod) {
       setError('Choose a payment method before continuing.');
       return false;
@@ -286,6 +363,11 @@ export default function Deposit() {
     setError('');
     setNotice('');
     const paymentMethod = selectedPaymentMethod;
+    if (!identityStatusVerified) {
+      setPendingPaymentMethodId(paymentMethodId);
+      setIdentityPromptVisible(true);
+      return;
+    }
     if (!paymentMethod) {
       setError('Choose a payment method before continuing.');
       setStage('method');
@@ -355,7 +437,7 @@ export default function Deposit() {
       : 'Your deposit request is under review. Your wallet balance will update when the deposit is credited.';
 
   return <Screen key={stage} title="Add funds" subtitle={selectedPaymentMethod
-    ? `Deposit via ${selectedPaymentMethod.label} · ${currencyCheckLoading ? 'confirming wallet currency' : paymentCurrency || 'wallet currency unavailable'}`
+    ? `Deposit via ${selectedPaymentMethod.label} · ${currencyCheckLoading ? 'confirming wallet currency' : paymentCurrency === 'USD' ? 'USD' : 'USD conversion pending'}`
     : 'Choose a payment method to get started'} refreshable>
     {stage === 'method' ? <>
       <Section title="1 · Payment Method" />
@@ -363,15 +445,19 @@ export default function Deposit() {
         Choose a deposit method. Bank details and amount fields will appear next.
       </Text>
       {currencyCheckLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Confirming the wallet currency…</Text></Card> : null}
-      {DEPOSIT_PAYMENT_METHODS.map(method => {
+      {!currencyCheckLoading && !dashboardQuery.isError && paymentCurrency !== 'USD' ? <Card testID="deposit-usd-wallet-required">
+        <Text style={{ color: colors.foreground, fontWeight: '700' }}>USD wallet required</Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
+          Your existing wallet must be converted to USD by OG Exports before you can add funds.
+        </Text>
+        <View style={{ marginTop: 10 }}>
+          <Action title="Refresh wallet status" icon="refresh-cw" loading={dashboardQuery.isFetching} onPress={() => void dashboardQuery.refetch()} />
+        </View>
+      </Card> : null}
+      {paymentCurrency === 'USD' ? DEPOSIT_PAYMENT_METHODS.map(method => {
         const selected = method.id === paymentMethodId;
         return <Pressable key={method.id} accessibilityRole="button" accessibilityState={{ selected }}
-          testID={`deposit-payment-method-${method.id}`} onPress={() => {
-            setPaymentMethodId(method.id);
-            setError('');
-            setNotice('');
-            setStage('form');
-          }}
+          testID={`deposit-payment-method-${method.id}`} onPress={() => chooseDepositMethod(method.id)}
           style={{ marginBottom: 10 }}>
           <Card style={{
             borderColor: selected ? colors.primary : colors.border,
@@ -404,7 +490,7 @@ export default function Deposit() {
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 9 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.mutedForeground, fontSize: 9, letterSpacing: 0.6 }}>WALLET CURRENCY</Text>
-                <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: '700', marginTop: 2 }}>{currencyCheckLoading ? 'Checking…' : paymentCurrency || '—'}</Text>
+                <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: '700', marginTop: 2 }}>{currencyCheckLoading ? 'Checking…' : paymentCurrency === 'USD' ? 'USD' : 'USD conversion pending'}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.mutedForeground, fontSize: 9, letterSpacing: 0.6 }}>FEES</Text>
@@ -413,7 +499,7 @@ export default function Deposit() {
             </View>
           </Card>
         </Pressable>;
-      })}
+      }) : null}
       {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, marginBottom: 10 }}>{error}</Text> : null}
     </> : null}
 
@@ -421,11 +507,11 @@ export default function Deposit() {
       <Section title="2 · Deposit Details" />
       {currencyCheckLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Confirming the wallet currency…</Text></Card> : null}
       {dashboardQuery.isError ? <ErrorState message="Wallet currency could not be loaded." error={dashboardQuery.error} onRetry={() => void dashboardQuery.refetch()} /> : null}
-      {!dashboardQuery.isError && (paymentCurrency || currencyCheckLoading) ? <>
+      {!dashboardQuery.isError && (paymentCurrency === 'USD' || currencyCheckLoading) ? <>
         <Section title="Amount" />
         <Card>
           <Field
-            label={`Deposit amount (${paymentCurrency || 'checking currency'})`}
+            label="Deposit amount (USD)"
             value={amount}
             onChangeText={setAmount}
             placeholder="0.00"
@@ -476,7 +562,7 @@ export default function Deposit() {
           <CopyableBankDetailRow label="Account number" value={bankAccountNumber} copied={copiedBankField === 'account-number'}
             accessibilityLabel={copiedBankField === 'account-number' ? 'Account number copied' : 'Copy account number'} testID="copy-payment-account-number"
             onCopy={() => void copyBankDetail('account-number', bankAccountNumber)} />
-          <CopyableBankDetailRow label="IBAN" value={bankIban} copied={copiedBankField === 'iban'}
+          <CopyableBankDetailRow label="IBAN" value={bankIban} copied={copiedBankField === 'iban'} valueFormat="iban"
             accessibilityLabel={copiedBankField === 'iban' ? 'IBAN copied' : 'Copy IBAN'} testID="copy-payment-iban"
             onCopy={() => void copyBankDetail('iban', bankIban)} />
           <CopyableBankDetailRow label="SWIFT / BIC" value={bankSwift} copied={copiedBankField === 'swift'}
@@ -577,7 +663,7 @@ export default function Deposit() {
       {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 10 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 12 }}>
         <Action
-          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
           icon="download"
           loading={receiptBusy}
           disabled={receiptBusy}
@@ -609,7 +695,8 @@ export default function Deposit() {
       const selected = selectedDepositId === id;
       return <Pressable key={id} accessibilityRole="button" accessibilityLabel="Open deposit details" accessibilityState={{ selected }} onPress={() => {
         if (/^\d+$/.test(detailId)) {
-          router.push({ pathname: '/account/transaction/[id]', params: { id: detailId, kind: 'deposit' } });
+          rememberFinancialDetail(first(record(user), ['id']), 'deposit', detailId, item);
+          router.push({ pathname: '/account/transaction/[id]', params: { id: detailId, kind: 'deposit', page: '1' } });
           return;
         }
         setSelectedDepositId(selected ? '' : id);
@@ -627,6 +714,13 @@ export default function Deposit() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination
+      pageInfo={depositPageInfo}
+      loading={depositsQuery.isFetching}
+      onPageChange={setDepositPage}
+      label="deposits"
+      testID="deposit-history-pagination"
+    />
     {timelineDeposit && stage !== 'submitted' ? <Card style={{ borderColor: colors.primary }}>
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Deposit record</Text>
       <DetailRow label="Server reference" value={first(record(timelineDeposit), ['reference', 'deposit_reference'], 'Not provided')} />
@@ -642,7 +736,7 @@ export default function Deposit() {
       {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 8 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 10 }}>
         <Action
-          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt'}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
           icon="download"
           loading={receiptBusy}
           disabled={receiptBusy}
@@ -661,5 +755,77 @@ export default function Deposit() {
       onDismiss={() => setSuccessFeedbackVisible(false)}
       testID="deposit-success-feedback"
     />
+    <Modal
+      visible={identityPromptVisible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={closeIdentityPrompt}
+    >
+      <View style={{
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 22,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        backgroundColor: 'rgba(8, 18, 13, 0.48)',
+      }}>
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={closeIdentityPrompt}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+        />
+        <GlassPopupSurface
+          testID="deposit-identity-verification-prompt"
+          accessibilityViewIsModal
+          style={{
+            width: '100%',
+            maxWidth: 440,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: colors.border,
+            padding: 22,
+          }}
+        >
+          <View style={{
+            width: 52,
+            height: 52,
+            borderRadius: 18,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.lightGreen,
+            borderWidth: 1,
+            borderColor: colors.border,
+            marginBottom: 15,
+          }}>
+            <Feather name={identityStatusChecking ? 'clock' : 'shield'} size={23} color={colors.primary} />
+          </View>
+          <Text style={{ color: colors.foreground, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>
+            {identityStatusChecking
+              ? 'Checking identity status'
+              : identityStatusUnavailable
+                ? 'Identity status unavailable'
+                : 'Identity verification required'}
+          </Text>
+          <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 20, marginTop: 8, marginBottom: 19 }}>
+            {identityStatusChecking
+              ? 'Checking your identity status before continuing with a deposit.'
+              : identityStatusUnavailable
+                ? "We couldn't confirm your identity status. Please retry before continuing."
+                : identityStatus === 'Under Review'
+                  ? 'Your identity review is still pending. Wait until OG Exports confirms you as Verified before choosing a deposit method.'
+                  : 'Complete the required identity details and documents. Deposit methods unlock only after OG Exports confirms your identity as Verified.'}
+          </Text>
+          {identityStatusChecking ? <Action title="Checking…" icon="clock" loading disabled onPress={() => undefined} testID="deposit-identity-checking" />
+            : identityStatusUnavailable ? <Action title="Retry" icon="refresh-cw" loading={profileQuery.isFetching} onPress={() => void profileQuery.refetch()} testID="deposit-identity-retry" />
+              : <Action title="Verify identity" icon="shield" onPress={openIdentityVerification} testID="deposit-open-identity-verification" />}
+          <View style={{ marginTop: 10 }}>
+            <Action title="Not now" secondary onPress={closeIdentityPrompt} testID="deposit-identity-dismiss" />
+          </View>
+        </GlassPopupSurface>
+      </View>
+    </Modal>
   </Screen>;
 }

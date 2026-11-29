@@ -10,13 +10,16 @@ use App\Models\Deposit;
 use App\Models\Investment;
 use App\Models\InvestmentProfitDistribution;
 use App\Models\InvestmentProject;
+use App\Models\User;
 use App\Models\Withdrawal;
 use App\Support\AuditsActions;
 use App\Support\ProjectReferenceGenerator;
 use App\Support\InvestmentCapacity;
 use App\Support\FinancialTransactionIdResolver;
 use App\Support\InvestmentReviewService;
+use App\Support\ContainerProjectStatus;
 use App\Support\InvestorNotificationTypes;
+use App\Support\InvestorAutoInvestService;
 use App\Support\MediaStorage;
 use App\Support\MediaPath;
 use App\Support\NotifiesUsers;
@@ -142,10 +145,17 @@ class InvestmentController extends Controller
         ]);
 
         ProjectReferenceGenerator::assign($project);
+        if (strtolower((string) $project->status) === 'funding') {
+            app(InvestorAutoInvestService::class)->processNewFundingProject($project->id);
+        }
 
         AuditsActions::log('investment_project.created', 'investments', $request->user(), [
             'project_id' => $project->id,
         ]);
+
+        if (ContainerProjectStatus::isInvestable($project->status)) {
+            $this->notifyInvestorsOfNewOpportunity($project);
+        }
 
         return response()->json([
             'message' => 'Project created.',
@@ -210,10 +220,14 @@ class InvestmentController extends Controller
             $ref = $result->reference ?: 'INV-'.$result->id;
             NotifiesUsers::notifyAndEmail(
                 $investor,
-                InvestorNotificationTypes::INVESTMENT,
+                InvestorNotificationTypes::INVESTMENT_APPROVED,
                 'Investment approved — '.$ref,
                 'Your investment in '.($project?->title ?? 'the project').' has been approved.',
-                ['investment_id' => $result->id, 'href' => '/invest/containers'],
+                [
+                    'investment_id' => $result->id,
+                    'transaction_status' => 'approved',
+                    'href' => '/invest/containers',
+                ],
                 'investment_approved',
                 [
                     'reference' => $ref,
@@ -252,10 +266,14 @@ class InvestmentController extends Controller
             $ref = $result->reference ?: 'INV-'.$result->id;
             NotifiesUsers::notifyAndEmail(
                 $investor,
-                InvestorNotificationTypes::INVESTMENT,
+                InvestorNotificationTypes::INVESTMENT_REJECTED,
                 'Investment not approved — '.$ref,
                 'Your investment in '.($project?->title ?? 'the project').' was not approved. Funds returned to wallet.',
-                ['investment_id' => $result->id, 'href' => '/invest/containers'],
+                [
+                    'investment_id' => $result->id,
+                    'transaction_status' => 'rejected',
+                    'href' => '/invest/containers',
+                ],
                 'investment_rejected',
                 [
                     'reference' => $ref,
@@ -343,6 +361,14 @@ class InvestmentController extends Controller
 
         $project->update($data);
         $project->refresh();
+        if (strtolower((string) ($previous['status'] ?? '')) !== 'funding'
+            && strtolower((string) $project->status) === 'funding') {
+            app(InvestorAutoInvestService::class)->processNewFundingProject($project->id);
+        }
+        if (! ContainerProjectStatus::isInvestable($previous['status'] ?? null)
+            && ContainerProjectStatus::isInvestable($project->status)) {
+            $this->notifyInvestorsOfNewOpportunity($project);
+        }
 
         $settlement = null;
         $previousStatus = (string) ($previous['status'] ?? '');
@@ -401,6 +427,34 @@ class InvestmentController extends Controller
     private function completeProjectInvestments(InvestmentProject $project): void
     {
         $this->reviewService->completeAllActiveForProject($project);
+    }
+
+    private function notifyInvestorsOfNewOpportunity(InvestmentProject $project): void
+    {
+        $alreadyInvestedIds = Investment::query()
+            ->where('project_id', $project->id)
+            ->pluck('investor_id');
+
+        $investors = User::role('investor')
+            ->where('account_status', 'active')
+            ->when($alreadyInvestedIds->isNotEmpty(), fn ($query) => $query->whereNotIn('id', $alreadyInvestedIds))
+            ->get();
+
+        if ($investors->isEmpty()) {
+            return;
+        }
+
+        NotifiesUsers::notifyMany(
+            $investors,
+            InvestorNotificationTypes::OPPORTUNITY_PUBLISHED,
+            'New opportunity: '.$project->title,
+            'A new funding opportunity is available. Open OG Exports to review the project details.',
+            [
+                'project_id' => $project->id,
+                'resource_type' => 'opportunity',
+                'href' => '/project/'.$project->id,
+            ],
+        );
     }
 
     /**
@@ -479,6 +533,8 @@ class InvestmentController extends Controller
             $body,
             [
                 'project_id' => $project->id,
+                'status' => $changes['status'] ?? null,
+                'stage' => $changes['current_project_stage'] ?? null,
                 'href' => $portalPath,
             ],
             $emailSlug,

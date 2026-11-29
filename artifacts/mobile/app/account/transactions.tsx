@@ -24,6 +24,8 @@ import {
 } from '@/lib/withdrawal-history';
 import { resolveTransactionDisplayId } from '@/lib/transaction-id';
 import { createTransactionReceipt, saveTransactionReceipt, type TransactionReceipt } from '@/lib/transaction-receipt';
+import { investmentTransactionTarget } from '@/lib/transaction-detail-route';
+import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
 import { resolveTransactionPaymentMethod } from '@/lib/transaction-payment-method';
 
 type Filter = 'All' | 'Deposits' | 'Investments' | 'Withdrawals' | 'Distributions';
@@ -46,6 +48,7 @@ type TransactionRow = {
   reference: string;
   paymentReference: string;
   receipt: TransactionReceipt;
+  sourceRecord?: Json;
   searchText: string;
   withdrawalBreakdown?: {
     payout: string;
@@ -188,7 +191,8 @@ function DetailLine({ label, value }: { label: string; value: string }) {
 }
 
 export default function Transactions() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const investorId = first(record(user), ['id']);
   const colors = useColors();
   const params = useLocalSearchParams<{
     search?: string;
@@ -391,6 +395,7 @@ export default function Transactions() {
       displayTransactionId,
       detailKind: 'deposit',
       detailId: id || first(deposit, ['deposit_id', 'depositId']),
+      sourceRecord: deposit,
       investmentId: '',
       tradeId: '',
       amount: readAmount(deposit, ['amount']),
@@ -502,6 +507,7 @@ export default function Transactions() {
       displayTransactionId,
       detailKind: 'withdrawal',
       detailId: id || first(withdrawal, ['withdrawal_id', 'withdraw_id']),
+      sourceRecord: withdrawal,
       investmentId: '',
       tradeId: '',
       amount: payout,
@@ -950,16 +956,20 @@ export default function Transactions() {
       <Pressable accessibilityRole="button" accessibilityLabel={`Open details for ${row.title}`} accessibilityState={{ selected: active }} onPress={() => {
         motionHaptic('micro');
         setReceiptError('');
-        if (row.detailKind === 'investment' && /^\d+$/.test(row.transactionId)) {
-          router.push({ pathname: '/account/transaction/[id]', params: { id: row.transactionId, kind: 'wallet', page: String(page) } });
-          return;
-        }
-        if (row.detailKind === 'investment' && row.detailId) {
-          router.push({ pathname: '/position/[id]', params: { id: row.detailId } });
-          return;
+        if (row.detailKind === 'investment') {
+          const target = investmentTransactionTarget(row.detailId, row.transactionId);
+          if (target) {
+            router.push({ pathname: '/account/transaction/[id]', params: { ...target, page: String(page) } });
+            return;
+          }
+          if (row.detailId) {
+            router.push({ pathname: '/position/[id]', params: { id: row.detailId } });
+            return;
+          }
         }
         if ((row.detailKind === 'deposit' || row.detailKind === 'withdrawal') && /^\d+$/.test(row.detailId)) {
-          router.push({ pathname: '/account/transaction/[id]', params: { id: row.detailId, kind: row.detailKind } });
+          rememberFinancialDetail(investorId, row.detailKind, row.detailId, row.sourceRecord ?? {});
+          router.push({ pathname: '/account/transaction/[id]', params: { id: row.detailId, kind: row.detailKind, page: String(page) } });
           return;
         }
         if (/^\d+$/.test(row.transactionId)) {
@@ -1010,7 +1020,7 @@ export default function Transactions() {
               event.stopPropagation();
               void accessReceipt(row);
             }} style={{ marginTop: 12, borderRadius: 12, padding: 12, alignItems: 'center', backgroundColor: colors.secondary, opacity: busyReceiptKey === row.key ? 0.5 : 1 }}>
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{busyReceiptKey === row.key ? 'Preparing receipt…' : 'Save / share transaction receipt'}</Text>
+              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{busyReceiptKey === row.key ? 'Preparing receipt…' : 'Save / share transaction receipt PDF'}</Text>
             </Pressable>
           </View> : null}
         </Card>
