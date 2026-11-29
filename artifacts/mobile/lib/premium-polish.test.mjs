@@ -43,3 +43,10 @@ test('shared controls use consistent premium card and control radii', () => {
   assert.match(sharedUi, /borderRadius: colors\.radiusControl/);
   assert.match(sharedUi, /elevation: 3/);
 });
+
+test('data cards use a distinct warm-gold glass layer without recolouring status cards', () => {
+  assert.equal(colors.light.glassCardGold, 'rgba(240, 180, 61, 0.34)');
+  assert.equal(colors.dark.glassCardGold, 'rgba(240, 180, 61, 0.04)');
+  assert.match(sharedUi, /<GlassLayers tone="gold" \/>/);
+  assert.match(sharedUi, /semanticBackground \? null : <GlassLayers tone="gold" \/>/);
+});

@@ -629,7 +629,7 @@ export default function Messages() {
             opacity: pressed ? 0.78 : 1,
           })}
         >
-          <GlassLayers />
+          <GlassLayers tone="gold" />
           <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
             <Feather name={topic.icon} size={18} color={colors.primary} />
           </View>
