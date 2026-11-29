@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -582,12 +582,14 @@ export default function Messages() {
     </View>
   );
 
-  return <Screen
-    title="Support"
-    subtitle={mode === 'chat' ? undefined : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
-    action={supportMenuButton}
-    scrollable={mode !== 'chat'}
-  >
+  return <>
+    <Stack.Screen options={{ headerRight: () => supportMenuButton }} />
+    <Screen
+      title={mode === 'chat' ? '' : mode === 'help' ? 'Help Center' : 'Tickets'}
+      subtitle={mode === 'chat' ? undefined : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
+      showHeader={mode !== 'chat'}
+      scrollable={mode !== 'chat'}
+    >
     <Modal
       visible={supportMenuVisible}
       transparent
@@ -1114,5 +1116,6 @@ export default function Messages() {
       onDismiss={() => setTicketFeedbackVisible(false)}
       testID="support-ticket-success-feedback"
     />
-  </Screen>;
+    </Screen>
+  </>;
 }
