@@ -1,6 +1,6 @@
 import { BalanceGlass } from '@/components/BalanceGlass';
 import React, { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
@@ -316,8 +316,11 @@ export default function InvestorHome() {
     if (/status/.test(kind)) return 'truck';
     return 'arrow-down-left';
   };
-  const heroTopPadding = Platform.OS === 'web' ? 79 : insets.top + (Platform.OS === 'ios' ? 10 : 16);
-  const homeTopBleed = Platform.OS === 'web' ? 0 : insets.top;
+  const topSystemInset = Platform.OS === 'android'
+    ? Math.max(insets.top, StatusBar.currentHeight ?? 0)
+    : insets.top;
+  const heroTopPadding = Platform.OS === 'web' ? 79 : topSystemInset + (Platform.OS === 'ios' ? 10 : 24);
+  const homeTopBleed = Platform.OS === 'web' ? 0 : topSystemInset;
   const dockShadow = Platform.OS === 'web'
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };

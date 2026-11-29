@@ -113,7 +113,10 @@ test('home hero extends behind the status bar with a readable light icon style',
   assert.match(rootLayout, /useLightStatusBar = isHomeRoute \|\| isDarkStatusBar/);
   assert.match(rootLayout, /backgroundColor: isHomeRoute \? colors\.balanceCardEnd : colors\.background/);
   assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.balanceCardEnd \}\}/);
-  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : insets\.top/);
-  assert.match(text, /const homeTopBleed = Platform\.OS === 'web' \? 0 : insets\.top/);
+  assert.match(text, /const topSystemInset = Platform\.OS === 'android'/);
+  assert.match(text, /Math\.max\(insets\.top, StatusBar\.currentHeight \?\? 0\)/);
+  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : topSystemInset/);
+  assert.match(text, /: topSystemInset;/);
+  assert.match(text, /const homeTopBleed = Platform\.OS === 'web' \? 0 : topSystemInset/);
   assert.match(text, /marginTop: -homeTopBleed/);
 });
