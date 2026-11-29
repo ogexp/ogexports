@@ -15,16 +15,21 @@ final class InvestorPushBridge
     private const SIGNING_CONTEXT = 'ogexports:investor-payout-push:v1';
     private const NOTIFICATION_SIGNING_CONTEXT = 'ogexports:investor-notification-push:v1';
 
-    public static function sendNotification(User $investor, AppNotification $notification): void
+    public static function sendNotification(
+        User $investor,
+        AppNotification $notification,
+        ?string $eventId = null,
+    ): ?int
     {
         $notificationData = is_array($notification->data) ? $notification->data : [];
-        self::dispatchNotification(
+        return self::dispatchNotification(
             $investor,
             (string) $notification->type,
             $notificationData,
             (string) $notification->id,
             (string) $notification->title,
             $notification->body,
+            $eventId,
         );
     }
 
@@ -40,15 +45,17 @@ final class InvestorPushBridge
         string $title,
         ?string $body = null,
         ?array $data = null,
-    ): void
+        ?string $eventId = null,
+    ): ?int
     {
-        self::dispatchNotification(
+        return self::dispatchNotification(
             $investor,
             $type,
             $data ?? [],
             'push-'.Str::uuid(),
             $title,
             $body,
+            $eventId,
         );
     }
 
@@ -62,9 +69,10 @@ final class InvestorPushBridge
         string $notificationId,
         string $inAppTitle,
         ?string $inAppBody,
-    ): void {
+        ?string $eventId = null,
+    ): ?int {
         if (blank($investor->email) || ! $investor->hasRole('investor')) {
-            return;
+            return null;
         }
 
         $href = $notificationData['href'] ?? '/account/notifications';
@@ -72,24 +80,24 @@ final class InvestorPushBridge
             $href = '/account/notifications';
         }
         [$pushTitle, $pushBody] = self::lockScreenContent($type, $notificationData, $inAppTitle, $inAppBody);
+        $category = InvestorNotificationCatalog::categoryForType($type)
+            ?? InvestorNotificationPrefMap::prefKeyForType($type)
+            ?? 'account';
         $pushData = [
             'type' => $type,
             'notification_id' => $notificationId,
+            'category' => $category,
             'href' => $href,
         ];
+        if ($eventId !== null) {
+            $pushData['event_id'] = $eventId;
+        }
         foreach (['deposit_id', 'withdrawal_id', 'investment_id', 'project_id', 'transaction_id', 'kyc_id', 'ticket_id', 'trade_update_id'] as $key) {
             $value = $notificationData[$key] ?? null;
             if (is_int($value) || (is_string($value) && preg_match('/^\d+$/', $value) === 1)) {
                 $pushData[$key] = (string) $value;
             }
         }
-
-        InvestorExpoPush::send(
-            $investor,
-            $pushTitle,
-            $pushBody,
-            $pushData,
-        );
 
         $url = self::notificationEndpointUrl();
         $secret = (string) config('services.investor_push.session_secret');
@@ -99,12 +107,13 @@ final class InvestorPushBridge
                 'endpoint_configured' => (bool) $url,
                 'signing_secret_configured' => $secret !== '',
             ]);
-            return;
+
+            return InvestorExpoPush::send($investor, $pushTitle, $pushBody, $pushData);
         }
 
         $timestamp = (string) now()->timestamp;
         $payload = [
-            'event_id' => (string) Str::uuid(),
+            'event_id' => $eventId ?: (string) Str::uuid(),
             'investor_email' => mb_strtolower(trim($investor->email)),
             'notification_id' => $notificationId,
             'type' => $type,
@@ -132,12 +141,29 @@ final class InvestorPushBridge
                     'notification_id' => $notificationId,
                     'http_status' => $response->status(),
                 ]);
+
+                return InvestorExpoPush::send($investor, $pushTitle, $pushBody, $pushData);
             }
+
+            $apiAccepted = $response->json('accepted_devices');
+            if (! is_numeric($apiAccepted)) {
+                $apiAccepted = $response->json('data.accepted_devices', 0);
+            }
+
+            if (is_numeric($apiAccepted) && (int) $apiAccepted > 0) {
+                return (int) $apiAccepted;
+            }
+
+            // Use the Laravel token store only when the bridge has no active device.
+            // This avoids duplicate alerts when a device is registered in both stores.
+            return InvestorExpoPush::send($investor, $pushTitle, $pushBody, $pushData);
         } catch (Throwable $exception) {
             Log::warning('Investor notification push event could not be delivered to the API server.', [
                 'notification_id' => $notificationId,
                 'error' => $exception->getMessage(),
             ]);
+
+            return InvestorExpoPush::send($investor, $pushTitle, $pushBody, $pushData);
         }
     }
 
@@ -282,6 +308,17 @@ final class InvestorPushBridge
             return self::financialLockScreenContent($type, $data, $inAppTitle, $inAppBody);
         }
 
+        $templateKey = is_string($data['template_key'] ?? null)
+            ? $data['template_key']
+            : InvestorNotificationCatalog::keyForType($type);
+        $template = $templateKey ? InvestorNotificationCatalog::get($templateKey) : null;
+        if ($template && ((bool) ($data['campaign_id'] ?? false) || $template['category'] === 'trade')) {
+            return [
+                is_string($inAppTitle) && $inAppTitle !== '' ? $inAppTitle : $template['title'],
+                is_string($inAppBody) && $inAppBody !== '' ? $inAppBody : $template['body'],
+            ];
+        }
+
         return match ($type) {
             InvestorNotificationTypes::OPPORTUNITY_PUBLISHED => [
                 'New trade opportunity',
@@ -350,7 +387,9 @@ final class InvestorPushBridge
             InvestorNotificationTypes::WITHDRAWAL_APPROVED,
             InvestorNotificationTypes::WITHDRAWAL_REJECTED,
             InvestorNotificationTypes::WITHDRAWAL_CANCELLED,
-        ], true);
+            'profit',
+            'profit_credit',
+        ], true) || in_array(InvestorNotificationCatalog::categoryForType($type), ['wallet', 'investment'], true);
     }
 
     /**

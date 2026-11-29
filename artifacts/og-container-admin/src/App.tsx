@@ -115,6 +115,7 @@ const AdminCompliance      = lazy(() => import('@/pages/admin/AdminCompliance'))
 const AdminSupport         = lazy(() => import('@/pages/admin/AdminSupport'));
 const AdminMessages        = lazy(() => import('@/pages/admin/AdminMessages'));
 const AdminAnnouncements   = lazy(() => import('@/pages/admin/AdminAnnouncements'));
+const AdminInvestorNotifications = lazy(() => import('@/pages/admin/AdminInvestorNotifications'));
 const AdminReports         = lazy(() => import('@/pages/admin/AdminReports'));
 const AdminSecurity        = lazy(() => import('@/pages/admin/AdminSecurity'));
 const AdminSettings        = lazy(() => import('@/pages/admin/AdminSettings'));
@@ -383,6 +384,7 @@ const SHARED_ROUTES = (
     <Route path="/admin/support">{() => <Guarded roles={['admin']} Page={AdminSupport} />}</Route>
     <Route path="/admin/messages">{() => <Guarded roles={['admin']} Page={AdminMessages} />}</Route>
     <Route path="/admin/announcements">{() => <Guarded roles={['admin']} Page={AdminAnnouncements} />}</Route>
+    <Route path="/admin/investor-notifications">{() => <Guarded roles={['admin']} Page={AdminInvestorNotifications} />}</Route>
     <Route path="/admin/reports">{() => <Guarded roles={['admin']} Page={AdminReports} />}</Route>
     <Route path="/admin/security">{() => <Guarded roles={['admin']} Page={AdminSecurity} />}</Route>
     <Route path="/admin/settings">{() => <Guarded roles={['admin']} Page={AdminSettings} />}</Route>

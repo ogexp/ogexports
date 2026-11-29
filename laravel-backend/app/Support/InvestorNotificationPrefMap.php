@@ -70,7 +70,9 @@ final class InvestorNotificationPrefMap
 
     public static function prefKeyForType(string $type): ?string
     {
-        return self::TYPE_TO_CATEGORY[$type] ?? 'account';
+        return self::TYPE_TO_CATEGORY[$type]
+            ?? InvestorNotificationCatalog::categoryForType($type)
+            ?? 'account';
     }
 
     public static function legacyPrefKeyForType(string $type): ?string

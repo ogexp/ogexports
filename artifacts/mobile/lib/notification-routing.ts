@@ -1,5 +1,5 @@
-import { first, record } from '@/lib/data';
-import type { PostAuthHref } from '@/lib/post-auth-route';
+import { first, record } from './data';
+import type { PostAuthHref } from './post-auth-route';
 
 type NotificationTarget =
   | { kind: 'trade'; id: string }
@@ -11,7 +11,7 @@ type NotificationTarget =
       search?: string;
       selected?: string;
     }
-  | { kind: 'screen'; path: '/account/kyc' | '/wallet/deposit' | '/wallet/withdraw' | '/account/reports' | '/account/messages' | '/account/portfolio' | '/(tabs)/opportunities' | '/(tabs)/wallet' };
+  | { kind: 'screen'; path: '/account/notifications' | '/account/kyc' | '/account/profile' | '/account/security' | '/wallet/deposit' | '/wallet/withdraw' | '/account/reports' | '/account/messages' | '/account/portfolio' | '/(tabs)/opportunities' | '/(tabs)/wallet' };
 
 function decode(value: string) {
   try {
@@ -28,7 +28,7 @@ function safeId(value: string) {
 
 export function notificationTarget(item: Record<string, unknown>): NotificationTarget | null {
   const payload = record(item.data ?? item.metadata ?? item.payload);
-  const route = first(payload, ['deep_link', 'action_url', 'route', 'url', 'link'], first(item, ['deep_link', 'action_url', 'route', 'url', 'link']));
+  const route = first(payload, ['href', 'deep_link', 'action_url', 'route', 'url', 'link'], first(item, ['href', 'deep_link', 'action_url', 'route', 'url', 'link']));
   const reference = first(payload, ['reference', 'deposit_reference', 'withdrawal_reference', 'transaction_reference']);
   const depositId = safeId(first(payload, ['deposit_id']));
   if (depositId) {
@@ -62,7 +62,10 @@ export function notificationTarget(item: Record<string, unknown>): NotificationT
   if (directTransactionId) return { kind: 'transaction', id: directTransactionId };
 
   const screenRoutes = [
+    ['/account/notifications', '/account/notifications'],
     ['/account/kyc', '/account/kyc'],
+    ['/account/profile', '/account/profile'],
+    ['/account/security', '/account/security'],
     ['/wallet/deposit', '/wallet/deposit'],
     ['/wallet/withdraw', '/wallet/withdraw'],
     ['/account/reports', '/account/reports'],
@@ -78,7 +81,19 @@ export function notificationTarget(item: Record<string, unknown>): NotificationT
   const transactionId = first(payload, ['transaction_id', 'wallet_transaction_id', 'transactionId'], first(item, ['transaction_id', 'wallet_transaction_id']));
   if (transactionPath || transactionId) {
     const routeSearch = route.match(/[?&](?:search|selected|transaction_id|id)=([^&#]+)/i)?.[1];
-    return { kind: 'transaction', id: safeId(transactionId) || safeId(routeSearch ?? '') || undefined };
+    const routeTab = route.match(/[?&]tab=([^&#]+)/i)?.[1];
+    const normalizedTab = decode(routeTab ?? '');
+    const tab = ['Deposits', 'Withdrawals', 'Investments'].includes(normalizedTab)
+      ? normalizedTab as 'Deposits' | 'Withdrawals' | 'Investments'
+      : undefined;
+    const routeSelected = route.match(/[?&]selected=([^&#]+)/i)?.[1];
+    return {
+      kind: 'transaction',
+      id: safeId(transactionId) || safeId(routeSearch ?? '') || undefined,
+      tab,
+      search: safeId(routeSearch ?? '') || undefined,
+      selected: safeId(routeSelected ?? '') || undefined,
+    };
   }
 
   const context = [
@@ -119,6 +134,16 @@ export function notificationHref(item: Record<string, unknown>): PostAuthHref | 
         params: {
           tab: target.tab,
           search: target.search || target.id,
+          selected: target.selected,
+        },
+      };
+    }
+    if (target.tab) {
+      return {
+        pathname: '/account/transactions',
+        params: {
+          tab: target.tab,
+          search: target.search,
           selected: target.selected,
         },
       };

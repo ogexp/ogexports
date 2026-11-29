@@ -349,6 +349,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markRead']);
 
+        Route::get('/investor-notification-campaigns/catalog', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'catalog']);
+        Route::get('/investor-notification-campaigns/investors', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'investors']);
+        Route::get('/investor-notification-campaigns', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'index']);
+        Route::post('/investor-notification-campaigns', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'store']);
+        Route::put('/investor-notification-campaigns/{id}', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'update'])->whereNumber('id');
+
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::post('/users', [AdminUserController::class, 'store']);
         Route::get('/users/{id}', [AdminUserController::class, 'show']);

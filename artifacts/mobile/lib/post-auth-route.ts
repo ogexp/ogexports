@@ -17,6 +17,7 @@ export type PostAuthHref =
   | '/account/reports'
   | '/account/messages'
   | '/account/portfolio'
+  | '/account/profile'
   | '/account/security'
   | '/account/settings'
   | '/(tabs)/opportunities'
@@ -108,6 +109,7 @@ export function resolvePostAuthHref(returnTo?: string | string[]): PostAuthHref 
     '/account/reports': '/account/reports',
     '/account/messages': '/account/messages',
     '/account/portfolio': '/account/portfolio',
+    '/account/profile': '/account/profile',
     '/account/security': '/account/security',
     '/account/settings': '/account/settings',
     '/(tabs)/opportunities': '/(tabs)/opportunities',
