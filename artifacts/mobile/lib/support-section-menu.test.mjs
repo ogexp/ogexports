@@ -10,10 +10,11 @@ test('Support opens directly in live chat and still respects explicit section li
   assert.match(source, /if \(params\.mode === 'tickets'\) \{/);
 });
 
-test('all support sections are available from an accessible top-left three-dot popup', () => {
+test('all support sections are available from an accessible header three-dot popup', () => {
   assert.match(source, /supportMenuAnchor\.current\?\.measureInWindow/);
   assert.match(source, /testID="support-section-menu-trigger"/);
   assert.match(source, /Feather name="more-vertical"/);
+  assert.match(source, /action=\{supportMenuButton\}/);
   assert.match(source, /<Modal[\s\S]*?visible=\{supportMenuVisible\}/);
   assert.match(source, /testID="support-section-menu-popup"/);
   assert.match(source, /testID=\{`support-section-option-\$\{section\.value\}`\}/);

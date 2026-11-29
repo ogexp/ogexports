@@ -553,17 +553,12 @@ export default function Messages() {
     }
   }
 
-  return <Screen
-    title="Support"
-    subtitle={mode === 'chat' ? 'Messages with OG Exports support' : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
-    scrollable={mode !== 'chat'}
-  >
-    <View style={{ alignItems: 'flex-start', marginBottom: 10 }}>
-      <View
-        ref={supportMenuAnchor}
-        collapsable={false}
-        style={{ zIndex: 20, elevation: 8 }}
-      >
+  const supportMenuButton = (
+    <View
+      ref={supportMenuAnchor}
+      collapsable={false}
+      style={{ zIndex: 20, elevation: 8 }}
+    >
       <Pressable
         testID="support-section-menu-trigger"
         accessibilityRole="button"
@@ -583,10 +578,16 @@ export default function Messages() {
         })}
       >
         <Feather name="more-vertical" size={20} color={colors.primary} />
-        </Pressable>
-      </View>
+      </Pressable>
     </View>
+  );
 
+  return <Screen
+    title="Support"
+    subtitle={mode === 'chat' ? 'Messages with OG Exports support' : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
+    action={supportMenuButton}
+    scrollable={mode !== 'chat'}
+  >
     <Modal
       visible={supportMenuVisible}
       transparent
