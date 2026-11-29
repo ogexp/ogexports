@@ -437,7 +437,7 @@ export default function InvestorHome() {
     <MotionReveal pointerEvents="box-none" delay={MOTION.revealStagger}>
     <View testID="home-quick-actions"
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
-      <GlassLayers tone="gold" />
+      <GlassLayers />
       {quickActions.map((action, index) => {
         const isPrimary = action.title === 'Deposit Funds';
         return (

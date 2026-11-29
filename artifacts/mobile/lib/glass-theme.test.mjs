@@ -36,7 +36,7 @@ test('premium card surfaces remain translucent in both appearances', () => {
   for (const appearance of ['light', 'dark']) {
     const theme = colors[appearance];
     assert.ok(rgba(theme.glassFill)[3] > 0 && rgba(theme.glassFill)[3] < 1);
-    for (const token of ['glassTintTeal', 'glassTintGold', 'glassCardGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
+    for (const token of ['glassTintTeal', 'glassTintGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
       assert.equal(rgba(theme[token]).length, 4, `${appearance} ${token}`);
     }
     assert.equal(theme.buttonBackground, theme.splashEnd, 'primary buttons retain the exact approved colour');
@@ -58,7 +58,7 @@ test('body and secondary labels remain readable over static and animated glass l
         ['moving', over(rgba(theme.canvasWashMist), fields)],
       ]) {
         const card = over(rgba(theme.glassFill), canvas);
-        for (const tint of ['glassTintTeal', 'glassTintGold', 'glassCardGold', 'glassFill']) {
+        for (const tint of ['glassTintTeal', 'glassTintGold', 'glassFill']) {
           const surface = over(rgba(theme[tint]), card);
           const sheen = over(withOpacity(theme.glassHighlight, 0.55), surface);
           const corner = over(withOpacity(theme.glassHighlight, 0.22), sheen);

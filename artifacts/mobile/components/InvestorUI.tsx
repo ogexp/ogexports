@@ -138,7 +138,7 @@ export function Card({ children, style, testID }: { children: React.ReactNode; s
     ? { boxShadow: `0 10px 28px ${colors.glassShadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 18, elevation: 3 };
   return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: colors.radiusCard, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
-    {semanticBackground ? null : <GlassLayers tone="gold" />}
+    {semanticBackground ? null : <GlassLayers />}
     {children}
   </View>;
 }
