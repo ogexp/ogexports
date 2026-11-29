@@ -3,9 +3,13 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const layout = readFileSync(new URL('../app/(tabs)/_layout.tsx', import.meta.url), 'utf8');
+const behavior = readFileSync(new URL('../context/TabBarBehaviorContext.tsx', import.meta.url), 'utf8');
 
-test('native tabs stay whole and let the shared scroll controller hide or reveal them', () => {
+test('bottom navigation stays visible while each tab page scrolls', () => {
   assert.match(layout, /hidden=\{!visible\}/);
   assert.match(layout, /minimizeBehavior="never"/);
   assert.doesNotMatch(layout, /minimizeBehavior="onScrollDown"/);
+  assert.match(layout, /position: 'absolute'/);
+  assert.match(behavior, /TabBarVisibilityContext\.Provider value=\{true\}/);
+  assert.doesNotMatch(behavior, /createTabBarScrollController|setVisible/);
 });

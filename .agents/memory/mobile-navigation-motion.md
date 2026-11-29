@@ -3,8 +3,8 @@ name: Mobile navigation motion
 description: Investor app bottom-tab behavior during scrolling and reduced-motion preferences.
 ---
 
-Hide the investor app's bottom tab bar while the user scrolls deeper into a page; reveal it on upward return, any screen tap, or shortly after scrolling stops. Preserve five-tab navigation and respect reduced-motion settings.
+Keep the investor app's bottom tab bar fixed and visible while pages scroll across Dashboard, Opportunities, Portfolio, Wallet, and Profile.
 
-**Why:** The user explicitly requested a cleaner, more professional screen that gives content more room while scrolling and restores navigation on interaction or pause.
+**Why:** The user clarified that scrolling should not make the navigation bar disappear; this supersedes the earlier hide-on-scroll direction.
 
-**How to apply:** Keep the behavior consistent across Dashboard, Opportunities, Portfolio, Wallet, and Profile. Preserve native iOS tabs when possible; keep tab controls reachable and avoid motion that delays user actions.
+**How to apply:** Keep both native and classic tabs visible throughout scrolling. Scroll and touch callbacks must not hide the bar. Preserve the five-tab layout and any unrelated accessibility or reduced-motion behavior.
