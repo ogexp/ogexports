@@ -202,7 +202,7 @@ class FinanceController extends Controller
             throw ValidationException::withMessages(['status' => ['Deposit is not pending.']]);
         }
 
-        DB::transaction(function () use ($deposit, $request) {
+        $walletTransactionId = DB::transaction(function () use ($deposit, $request) {
             $deposit->loadMissing('investor.profile', 'investor.wallet');
 
             $walletCurrency = UserDisplayCurrency::currencyForUser($deposit->investor);
@@ -226,7 +226,7 @@ class FinanceController extends Controller
 
             $wallet->increment('available_balance', $conversion['amount']);
 
-            WalletTransaction::create([
+            $walletTransaction = WalletTransaction::create([
                 'wallet_id' => $wallet->id,
                 'type' => 'deposit',
                 'amount' => $conversion['amount'],
@@ -272,6 +272,8 @@ class FinanceController extends Controller
                 'reviewed_at' => now(),
                 'note' => $request->input('note'),
             ]);
+
+            return $walletTransaction->id;
         });
 
         AuditsActions::log('deposit.approved', 'finance', $request->user(), ['deposit_id' => $deposit->id]);
@@ -287,6 +289,8 @@ class FinanceController extends Controller
                 "Your deposit of {$currency} {$amount} has been verified and credited to your wallet. Reference: ".($deposit->reference ?? sprintf('OGDEP-INV-%03d', $deposit->id)),
                 [
                     'deposit_id' => $deposit->id,
+                    'wallet_transaction_id' => $walletTransactionId,
+                    'verified_credit' => true,
                     'transaction_type' => 'deposit',
                     'transaction_status' => 'approved',
                     'reference' => $deposit->reference ?? sprintf('OGDEP-INV-%03d', $deposit->id),

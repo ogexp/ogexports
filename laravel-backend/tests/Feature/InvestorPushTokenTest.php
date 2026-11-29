@@ -16,6 +16,13 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
+    config([
+        'services.investor_push.notification_url' => '',
+        'services.investor_push.url' => '',
+        'services.investor_push.replit_domains' => '',
+        'services.investor_push.session_secret' => '',
+    ]);
+    Http::preventStrayRequests();
 
     PlatformSetting::query()->create([
         'site_name' => 'OG Exports',
@@ -33,6 +40,11 @@ beforeEach(function () {
 it('registers an Expo token for the authenticated investor and reactivates it idempotently', function () {
     $token = 'ExponentPushToken[Abcdefghijklmnopqrstuv1234567890]';
     $payload = ['expo_push_token' => $token, 'platform' => 'android'];
+    Http::fake([
+        'https://exp.host/--/api/v2/push/send' => Http::response([
+            'data' => [['status' => 'ok']],
+        ]),
+    ]);
 
     $this->actingAs($this->investor)
         ->postJson('/api/investor/push-tokens/register', $payload)
@@ -52,6 +64,13 @@ it('registers an Expo token for the authenticated investor and reactivates it id
         'platform' => 'android',
         'revoked_at' => null,
     ]);
+    $this->assertDatabaseHas('notifications', [
+        'user_id' => $this->investor->id,
+        'type' => 'new_device_registered',
+        'title' => 'New Device Registered',
+    ]);
+    Http::assertSent(fn ($request) => $request->url() === 'https://exp.host/--/api/v2/push/send'
+        && $request->data()[0]['title'] === 'New Device Registered');
 });
 
 it('revokes only the authenticated investor own Expo token', function () {

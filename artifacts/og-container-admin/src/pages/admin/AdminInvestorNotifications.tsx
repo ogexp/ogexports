@@ -54,6 +54,13 @@ const AUDIENCES: { value: Audience; label: string }[] = [
   { value: "individual", label: "One investor" },
 ]
 
+const INDIVIDUAL_ONLY_TEMPLATES = new Set([
+  "vip_status_upgraded",
+  "diamond_membership_unlocked",
+  "exclusive_reward_unlocked",
+  "investment_milestone_achieved",
+])
+
 const EMPTY_FORM: FormState = {
   template_key: "",
   title: "",
@@ -96,6 +103,7 @@ export default function AdminInvestorNotifications() {
     () => templates.filter(template => template.manual_campaign),
     [templates],
   )
+  const requiresIndividual = INDIVIDUAL_ONLY_TEMPLATES.has(form.template_key)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -128,7 +136,9 @@ export default function AdminInvestorNotifications() {
 
   function openCreate() {
     setEditing(null)
-    setForm({ ...EMPTY_FORM, template_key: manualTemplates[0]?.key ?? "" })
+    const defaultTemplate = manualTemplates.find(template => template.key === "official_og_exports_notice")
+      ?? manualTemplates[0]
+    setForm({ ...EMPTY_FORM, template_key: defaultTemplate?.key ?? "" })
     setShowForm(true)
   }
 
@@ -149,12 +159,15 @@ export default function AdminInvestorNotifications() {
 
   function changeTemplate(key: string) {
     const template = manualTemplates.find(item => item.key === key)
+    const target_type = INDIVIDUAL_ONLY_TEMPLATES.has(key) ? "individual" : form.target_type
     setForm(current => ({
       ...current,
       template_key: key,
       title: template?.title ?? "",
       body: template?.body ?? "",
+      target_type,
     }))
+    if (target_type === "individual") void loadInvestors("")
   }
 
   async function saveCampaign(event: React.FormEvent) {
@@ -385,9 +398,16 @@ export default function AdminInvestorNotifications() {
                       }}
                       className="w-full rounded-lg border border-border bg-white px-3 py-2.5 font-normal"
                     >
-                      {AUDIENCES.map(audience => <option key={audience.value} value={audience.value}>{audience.label}</option>)}
+                      {AUDIENCES.filter(audience => !requiresIndividual || audience.value === "individual")
+                        .map(audience => <option key={audience.value} value={audience.value}>{audience.label}</option>)}
                     </select>
                   </label>
+
+                  {requiresIndividual && (
+                    <p className="text-xs font-normal text-muted-foreground md:col-span-2">
+                      This benefit notice must go to the specific investor who qualified.
+                    </p>
+                  )}
 
                   {form.target_type === "individual" && (
                     <div className="space-y-1.5 text-sm font-medium">

@@ -65,6 +65,7 @@ class InvestorNotificationCampaignController extends Controller
     {
         $data = $this->validatedCampaign($request);
         $template = $this->manualTemplate($data['template_key']);
+        $this->assertTemplateAudience($data['template_key'], $data['target_type']);
         $targetUser = $this->validateTarget($data);
         $enabled = (bool) ($data['enabled'] ?? false);
         $scheduledAt = $data['scheduled_at'] ?? null;
@@ -112,6 +113,7 @@ class InvestorNotificationCampaignController extends Controller
         $targetUserId = array_key_exists('target_user_id', $data)
             ? $data['target_user_id']
             : $campaign->target_user_id;
+        $this->assertTemplateAudience($templateKey, $targetType);
         $targetData = [
             'target_type' => $targetType,
             'target_user_id' => $targetUserId,
@@ -220,5 +222,19 @@ class InvestorNotificationCampaignController extends Controller
         }
 
         return null;
+    }
+
+    private function assertTemplateAudience(string $templateKey, string $targetType): void
+    {
+        if (in_array($templateKey, [
+            'vip_status_upgraded',
+            'diamond_membership_unlocked',
+            'exclusive_reward_unlocked',
+            'investment_milestone_achieved',
+        ], true) && $targetType !== 'individual') {
+            throw ValidationException::withMessages([
+                'target_type' => ['Choose the specific investor who qualified for this account benefit.'],
+            ]);
+        }
     }
 }

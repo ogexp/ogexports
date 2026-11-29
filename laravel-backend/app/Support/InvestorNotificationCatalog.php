@@ -14,7 +14,7 @@ final class InvestorNotificationCatalog
     private const ITEMS = [
         'deposit_request_received' => ['category' => 'wallet', 'title' => 'Deposit Request Received', 'body' => 'Your deposit request has been successfully submitted and is awaiting verification.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
         'deposit_under_review' => ['category' => 'wallet', 'title' => 'Deposit Under Review', 'body' => 'Your deposit is currently being reviewed by our finance team.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
-        'deposit_successfully_credited' => ['category' => 'wallet', 'title' => 'Deposit Successfully Credited', 'body' => 'Your deposit has been verified and successfully credited to your investment account.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
+        'deposit_successfully_credited' => ['category' => 'wallet', 'title' => 'Deposit Successfully Credited', 'body' => 'Your deposit has been verified and successfully credited to your investment account.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false, 'verified_credit_only' => true],
         'deposit_request_declined' => ['category' => 'wallet', 'title' => 'Deposit Request Declined', 'body' => 'Your deposit request could not be approved. Please review the details or contact our support team.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
         'deposit_verification_pending' => ['category' => 'wallet', 'title' => 'Deposit Verification Pending', 'body' => 'We are awaiting confirmation of your deposit. You will be notified once verification is complete.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
         'deposit_transaction_unsuccessful' => ['category' => 'wallet', 'title' => 'Deposit Transaction Unsuccessful', 'body' => 'Your deposit could not be processed. Please check your payment details and try again.', 'href' => '/account/transactions?tab=Deposits', 'manual_campaign' => false],
@@ -23,7 +23,7 @@ final class InvestorNotificationCatalog
         'withdrawal_under_review' => ['category' => 'wallet', 'title' => 'Withdrawal Under Review', 'body' => 'Your withdrawal request is currently undergoing financial verification.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
         'withdrawal_approved' => ['category' => 'wallet', 'title' => 'Withdrawal Approved', 'body' => 'Your withdrawal request has been approved and is being prepared for disbursement.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
         'withdrawal_processing' => ['category' => 'wallet', 'title' => 'Withdrawal Processing', 'body' => 'Your funds are being processed for transfer to your designated bank account.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
-        'withdrawal_successfully_processed' => ['category' => 'wallet', 'title' => 'Withdrawal Successfully Processed', 'body' => 'Your withdrawal has been successfully processed. Please check your registered bank account.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
+        'withdrawal_successfully_processed' => ['category' => 'wallet', 'title' => 'Withdrawal Successfully Processed', 'body' => 'Your withdrawal has been successfully processed. Please check your registered bank account.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false, 'verified_transaction_only' => true],
         'withdrawal_request_declined' => ['category' => 'wallet', 'title' => 'Withdrawal Request Declined', 'body' => 'Your withdrawal request could not be approved. Please review the applicable details.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
         'withdrawal_transaction_failed' => ['category' => 'wallet', 'title' => 'Withdrawal Transaction Failed', 'body' => 'Your withdrawal could not be completed. Please contact our support team for assistance.', 'href' => '/account/transactions?tab=Withdrawals', 'manual_campaign' => false],
 
@@ -40,13 +40,12 @@ final class InvestorNotificationCatalog
         'investment_application_not_approved' => ['category' => 'investment', 'title' => 'Investment Application Not Approved', 'body' => 'Your investment application could not be approved. Please contact our team for further information.', 'href' => '/account/portfolio', 'manual_campaign' => false],
         'investment_now_active' => ['category' => 'investment', 'title' => 'Investment Now Active', 'body' => 'Your investment is now active. View your investment details and track its progress.', 'href' => '/account/portfolio', 'manual_campaign' => false],
         'investment_return_credited' => ['category' => 'wallet', 'title' => 'Investment Return Credited', 'body' => 'Your investment return has been credited to your account, subject to the applicable investment terms.', 'href' => '/account/transactions?tab=Investments', 'manual_campaign' => false, 'verified_credit_only' => true],
-        'returns_successfully_credited' => ['category' => 'wallet', 'title' => 'Returns Successfully Credited', 'body' => 'Your eligible investment returns have been credited to your available balance.', 'href' => '/account/transactions?tab=Investments', 'manual_campaign' => false, 'verified_credit_only' => true],
         'investment_maturity_reminder' => ['category' => 'investment', 'title' => 'Investment Maturity Reminder', 'body' => 'Your investment is approaching its scheduled maturity date. Review your investment details.', 'href' => '/account/portfolio', 'manual_campaign' => false],
         'investment_reached_maturity' => ['category' => 'investment', 'title' => 'Investment Reached Maturity', 'body' => 'Your investment has reached its scheduled maturity date. Please review the available settlement details.', 'href' => '/account/portfolio', 'manual_campaign' => false],
         'investment_successfully_closed' => ['category' => 'investment', 'title' => 'Investment Successfully Closed', 'body' => 'Your investment cycle has been completed. View your final investment statement.', 'href' => '/account/portfolio', 'manual_campaign' => false],
 
-        'shipment_booking_initiated' => ['category' => 'trade', 'title' => 'Shipment Booking Initiated', 'body' => 'The shipment booking process has started. Open OG Exports for the latest trade updates.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
-        'shipment_booking_confirmed' => ['category' => 'trade', 'title' => 'Shipment Booking Confirmed', 'body' => 'The shipment booking has been confirmed. Open OG Exports to review the latest details.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
+        'shipment_booking_initiated' => ['category' => 'trade', 'title' => 'Shipment Booking Initiated', 'body' => 'Your shipment booking process has been initiated.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
+        'shipment_booking_confirmed' => ['category' => 'trade', 'title' => 'Shipment Booking Confirmed', 'body' => 'Your shipment booking has been officially confirmed.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
         'container_assigned' => ['category' => 'trade', 'title' => 'Container Successfully Assigned', 'body' => 'A container has been assigned to your shipment. Tracking details are now available.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
         'cargo_loading_in_progress' => ['category' => 'trade', 'title' => 'Cargo Loading in Progress', 'body' => 'Your shipment is currently undergoing cargo loading and preparation.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
         'container_received_at_port' => ['category' => 'trade', 'title' => 'Container Received at Port', 'body' => 'Your container has successfully entered the designated port terminal.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
@@ -61,6 +60,7 @@ final class InvestorNotificationCatalog
         'shipment_successfully_delivered' => ['category' => 'trade', 'title' => 'Shipment Successfully Delivered', 'body' => 'Your shipment has successfully reached its designated delivery destination.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
 
         'investment_returns_generated' => ['category' => 'wallet', 'title' => 'Investment Returns Generated', 'body' => 'Returns have been generated from your investment activity, subject to the applicable terms.', 'href' => '/account/transactions?tab=Investments', 'manual_campaign' => false, 'verified_credit_only' => true],
+        'returns_successfully_credited' => ['category' => 'wallet', 'title' => 'Returns Successfully Credited', 'body' => 'Your eligible investment returns have been credited to your available balance.', 'href' => '/account/transactions?tab=Investments', 'manual_campaign' => false, 'verified_credit_only' => true],
         'monthly_statement_available' => ['category' => 'wallet', 'title' => 'Monthly Investment Statement Available', 'body' => 'Your latest monthly investment statement is ready for review.', 'href' => '/account/reports', 'manual_campaign' => false],
         'transaction_confirmation_available' => ['category' => 'wallet', 'title' => 'Transaction Confirmation Available', 'body' => 'Your latest transaction receipt is available in your account.', 'href' => '/account/transactions', 'manual_campaign' => false],
         'account_balance_updated' => ['category' => 'wallet', 'title' => 'Account Balance Updated', 'body' => 'Your available account balance has been successfully updated.', 'href' => '/(tabs)/wallet', 'manual_campaign' => false],
@@ -86,8 +86,8 @@ final class InvestorNotificationCatalog
         'new_trade_opportunity' => ['category' => 'trade', 'title' => 'New Trade Project Announced', 'body' => 'A new trade project has been introduced. View its details and participation terms.', 'href' => '/(tabs)/opportunities', 'manual_campaign' => false],
         'app_maintenance_notice' => ['category' => 'account', 'title' => 'Scheduled Platform Maintenance', 'body' => 'We will be performing scheduled maintenance to enhance platform performance and reliability.', 'href' => '/account/notifications', 'manual_campaign' => true],
         'important_policy_update' => ['category' => 'account', 'title' => 'Important Policy Update', 'body' => 'Our platform policies have been updated. Please review the latest terms and conditions.', 'href' => '/account/notifications', 'manual_campaign' => true],
-        'support_request_updated' => ['category' => 'support', 'title' => 'Your Support Request Has Been Updated', 'body' => 'Our support team has responded to your inquiry. View the latest response in your account.', 'href' => '/account/messages', 'manual_campaign' => false],
         'official_og_exports_notice' => ['category' => 'account', 'title' => 'Official Notice from OG Exports', 'body' => 'An important announcement is available. Please review the details in your account.', 'href' => '/account/notifications', 'manual_campaign' => true],
+        'support_request_updated' => ['category' => 'support', 'title' => 'Your Support Request Has Been Updated', 'body' => 'Our support team has responded to your inquiry. View the latest response in your account.', 'href' => '/account/messages', 'manual_campaign' => false],
     ];
 
     /** @return array<string, array<string, mixed>> */
@@ -134,6 +134,7 @@ final class InvestorNotificationCatalog
             InvestorNotificationTypes::INVESTMENT_REJECTED => 'investment_application_not_approved',
             InvestorNotificationTypes::INVESTMENT_COMPLETED => 'investment_successfully_closed',
             InvestorNotificationTypes::OPPORTUNITY_PUBLISHED => 'new_trade_opportunity',
+            InvestorNotificationTypes::SUPPORT_TICKET, InvestorNotificationTypes::NEW_MESSAGE => 'support_request_updated',
             default => null,
         };
     }
@@ -168,7 +169,7 @@ final class InvestorNotificationCatalog
             'loading', 'loading_started', 'loading_in_progress', 'cargo_loading_in_progress' => 'cargo_loading_in_progress',
             'arrived_at_port', 'received_at_port', 'container_received_at_port' => 'container_received_at_port',
             'cargo_loaded', 'loading_completed', 'loaded_on_vessel', 'container_loaded_on_vessel' => 'container_loaded_on_vessel',
-            'departed', 'departure', 'vessel_departed', 'shipment_departed_origin_port' => 'shipment_departed_origin_port',
+            'departed', 'departure', 'container_departed', 'vessel_departed', 'shipment_departed_origin_port' => 'shipment_departed_origin_port',
             'in_transit', 'shipping', 'transit', 'shipment_currently_in_transit' => 'shipment_currently_in_transit',
             'transshipment', 'transshipment_update', 'transshipment_in_progress' => 'transshipment_in_progress',
             'arrived', 'arrived_destination', 'arrival', 'shipment_arrived_at_destination' => 'shipment_arrived_at_destination',

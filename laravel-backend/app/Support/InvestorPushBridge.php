@@ -312,7 +312,19 @@ final class InvestorPushBridge
             ? $data['template_key']
             : InvestorNotificationCatalog::keyForType($type);
         $template = $templateKey ? InvestorNotificationCatalog::get($templateKey) : null;
-        if ($template && ((bool) ($data['campaign_id'] ?? false) || $template['category'] === 'trade')) {
+        $isApprovedCampaign = (bool) ($data['campaign_id'] ?? false);
+        $isSafeSecurityTemplate = in_array($templateKey, [
+            'new_login_detected',
+            'password_successfully_updated',
+            'password_reset_requested',
+            'new_device_registered',
+        ], true);
+        $isExactCatalogCopy = $template
+            && ($data['template_key'] ?? null) === $templateKey
+            && ($inAppTitle ?? null) === $template['title']
+            && ($inAppBody ?? null) === $template['body']
+            && (in_array($template['category'], ['trade', 'investment', 'account'], true) || $isSafeSecurityTemplate);
+        if ($template && ($isApprovedCampaign || $isExactCatalogCopy)) {
             return [
                 is_string($inAppTitle) && $inAppTitle !== '' ? $inAppTitle : $template['title'],
                 is_string($inAppBody) && $inAppBody !== '' ? $inAppBody : $template['body'],
@@ -389,7 +401,7 @@ final class InvestorPushBridge
             InvestorNotificationTypes::WITHDRAWAL_CANCELLED,
             'profit',
             'profit_credit',
-        ], true) || in_array(InvestorNotificationCatalog::categoryForType($type), ['wallet', 'investment'], true);
+        ], true) || InvestorNotificationCatalog::categoryForType($type) === 'wallet';
     }
 
     /**

@@ -291,15 +291,16 @@ class InvestmentReviewService
                     : '$'.number_format($totalReturnUsd, 2);
                 NotifiesUsers::notifyAndEmail(
                     $investment->investor,
-                    InvestorNotificationTypes::INVESTMENT_COMPLETED,
+                    'returns_successfully_credited',
                     'Investment completed — '.$ref,
                     'Your investment in '.$project->title.' has completed. '.$returnLabel.' (principal + profit) credited to your wallet.',
                     [
-                        'investment_id' => $investment->id,
-                        'transaction_type' => 'investment',
+                        'wallet_transaction_id' => $walletTx->id,
+                        'transaction_type' => 'investment_return',
                         'transaction_status' => 'completed',
                         'reference' => $ref,
-                        'href' => '/invest/positions/'.$investment->id,
+                        'verified_credit' => true,
+                        'href' => '/account/transactions?tab=Investments&search='.$walletTx->id,
                     ],
                     'investment_completed',
                     [

@@ -95,7 +95,7 @@ final class InvestorNotificationDelivery
             ];
         }
 
-        $templateKey = InvestorNotificationCatalog::keyForType($event->type);
+        $templateKey = $event->template_key ?: InvestorNotificationCatalog::keyForType($event->type);
         $template = $templateKey ? InvestorNotificationCatalog::get($templateKey) : null;
 
         return [
@@ -104,6 +104,7 @@ final class InvestorNotificationDelivery
             'body' => $template['body'] ?? 'A new account update is ready. Open OG Exports to review it.',
             'data' => [
                 'category' => $template['category'] ?? 'account',
+                'template_key' => $templateKey,
                 'href' => $template['href'] ?? '/account/notifications',
             ],
         ];

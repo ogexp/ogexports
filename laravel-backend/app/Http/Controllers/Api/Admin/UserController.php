@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use App\Support\AuditsActions;
 use App\Support\InvestmentModule;
+use App\Support\NotifiesUsers;
 use App\Support\SupplierModule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -191,6 +192,7 @@ class UserController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $user = User::query()->findOrFail($id);
+        $previousStatus = $user->account_status;
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -223,6 +225,28 @@ class UserController extends Controller
         }
 
         AuditsActions::log('user.updated', 'users', $request->user(), ['user_id' => $user->id]);
+        if (array_key_exists('account_status', $data)
+            && $previousStatus !== $user->account_status
+            && $user->hasRole('investor')
+            && in_array($user->account_status, ['active', 'suspended'], true)) {
+            $type = $user->account_status === 'active'
+                ? 'account_successfully_activated'
+                : 'account_access_restricted';
+            $updatedAt = $user->updated_at?->format('Y-m-d H:i:s.u') ?? now()->format('Y-m-d H:i:s.u');
+
+            NotifiesUsers::notify(
+                $user,
+                $type,
+                $type === 'account_successfully_activated' ? 'Account Successfully Activated' : 'Account Access Restricted',
+                $type === 'account_successfully_activated'
+                    ? 'Your account is now active and ready to access available platform services.'
+                    : 'Certain account services are temporarily restricted. Please contact our compliance team.',
+                [
+                    'notification_event_key' => 'account-status:'.$user->id.':'.$user->account_status.':'.$updatedAt,
+                    'href' => $type === 'account_successfully_activated' ? '/account/notifications' : '/account/security',
+                ],
+            );
+        }
 
         return response()->json([
             'message' => 'User updated.',

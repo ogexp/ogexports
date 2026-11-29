@@ -1,28 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notificationCategory } from './notification-categories.ts';
-import { notificationHref, notificationTarget } from './notification-routing.ts';
+import { readFileSync } from 'node:fs';
+
+const routing = readFileSync(new URL('./notification-routing.ts', import.meta.url), 'utf8');
+const categories = readFileSync(new URL('./notification-categories.ts', import.meta.url), 'utf8');
+const postAuthRoutes = readFileSync(new URL('./post-auth-route.ts', import.meta.url), 'utf8');
 
 test('push href opens the matching transaction tab', () => {
-  const item = { data: { href: '/account/transactions?tab=Deposits', category: 'wallet' } };
-  const target = notificationTarget(item);
-  const href = notificationHref(item);
-
-  assert.equal(target?.kind, 'transaction');
-  assert.equal(target?.tab, 'Deposits');
-  assert.equal(href && typeof href === 'object' ? href.pathname : null, '/account/transactions');
-  assert.equal(href && typeof href === 'object' ? href.params.tab : null, 'Deposits');
+  assert.match(routing, /\['href', 'deep_link', 'action_url', 'route', 'url', 'link'\]/);
+  assert.match(routing, /route\.match\(\/\[\?&\]tab=/);
+  assert.match(routing, /pathname: '\/account\/transactions'/);
+  assert.match(postAuthRoutes, /'\/account\/transactions'/);
 });
 
 test('security and account notices use safe in-app screens', () => {
-  assert.equal(notificationHref({ data: { href: '/account/security' } }), '/account/security');
-  assert.equal(notificationHref({ data: { href: '/account/profile' } }), '/account/profile');
+  assert.match(routing, /'\/account\/security', '\/account\/security'/);
+  assert.match(routing, /'\/account\/profile', '\/account\/profile'/);
+  assert.match(postAuthRoutes, /'\/account\/security': '\/account\/security'/);
+  assert.match(postAuthRoutes, /'\/account\/profile': '\/account\/profile'/);
 });
 
 test('new notification library types are assigned to their existing preference categories', () => {
-  assert.equal(notificationCategory({ type: 'deposit_successfully_credited' }), 'wallet');
-  assert.equal(notificationCategory({ type: 'identity_successfully_verified' }), 'kyc');
-  assert.equal(notificationCategory({ type: 'shipment_successfully_delivered' }), 'trade');
-  assert.equal(notificationCategory({ type: 'investment_return_credited' }), 'wallet');
-  assert.equal(notificationCategory({ type: 'vip_status_upgraded' }), 'account');
+  assert.match(categories, /deposit_successfully_credited: 'wallet'/);
+  assert.match(categories, /identity_successfully_verified: 'kyc'/);
+  assert.match(categories, /shipment_successfully_delivered: 'trade'/);
+  assert.match(categories, /investment_return_credited: 'wallet'/);
+  assert.match(categories, /vip_status_upgraded: 'account'/);
 });

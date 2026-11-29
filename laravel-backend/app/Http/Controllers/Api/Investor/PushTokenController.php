@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Investor;
 
 use App\Http\Controllers\Controller;
 use App\Models\InvestorPushToken;
+use App\Support\NotifiesUsers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +23,7 @@ class PushTokenController extends Controller
             'platform' => ['required', 'string', 'in:ios,android'],
         ]);
 
-        InvestorPushToken::query()->updateOrCreate(
+        $token = InvestorPushToken::query()->updateOrCreate(
             ['expo_push_token' => $validated['expo_push_token']],
             [
                 'user_id' => $request->user()->id,
@@ -30,6 +31,21 @@ class PushTokenController extends Controller
                 'revoked_at' => null,
             ],
         );
+
+        if ($token->wasRecentlyCreated) {
+            NotifiesUsers::notify(
+                $request->user(),
+                'new_device_registered',
+                'New Device Registered',
+                'Your account has been accessed from a new device.',
+                [
+                    'notification_event_key' => 'push-device-registered:'.$token->id,
+                    'device_id' => $token->id,
+                    'platform' => $validated['platform'],
+                    'href' => '/account/security',
+                ],
+            );
+        }
 
         return response()->json(['success' => true]);
     }

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\NotificationMailer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class NotifiesUsers
@@ -28,6 +29,25 @@ class NotifiesUsers
         }
 
         [$title, $body, $data] = self::standardizeInvestorCopy($type, $title, $body, $data ?? []);
+        $templateKey = InvestorNotificationCatalog::keyForType($type);
+        $template = $templateKey ? InvestorNotificationCatalog::get($templateKey) : null;
+        $creditId = $data['wallet_transaction_id'] ?? $data['transaction_id'] ?? null;
+        $hasTransactionId = is_int($creditId)
+            ? $creditId > 0
+            : (is_string($creditId) && ctype_digit($creditId) && (int) $creditId > 0);
+        $requiresVerifiedCredit = (bool) ($template['verified_credit_only'] ?? false);
+        $requiresVerifiedTransaction = (bool) ($template['verified_transaction_only'] ?? false);
+        $hasVerifiedFinancialRecord = (! $requiresVerifiedCredit && ! $requiresVerifiedTransaction)
+            || ($requiresVerifiedCredit && ($data['verified_credit'] ?? false) === true && $hasTransactionId)
+            || ($requiresVerifiedTransaction && ($data['verified_transaction'] ?? false) === true && $hasTransactionId);
+        if (! $hasVerifiedFinancialRecord) {
+            Log::warning('Investor notification skipped because a verified financial record was missing.', [
+                'notification_type' => $type,
+            ]);
+
+            return null;
+        }
+
         $eventKey = self::eventKey($user, $type, $data);
 
         [$event, $notification, $created] = DB::transaction(function () use ($user, $type, $title, $body, $data, $eventKey) {
@@ -37,6 +57,7 @@ class NotifiesUsers
                     'campaign_id' => is_numeric($data['campaign_id'] ?? null) ? (int) $data['campaign_id'] : null,
                     'event_id' => (string) Str::uuid(),
                     'type' => $type,
+                    'template_key' => is_string($data['template_key'] ?? null) ? $data['template_key'] : null,
                     'status' => 'pending',
                 ],
             );
@@ -216,6 +237,17 @@ class NotifiesUsers
             return '/account/transactions?tab=Withdrawals&search='.rawurlencode((string) $withdrawalId);
         }
 
+        $walletTransactionId = $data['wallet_transaction_id'] ?? null;
+        if (is_int($walletTransactionId) || (is_string($walletTransactionId) && ctype_digit($walletTransactionId))) {
+            $tab = match ($data['transaction_type'] ?? null) {
+                'deposit' => 'Deposits',
+                'withdrawal' => 'Withdrawals',
+                default => 'Investments',
+            };
+
+            return '/account/transactions?tab='.$tab.'&search='.rawurlencode((string) $walletTransactionId);
+        }
+
         $investmentId = $data['investment_id'] ?? null;
         if (is_int($investmentId) || (is_string($investmentId) && ctype_digit($investmentId))) {
             return '/position/'.rawurlencode((string) $investmentId);
@@ -266,6 +298,8 @@ class NotifiesUsers
             'announcement_id',
             'report_id',
             'project_id',
+            'wallet_transaction_id',
+            'profile_id',
         ] as $key) {
             $id = $data[$key] ?? null;
             if (! is_int($id) && ! (is_string($id) && $id !== '')) {

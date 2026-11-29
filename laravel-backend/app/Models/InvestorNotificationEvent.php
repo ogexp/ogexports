@@ -14,6 +14,7 @@ class InvestorNotificationEvent extends Model
         'event_id',
         'notification_id',
         'type',
+        'template_key',
         'status',
         'attempts',
         'accepted_devices',

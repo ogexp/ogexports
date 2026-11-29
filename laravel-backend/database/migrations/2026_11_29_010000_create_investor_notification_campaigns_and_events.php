@@ -38,6 +38,7 @@ return new class extends Migration
             $table->uuid('event_id')->unique();
             $table->unsignedBigInteger('notification_id')->nullable()->index();
             $table->string('type', 80);
+            $table->string('template_key', 80)->nullable();
             $table->string('status', 20)->default('pending');
             $table->unsignedSmallInteger('attempts')->default(0);
             $table->unsignedInteger('accepted_devices')->default(0);

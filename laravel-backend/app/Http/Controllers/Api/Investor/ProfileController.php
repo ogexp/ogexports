@@ -16,6 +16,7 @@ use App\Support\AdminNotificationTypes;
 use App\Support\InvestorBankAccountPresenter;
 use App\Support\InvestorBankAccounts;
 use App\Support\NotifiesAdmins;
+use App\Support\NotifiesUsers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -142,6 +143,30 @@ class ProfileController extends Controller
             'meta' => ['nullable', 'array'],
         ]);
 
+        $profileFields = [
+            'name', 'phone', 'company_name', 'country', 'city', 'address', 'avatar_url',
+            'dob', 'nationality', 'cnic', 'company_type', 'registration_no', 'industry',
+            'founded', 'revenue', 'employees', 'website', 'province', 'postal_code',
+            'address_line2', 'tax', 'bank', 'withdraw_bank', 'bank_accounts',
+        ];
+        $personalChanges = array_intersect_key($data, array_flip($profileFields));
+        $profileChanged = false;
+        if ($user->hasRole('investor') && $personalChanges !== []) {
+            $currentProfile = $user->profile;
+            $currentMeta = is_array($currentProfile?->meta) ? $currentProfile->meta : [];
+            foreach ($personalChanges as $key => $value) {
+                $current = match ($key) {
+                    'name', 'phone' => $user->{$key},
+                    'company_name', 'country', 'city', 'address', 'avatar_url' => $currentProfile?->{$key},
+                    default => $currentMeta[$key] ?? null,
+                };
+                if ($current != $value) {
+                    $profileChanged = true;
+                    break;
+                }
+            }
+        }
+
         DB::transaction(function () use ($user, $data): void {
             $userFill = collect($data)->only(['name', 'phone'])->all();
             if (array_key_exists('account_status', $data)) {
@@ -229,6 +254,24 @@ class ProfileController extends Controller
             $profile->meta = $meta;
             $profile->save();
         });
+
+        if ($profileChanged) {
+            $updatedUser = $user->fresh(['profile']);
+            $updatedProfile = $updatedUser?->profile;
+            if ($updatedUser && $updatedProfile) {
+                NotifiesUsers::notify(
+                    $updatedUser,
+                    'profile_successfully_updated',
+                    'Profile Successfully Updated',
+                    'Your account information has been successfully updated.',
+                    [
+                        'profile_id' => $updatedProfile->id,
+                        'event_version' => $updatedProfile->updated_at?->format('Y-m-d H:i:s.u'),
+                        'href' => '/account/profile',
+                    ],
+                );
+            }
+        }
 
         return response()->json([
             'message' => 'Profile updated.',

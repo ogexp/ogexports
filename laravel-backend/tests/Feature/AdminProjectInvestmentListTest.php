@@ -252,12 +252,13 @@ it('notifies investors once for each actual scheduled or processing payout progr
         ->and(InvestmentProfitDistribution::query()->where('investment_id', $investment->id)->exists())->toBeFalse();
 
     Http::assertSentCount(2);
-    Http::assertSent(fn (HttpClientRequest $request) => $request->data()['status'] === 'scheduled');
-    Http::assertSent(fn (HttpClientRequest $request) => $request->data()['status'] === 'processing');
+    Http::assertSent(fn (HttpClientRequest $request) => $request->data()['type'] === 'payout_progress'
+        && $request->data()['title'] === 'Distribution update'
+        && $request->data()['body'] === 'A new distribution update is available in OG Exports.');
     Http::assertSent(function (HttpClientRequest $request) use ($signingSecret) {
-        $timestamp = $request->header('X-OG-Payout-Timestamp')[0] ?? '';
-        $signature = $request->header('X-OG-Payout-Signature')[0] ?? '';
-        $key = hash_hmac('sha256', 'ogexports:investor-payout-push:v1', $signingSecret, true);
+        $timestamp = $request->header('X-OG-Notification-Timestamp')[0] ?? '';
+        $signature = $request->header('X-OG-Notification-Signature')[0] ?? '';
+        $key = hash_hmac('sha256', 'ogexports:investor-notification-push:v1', $signingSecret, true);
         $expected = 'sha256='.hash_hmac('sha256', $timestamp."\n".$request->body(), $key);
 
         return hash_equals($expected, $signature);
@@ -361,7 +362,7 @@ it('approves a pending project investment via global endpoint', function () {
         ->and($investment->fresh()->status)->toBe('active')
         ->and($notification->data['investment_id'])->toBe($investment->id)
         ->and($notification->data['transaction_status'])->toBe('active')
-        ->and($notification->data['href'])->toBe("/invest/positions/{$investment->id}");
+        ->and($notification->data['href'])->toBe("/position/{$investment->id}");
 });
 
 it('rejects a pending project investment and refunds wallet', function () {
@@ -384,7 +385,7 @@ it('rejects a pending project investment and refunds wallet', function () {
         ->and($notification->data['investment_id'])->toBe($investment->id)
         ->and($notification->data['transaction_status'])->toBe('cancelled')
         ->and($notification->data['decision'])->toBe('rejected')
-        ->and($notification->data['href'])->toBe("/invest/positions/{$investment->id}");
+        ->and($notification->data['href'])->toBe("/position/{$investment->id}");
 });
 
 it('updates status from pending to active via patch', function () {
