@@ -15,6 +15,9 @@ test('all support sections are available from an accessible header three-dot pop
   assert.match(source, /testID="support-section-menu-trigger"/);
   assert.match(source, /Feather name="more-vertical"/);
   assert.match(source, /action=\{supportMenuButton\}/);
+  assert.match(source, /style=\{\{ zIndex: 20, elevation: 8, marginTop: -14 \}\}/);
+  assert.match(source, /subtitle=\{mode === 'chat' \? undefined/);
+  assert.doesNotMatch(source, /subtitle=.*Messages with OG Exports support/);
   assert.match(source, /<Modal[\s\S]*?visible=\{supportMenuVisible\}/);
   assert.match(source, /testID="support-section-menu-popup"/);
   assert.match(source, /testID=\{`support-section-option-\$\{section\.value\}`\}/);
