@@ -10,14 +10,26 @@ test('Support opens directly in live chat and still respects explicit section li
   assert.match(source, /if \(params\.mode === 'tickets'\) \{/);
 });
 
-test('Help Center and Tickets are available from an accessible top-left popup', () => {
+test('all support sections are available from an accessible top-left three-dot popup', () => {
   assert.match(source, /supportMenuAnchor\.current\?\.measureInWindow/);
   assert.match(source, /testID="support-section-menu-trigger"/);
+  assert.match(source, /Feather name="more-vertical"/);
   assert.match(source, /<Modal[\s\S]*?visible=\{supportMenuVisible\}/);
   assert.match(source, /testID="support-section-menu-popup"/);
   assert.match(source, /testID=\{`support-section-option-\$\{section\.value\}`\}/);
-  assert.match(source, /const otherSupportSections = supportSections\.filter\(section => section\.value !== mode\)/);
+  assert.match(source, /accessibilityState=\{\{ selected \}\}/);
+  assert.match(source, /OG EXPORTS · SUPPORT/);
   assert.doesNotMatch(source, /accessibilityRole="tablist"|testID=\{`support-tab-/);
+});
+
+test('chat has a searchable, saved reply-language preference without claiming automatic translation', () => {
+  assert.match(source, /testID="support-reply-language-trigger"/);
+  assert.match(source, /Reply language preference/);
+  assert.match(source, /AsyncStorage\.getItem\(replyLanguageStorageKey\)/);
+  assert.match(source, /AsyncStorage\.setItem\(replyLanguageStorageKey, language\.code\)/);
+  assert.match(source, /testID="support-reply-language-search"/);
+  assert.match(source, /testID="support-reply-language-list"/);
+  assert.match(source, /Chat messages are not translated automatically\./);
 });
 
 test('support popup contains no call or voice actions', () => {
