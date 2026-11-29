@@ -23,7 +23,10 @@ function NativeLayout() {
     <NativeTabs
       tintColor={colors.primary}
       iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
-      labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary, fontWeight: '600' } }}
+      labelStyle={{
+        default: { color: colors.mutedForeground, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 10 },
+        selected: { color: colors.primary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10 },
+      }}
       backgroundColor={colors.card}
       hidden={!visible}
       minimizeBehavior="never"
@@ -109,7 +112,7 @@ function ClassicLayout() {
         transform: [{ translateY: tabBarTranslateY }],
       },
       tabBarItemStyle: { paddingTop: isWeb ? 2 : 0 },
-      tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginTop: 1 },
+      tabBarLabelStyle: { fontSize: 10, fontFamily: 'PlusJakartaSans_600SemiBold', marginTop: 1 },
       tabBarBackground: () => isAndroid
         ? (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 35, overflow: 'hidden' }]}>

@@ -7,6 +7,7 @@ const root = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8'
 const splash = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
 const localizedText = readFileSync(new URL('../components/LocalizedText.tsx', import.meta.url), 'utf8');
 const sharedUi = readFileSync(new URL('../components/InvestorUI.tsx', import.meta.url), 'utf8');
+const tabs = readFileSync(new URL('../app/(tabs)/_layout.tsx', import.meta.url), 'utf8');
 const webTheme = readFileSync(new URL('../../og-container-admin/src/index.css', import.meta.url), 'utf8');
 
 test('mobile typography uses OG Exports web font families with loaded weight variants', () => {
@@ -16,6 +17,8 @@ test('mobile typography uses OG Exports web font families with loaded weight var
   assert.match(localizedText, /PlusJakartaSans_500Medium/);
   assert.match(localizedText, /Outfit_600SemiBold/);
   assert.match(localizedText, /Outfit_700Bold/);
+  assert.match(tabs, /PlusJakartaSans_500Medium/);
+  assert.match(tabs, /PlusJakartaSans_600SemiBold/);
   for (const font of ['PlusJakartaSans_400Regular', 'PlusJakartaSans_500Medium', 'PlusJakartaSans_600SemiBold', 'PlusJakartaSans_700Bold',
     'Outfit_500Medium', 'Outfit_600SemiBold', 'Outfit_700Bold']) {
     assert.ok(root.includes(font), `${font} is loaded before app screens render`);
