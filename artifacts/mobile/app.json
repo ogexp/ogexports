@@ -3,7 +3,7 @@
     "name": "OG Exports",
     "slug": "og-exports-50",
     "owner": "ogexp55",
-    "version": "2.1.5",
+    "version": "2.2.5",
     "orientation": "portrait",
     "icon": "./assets/images/og-app-icon.png",
     "scheme": "mobile",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.ogexports.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 5,
+      "versionCode": 7,
       "icon": "./assets/images/og-app-icon.png",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
