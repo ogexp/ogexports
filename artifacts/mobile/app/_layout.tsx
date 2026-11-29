@@ -193,7 +193,7 @@ function RootLayoutNav() {
         headerShadowVisible: false,
         headerTitleStyle: { color: colors.foreground },
         headerLeft: safeBackButton('/(tabs)', 'stack-header-back'),
-        contentStyle: { backgroundColor: isHomeRoute ? colors.balanceCardEnd : colors.background, direction: isRTL ? 'rtl' : 'ltr' },
+        contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' },
       }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />

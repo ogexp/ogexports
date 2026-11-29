@@ -325,7 +325,7 @@ export default function InvestorHome() {
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };
 
-  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.balanceCardEnd }}
+  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.background }}
     onTouchStart={tabBarBehavior.onTouchStart} onTouchEnd={tabBarBehavior.onTouchEnd} onTouchCancel={tabBarBehavior.onTouchCancel}>
   <ScrollView
     testID="home-scroll-content"
