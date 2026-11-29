@@ -136,8 +136,8 @@ export function Card({ children, style, testID }: { children: React.ReactNode; s
   const semanticBackground = flat.backgroundColor && !ordinarySurfaces.includes(flat.backgroundColor) ? flat.backgroundColor : undefined;
   const cardShadow = Platform.OS === 'web'
     ? { boxShadow: `0 10px 28px ${colors.glassShadow}` }
-    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 18, elevation: 3 };
-  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: colors.radiusCard, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
+    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 16, elevation: 2 };
+  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
     {semanticBackground ? null : <GlassLayers />}
     {children}
   </View>;
@@ -168,8 +168,7 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
       else actionFeedback();
       onPress();
     }} disabled={disabled || loading}
-       style={({ pressed }) => [s.button, buttonSurface, {
-         borderRadius: colors.radiusControl,
+      style={({ pressed }) => [s.button, buttonSurface, {
         opacity: disabled ? 0.48 : pressed ? 0.9 : 1,
          transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
       }]}>
@@ -211,8 +210,7 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
           selectionColor={colors.primary} underlineColorAndroid={colors.input}
           style={[s.input, {
             backgroundColor: colors.card,
-             borderColor: focused ? colors.primary : colors.border,
-             borderRadius: colors.radiusControl,
+            borderColor: focused ? colors.primary : colors.border,
             borderWidth: 1,
             color: colors.foreground,
             outlineWidth: 0,
@@ -224,7 +222,7 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
           right: 0,
           top: 0,
           bottom: 0,
-          borderRadius: colors.radiusControl,
+          borderRadius: 10,
           borderWidth: 1.5,
           borderColor: colors.primary,
           opacity: focusOpacity,
@@ -749,18 +747,18 @@ export function SwipeAction({ children, label, onAction, disabled = false }: {
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 22 },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.35 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 },
+  title: { fontSize: 25, lineHeight: 31, fontWeight: '600', letterSpacing: -0.3 },
   subtitle: { fontSize: 14, lineHeight: 21, marginTop: 5 },
-  card: { borderRadius: 20, borderWidth: 1, padding: 16, marginBottom: 14 },
-  button: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  card: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 12 },
+  button: { minHeight: 48, borderRadius: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   buttonText: { fontWeight: '600', fontSize: 14 },
   label: { fontSize: 12, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, minHeight: 50, fontSize: 14 },
-  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, marginTop: 14 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', letterSpacing: -0.15 },
-  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-  rowIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, minHeight: 48, fontSize: 14 },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11, marginTop: 10 },
+  sectionTitle: { fontSize: 16, fontWeight: '600', letterSpacing: -0.15 },
+  row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { flex: 1, fontSize: 14, fontWeight: '600' },
   rowValue: { fontSize: 12 },
   status: { alignSelf: 'flex-start', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 },
