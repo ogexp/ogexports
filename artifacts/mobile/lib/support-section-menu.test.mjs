@@ -26,14 +26,14 @@ test('all support sections are available from an accessible header three-dot pop
   assert.doesNotMatch(source, /accessibilityRole="tablist"|testID=\{`support-tab-/);
 });
 
-test('chat has a searchable, saved reply-language preference without claiming automatic translation', () => {
-  assert.match(source, /testID="support-reply-language-trigger"/);
-  assert.match(source, /Reply language preference/);
-  assert.match(source, /AsyncStorage\.getItem\(replyLanguageStorageKey\)/);
-  assert.match(source, /AsyncStorage\.setItem\(replyLanguageStorageKey, language\.code\)/);
-  assert.match(source, /testID="support-reply-language-search"/);
-  assert.match(source, /testID="support-reply-language-list"/);
-  assert.match(source, /Chat messages are not translated automatically\./);
+test('chat does not show a reply-language preference or picker', () => {
+  assert.doesNotMatch(source, /SUPPORT_REPLY_LANGUAGE|Reply language preference|Chat language|support-reply-language|Search languages/);
+  assert.match(source, /testID="support-chat-messages"/);
+});
+
+test('chat composer uses automatic keyboard offset below the native header', () => {
+  assert.match(source, /<KeyboardAvoidingView[^>]*behavior="padding"[^>]*automaticOffset/);
+  assert.match(source, /<KeyboardAvoidingView[\s\S]*?testID="support-chat-message-input"[\s\S]*?<\/KeyboardAvoidingView>/);
 });
 
 test('support popup contains no call or voice actions', () => {

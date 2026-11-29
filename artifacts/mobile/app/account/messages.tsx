@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewInstance } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -20,7 +19,6 @@ import { GlassLayers } from '@/components/GlassSurface';
 import { uploadInvestorFile } from '@/lib/file-upload';
 import { shareInvestorFile } from '@/lib/file-download';
 import { validateInvestorUploadFileSize } from '@/lib/upload-rules';
-import { SUPPORT_REPLY_LANGUAGES, type SupportReplyLanguage } from '@/lib/support-languages';
 
 type SupportMode = 'help' | 'chat' | 'tickets';
 const supportSections: Array<{ value: SupportMode; label: string; description: string; icon: keyof typeof Feather.glyphMap }> = [
@@ -28,8 +26,6 @@ const supportSections: Array<{ value: SupportMode; label: string; description: s
   { value: 'help', label: 'Help Center', description: 'Guides and account help', icon: 'help-circle' },
   { value: 'tickets', label: 'Tickets', description: 'Requests and status updates', icon: 'file-text' },
 ];
-const SUPPORT_REPLY_LANGUAGE_STORAGE_KEY = 'og-investor-support-reply-language';
-const DEFAULT_SUPPORT_REPLY_LANGUAGE = SUPPORT_REPLY_LANGUAGES.find(language => language.code === 'en')!;
 type ChatAttachmentSource = string | ExpoFile;
 type PendingChatAttachment = {
   id: string;
@@ -218,19 +214,12 @@ export default function Messages() {
   const params = useLocalSearchParams<{ mode?: string; subject?: string; body?: string }>();
   const { token, user, apiOrigin } = useAuth();
   const investorId = first(record(user), ['id'], '');
-  const replyLanguageStorageKey = `${SUPPORT_REPLY_LANGUAGE_STORAGE_KEY}:${investorId || 'default'}`;
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [mode, setMode] = useState<SupportMode>('chat');
   const [supportMenuVisible, setSupportMenuVisible] = useState(false);
   const [supportMenuPosition, setSupportMenuPosition] = useState({ top: 0, left: 12, width: 320 });
-  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
-  const [replyLanguage, setReplyLanguage] = useState<SupportReplyLanguage>(DEFAULT_SUPPORT_REPLY_LANGUAGE);
-  const [replyLanguageSearch, setReplyLanguageSearch] = useState('');
-  const [replyLanguageReady, setReplyLanguageReady] = useState(false);
-  const [savingReplyLanguage, setSavingReplyLanguage] = useState(false);
-  const [replyLanguageError, setReplyLanguageError] = useState('');
   const [message, setMessage] = useState('');
   const [selectedAttachments, setSelectedAttachments] = useState<PendingChatAttachment[]>([]);
   const [pickingAttachments, setPickingAttachments] = useState(false);
@@ -248,30 +237,9 @@ export default function Messages() {
   const supportMenuAnchor = useRef<ViewInstance>(null);
 
   useEffect(() => {
-    let active = true;
-    setReplyLanguageReady(false);
-    void AsyncStorage.getItem(replyLanguageStorageKey)
-      .then(savedCode => {
-        if (!active || !savedCode) return;
-        const savedLanguage = SUPPORT_REPLY_LANGUAGES.find(language => language.code === savedCode);
-        if (savedLanguage) setReplyLanguage(savedLanguage);
-      })
-      .catch(() => {
-        if (active) setReplyLanguageError('The saved language preference could not be loaded.');
-      })
-      .finally(() => {
-        if (active) setReplyLanguageReady(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [replyLanguageStorageKey]);
-
-  useEffect(() => {
     if (params.mode === 'help' || params.mode === 'chat' || params.mode === 'tickets') {
       setMode(params.mode);
       setSupportMenuVisible(false);
-      setLanguagePickerVisible(false);
     }
     if (params.mode === 'tickets') {
       if (typeof params.subject === 'string') setSubject(params.subject);
@@ -315,10 +283,6 @@ export default function Messages() {
   const tickets = list(ticketsQuery.data);
   const ticketPageInfo = serverPageInfo(ticketsQuery.data);
   const currentSupportSection = supportSections.find(section => section.value === mode) ?? supportSections[0];
-  const filteredReplyLanguages = SUPPORT_REPLY_LANGUAGES.filter(language => {
-    const query = replyLanguageSearch.trim().toLocaleLowerCase();
-    return !query || `${language.name} ${language.code}`.toLocaleLowerCase().includes(query);
-  });
   const chatMessages = [...messages].sort((left, right) => {
     const leftTime = Date.parse(first(left, ['created_at', 'date'], ''));
     const rightTime = Date.parse(first(right, ['created_at', 'date'], ''));
@@ -352,22 +316,6 @@ export default function Messages() {
     setSupportMenuVisible(false);
     setError('');
     setNotice('');
-  }
-
-  async function saveReplyLanguage(language: SupportReplyLanguage) {
-    if (savingReplyLanguage) return;
-    setSavingReplyLanguage(true);
-    setReplyLanguageError('');
-    try {
-      await AsyncStorage.setItem(replyLanguageStorageKey, language.code);
-      setReplyLanguage(language);
-      setReplyLanguageSearch('');
-      setLanguagePickerVisible(false);
-    } catch {
-      setReplyLanguageError('The language preference could not be saved. Please try again.');
-    } finally {
-      setSavingReplyLanguage(false);
-    }
   }
 
   async function pickChatAttachments() {
@@ -651,199 +599,6 @@ export default function Messages() {
       </View>
     </Modal>
 
-    {mode === 'chat' ? <>
-      <View style={{
-        minHeight: 46,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        paddingHorizontal: 12,
-        marginBottom: 9,
-        borderRadius: 15,
-        borderWidth: 1,
-        borderColor: colors.glassBorder,
-        backgroundColor: colors.glassFill,
-      }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Feather name="globe" size={16} color={colors.primary} />
-          <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: '600' }}>Reply language preference</Text>
-        </View>
-        <Pressable
-          testID="support-reply-language-trigger"
-          accessibilityRole="button"
-          accessibilityLabel={`Reply language preference: ${replyLanguage.name}`}
-          accessibilityState={{ disabled: !replyLanguageReady, expanded: languagePickerVisible }}
-          disabled={!replyLanguageReady}
-          onPress={() => {
-            setReplyLanguageSearch('');
-            setLanguagePickerVisible(true);
-          }}
-          style={({ pressed }) => ({
-            minHeight: 36,
-            minWidth: 104,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            paddingHorizontal: 12,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.glassBorder,
-            backgroundColor: colors.card,
-            opacity: pressed ? 0.78 : 1,
-          })}
-        >
-          {replyLanguageReady
-            ? <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 11, fontWeight: '700' }}>{replyLanguage.name}</Text>
-            : <ActivityIndicator size="small" color={colors.primary} />}
-          <Feather name="chevron-down" size={14} color={colors.mutedForeground} />
-        </Pressable>
-      </View>
-
-      <Modal
-        visible={languagePickerVisible}
-        transparent
-        animationType="fade"
-        statusBarTranslucent={Platform.OS === 'android'}
-        onRequestClose={() => setLanguagePickerVisible(false)}
-      >
-        <View style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: 18,
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: Math.max(insets.bottom, 16),
-        }}>
-          <Pressable
-            testID="support-reply-language-dismiss"
-            accessibilityRole="button"
-            accessibilityLabel="Close language selection"
-            onPress={() => setLanguagePickerVisible(false)}
-            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.glassShadow }}
-          />
-          <Card
-            testID="support-reply-language-popup"
-            style={{
-              width: '100%',
-              maxWidth: 430,
-              height: Math.max(360, Math.min(windowHeight - insets.top - insets.bottom - 32, 740)),
-              padding: 0,
-              marginBottom: 0,
-              borderRadius: 24,
-              overflow: 'hidden',
-            }}
-          >
-            <View style={{ paddingHorizontal: 19, paddingTop: 19, paddingBottom: 11 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '700', letterSpacing: 1.1 }}>OG EXPORTS · CHAT</Text>
-                  <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', marginTop: 5 }}>Chat language</Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close language selection"
-                  onPress={() => setLanguagePickerVisible(false)}
-                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.glassFill, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Feather name="x" size={19} color={colors.foreground} />
-                </Pressable>
-              </View>
-              <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginTop: 7 }}>
-                Choose a preferred language. Chat messages are not translated automatically.
-              </Text>
-              <View style={{
-                height: 44,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 9,
-                marginTop: 14,
-                paddingHorizontal: 13,
-                borderRadius: 13,
-                backgroundColor: colors.lightGreen,
-                borderWidth: 1,
-                borderColor: colors.glassBorder,
-              }}>
-                <Feather name="search" size={16} color={colors.mutedForeground} />
-                <TextInput
-                  testID="support-reply-language-search"
-                  value={replyLanguageSearch}
-                  onChangeText={setReplyLanguageSearch}
-                  placeholder="Search languages"
-                  placeholderTextColor={colors.mutedForeground}
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                  style={{ flex: 1, height: '100%', color: colors.foreground, fontSize: 13 }}
-                  accessibilityLabel="Search languages"
-                />
-                {replyLanguageSearch ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear language search"
-                    onPress={() => setReplyLanguageSearch('')}
-                    hitSlop={8}
-                  >
-                    <Feather name="x-circle" size={16} color={colors.mutedForeground} />
-                  </Pressable>
-                ) : null}
-              </View>
-              {replyLanguageError ? (
-                <Text style={{ color: colors.destructive, fontSize: 10, lineHeight: 14, marginTop: 7 }}>{replyLanguageError}</Text>
-              ) : null}
-            </View>
-            <FlatList
-              testID="support-reply-language-list"
-              data={filteredReplyLanguages}
-              keyExtractor={item => item.code}
-              style={{ flex: 1 }}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: 19, paddingBottom: 12 }}
-              renderItem={({ item }) => {
-                const selected = item.code === replyLanguage.code;
-                return (
-                  <Pressable
-                    testID={`support-reply-language-option-${item.code}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected, disabled: savingReplyLanguage }}
-                    disabled={savingReplyLanguage}
-                    onPress={() => void saveReplyLanguage(item)}
-                    style={({ pressed }) => ({
-                      minHeight: 49,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.glassBorder,
-                      opacity: pressed || savingReplyLanguage ? 0.65 : 1,
-                    })}
-                  >
-                    <Text style={{ flex: 1, color: selected ? colors.primary : colors.foreground, fontSize: 13, fontWeight: selected ? '700' : '500' }}>{item.name}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                      <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700' }}>{item.code.toUpperCase()}</Text>
-                      {selected ? <Feather name="check" size={15} color={colors.primary} /> : null}
-                    </View>
-                  </Pressable>
-                );
-              }}
-              ListEmptyComponent={
-                <Text style={{ color: colors.mutedForeground, textAlign: 'center', fontSize: 12, paddingVertical: 28 }}>
-                  No languages match your search.
-                </Text>
-              }
-            />
-            {savingReplyLanguage ? (
-              <View style={{ position: 'absolute', right: 20, bottom: 18, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>Saving preference…</Text>
-              </View>
-            ) : null}
-          </Card>
-        </View>
-      </Modal>
-    </> : null}
-
     {error ? <ErrorState message={error} /> : null}
     {notice ? <Card><Text style={{ color: colors.primary, lineHeight: 20 }}>{notice}</Text></Card> : null}
 
@@ -920,7 +675,7 @@ export default function Messages() {
     </> : null}
 
     {mode === 'chat' ? <>
-      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior="padding" keyboardVerticalOffset={0}>
+      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior="padding" keyboardVerticalOffset={0} automaticOffset>
         {conversationQuery.isLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Opening your support conversation…</Text></Card> : null}
         {conversationQuery.isError ? <ErrorState message="Your support conversation could not be opened." error={conversationQuery.error} onRetry={() => void conversationQuery.refetch()} /> : null}
         {!conversationQuery.isLoading && !conversationQuery.isError && !conversationId ? <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." /> : null}
