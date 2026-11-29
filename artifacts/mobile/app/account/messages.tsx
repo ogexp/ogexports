@@ -557,7 +557,7 @@ export default function Messages() {
     <View
       ref={supportMenuAnchor}
       collapsable={false}
-      style={{ zIndex: 20, elevation: 8, marginTop: -14 }}
+      style={{ zIndex: 20, elevation: 8 }}
     >
       <Pressable
         testID="support-section-menu-trigger"
@@ -566,11 +566,11 @@ export default function Messages() {
         accessibilityState={{ expanded: supportMenuVisible }}
         onPress={toggleSupportMenu}
         style={({ pressed }) => ({
-          width: 44,
-          height: 44,
+          width: 52,
+          height: 52,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 14,
+          borderRadius: 17,
           borderWidth: 1,
           borderColor: colors.glassBorder,
           backgroundColor: colors.glassFill,
