@@ -13,7 +13,9 @@ import {
   useSendInvestorWithdrawalOtp,
 } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { formatUiStatus } from '@/lib/strings';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { TransactionPasswordResetModal } from '@/components/TransactionPasswordResetModal';
 import { amount as readAmount, availableBalanceFromDashboard, first, list, messageOf, money, record, unwrap, walletCurrencyFromSources } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
@@ -152,10 +154,12 @@ export default function Withdraw() {
   const appPreferences = useAppPreferences();
   const colors = useColors();
   const queryClient = useQueryClient();
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyPageSize = 50;
   const dashboardQuery = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const walletQuery = useGetInvestorWallet({ query: { queryKey: ['investor-wallet'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const profileQuery = useGetInvestorProfile({ query: { queryKey: ['investor-profile'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const historyQuery = useGetInvestorWithdrawals({}, { query: { queryKey: ['investor-withdrawals'], enabled: Boolean(token), refetchOnMount: 'always' } });
+  const historyQuery = useGetInvestorWithdrawals({ page: historyPage, per_page: historyPageSize }, { query: { queryKey: ['investor-withdrawals', historyPage, historyPageSize], enabled: Boolean(token), refetchOnMount: 'always' } });
   const create = useCreateInvestorWithdrawal();
   const sendOtp = useSendInvestorWithdrawalOtp();
   const dashboard = unwrap(dashboardQuery.data);
@@ -171,6 +175,7 @@ export default function Withdraw() {
   const pendingBalance = usdWalletReady ? readAmount(wallet, ['pending_balance']) : null;
   const savedBankDetails = useMemo(() => savedWithdrawalBank(profile), [profile]);
   const withdrawals = list(historyQuery.data);
+  const withdrawalPageInfo = serverPageInfo(historyQuery.data);
   const withdrawalTerms = resolveWithdrawalDisplayTerms({
     apiFee: usdWalletReady
       ? readAmount(dashboard, ['withdrawal_fee', 'transaction_fee', 'fee'])
@@ -793,6 +798,13 @@ export default function Withdraw() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination
+      pageInfo={withdrawalPageInfo}
+      loading={historyQuery.isFetching}
+      onPageChange={setHistoryPage}
+      label="withdrawals"
+      testID="withdrawal-history-pagination"
+    />
     {historySelection && stage !== 'submitted' ? <Card style={{ borderColor: colors.primary }}>
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Withdrawal record</Text>
       <DetailRow label="Server reference" value={first(historySelection, ['withdraw_id', 'reference'], 'Not provided')} />

@@ -17,8 +17,10 @@ import {
   useGetInvestorWallet,
 } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { formatUiStatus } from '@/lib/strings';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { amount as readAmount, first, list, messageOf, money, record, unwrap, walletCurrencyFromSources } from '@/lib/data';
 import { DEPOSIT_PAYMENT_METHODS, type DepositPaymentMethodId } from '@/lib/deposit-methods';
 import { getInvestorKycStatus } from '@/lib/kyc';
@@ -155,11 +157,14 @@ export default function Deposit() {
   const walletQuery = useGetInvestorWallet({ query: { queryKey: ['investor-wallet'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const optionsQuery = useGetInvestorDepositOptions({ query: { queryKey: ['investor-deposit-options'], enabled: Boolean(token) } });
   const banksQuery = useGetInvestorPaymentBankAccounts({ query: { queryKey: ['investor-payment-bank-accounts'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const depositsQuery = useGetInvestorDeposits({ per_page: 5 }, { query: { queryKey: ['investor-deposits'], enabled: Boolean(token) } });
+  const [depositPage, setDepositPage] = useState(1);
+  const depositPageSize = 50;
+  const depositsQuery = useGetInvestorDeposits({ page: depositPage, per_page: depositPageSize }, { query: { queryKey: ['investor-deposits', depositPage, depositPageSize], enabled: Boolean(token) } });
   const create = useCreateInvestorDeposit();
   const banks = list(banksQuery.data);
   const projects = list(optionsQuery.data);
   const deposits = list(depositsQuery.data);
+  const depositPageInfo = serverPageInfo(depositsQuery.data);
   const dashboard = unwrap(dashboardQuery.data);
   const wallet = record(dashboard.wallet);
   const walletEndpoint = record(record(walletQuery.data).data ?? walletQuery.data);
@@ -709,6 +714,13 @@ export default function Deposit() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination
+      pageInfo={depositPageInfo}
+      loading={depositsQuery.isFetching}
+      onPageChange={setDepositPage}
+      label="deposits"
+      testID="deposit-history-pagination"
+    />
     {timelineDeposit && stage !== 'submitted' ? <Card style={{ borderColor: colors.primary }}>
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Deposit record</Text>
       <DetailRow label="Server reference" value={first(record(timelineDeposit), ['reference', 'deposit_reference'], 'Not provided')} />

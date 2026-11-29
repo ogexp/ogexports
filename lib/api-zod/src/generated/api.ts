@@ -248,10 +248,16 @@ export const GetInvestorDashboardResponse = zod.object({
 /**
  * @summary List investment opportunities
  */
+
+export const getInvestorProjectsQueryPerPageMax = 100;
+
+
+
 export const GetInvestorProjectsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
   "status": zod.coerce.string().optional(),
   "type": zod.coerce.string().optional(),
-  "per_page": zod.coerce.number().int().optional()
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorProjectsQueryPerPageMax).optional()
 })
 
 export const getInvestorProjectsResponseDataItemContainerContainerNumberMax = 80;
@@ -1792,6 +1798,16 @@ export const CreateInvestorReportResponse = zod.record(zod.string(), zod.unknown
 /**
  * @summary List investor notifications
  */
+
+export const getInvestorNotificationsQueryPerPageMax = 100;
+
+
+
+export const GetInvestorNotificationsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorNotificationsQueryPerPageMax).optional()
+})
+
 export const GetInvestorNotificationsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.number().int(),
@@ -1986,6 +2002,19 @@ export const SendInvestorConversationMessageResponse = zod.record(zod.string(), 
 /**
  * @summary List support tickets
  */
+
+export const getInvestorSupportTicketsQueryPerPageMax = 100;
+
+export const getInvestorSupportTicketsQuerySearchMax = 100;
+
+
+
+export const GetInvestorSupportTicketsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).optional(),
+  "per_page": zod.coerce.number().int().min(1).max(getInvestorSupportTicketsQueryPerPageMax).optional(),
+  "search": zod.coerce.string().max(getInvestorSupportTicketsQuerySearchMax).optional()
+})
+
 export const GetInvestorSupportTicketsResponse = zod.record(zod.string(), zod.unknown())
 
 

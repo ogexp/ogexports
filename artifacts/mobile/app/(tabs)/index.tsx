@@ -13,6 +13,7 @@ import {
   useGetInvestorDeposits,
   useGetInvestorInvestments,
   useGetInvestorNotifications,
+  useGetInvestorUnreadNotificationCount,
   useGetInvestorProjects,
   useGetInvestorWalletTransactions,
 } from '@workspace/api-client-react';
@@ -167,15 +168,17 @@ export default function InvestorHome() {
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
   const transactions = useGetInvestorWalletTransactions({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-wallet-transactions', 1, 3], enabled: !!token, staleTime: 30_000 } });
   const deposits = useGetInvestorDeposits({ page: 1, per_page: 5 }, { query: { queryKey: ['investor-deposits', 1, 5], enabled: !!token, staleTime: 30_000 } });
-  const notificationsQuery = useGetInvestorNotifications({ query: { queryKey: ['investor-notifications'], enabled: !!token, staleTime: 20_000 } });
+  const notificationsQuery = useGetInvestorNotifications({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-notifications', 1, 3], enabled: !!token, staleTime: 20_000 } });
+  const unreadNotificationsQuery = useGetInvestorUnreadNotificationCount({ query: { queryKey: ['investor-notifications-unread-count'], enabled: !!token, staleTime: 20_000 } });
   useFocusEffect(React.useCallback(() => {
     if (token) {
       void dashboard.refetch();
       void investments.refetch();
       void deposits.refetch();
       void notificationsQuery.refetch();
+      void unreadNotificationsQuery.refetch();
     }
-  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch]));
+  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch, unreadNotificationsQuery.refetch]));
   const data = unwrap(dashboard.data);
   const summary = record(data.summary);
   const wallet = record(data.wallet);
@@ -217,7 +220,11 @@ export default function InvestorHome() {
   const dashboardAlerts = list(data.notifications);
   const notificationFeed = list(notificationsQuery.data);
   const notificationSource = notificationFeed.length ? notificationFeed : dashboardAlerts;
-  const unreadNotificationCount = notificationSource.filter(isInvestorNotificationUnread).length;
+  const unreadCountValue = first(unwrap(unreadNotificationsQuery.data), ['unread_count', 'count'], '');
+  const unreadCountFromApi = unreadCountValue.trim() ? Number(unreadCountValue) : Number.NaN;
+  const unreadNotificationCount = Number.isFinite(unreadCountFromApi) && unreadCountFromApi >= 0
+    ? unreadCountFromApi
+    : notificationSource.filter(isInvestorNotificationUnread).length;
   const recentAlerts = (dashboardAlerts.length ? dashboardAlerts : notificationFeed).slice(0, 3);
   const monthlyProfitHistory = list(data.profit_monthly);
   const allocation: AllocationSlice[] = [

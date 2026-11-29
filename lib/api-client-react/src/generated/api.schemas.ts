@@ -1306,8 +1306,16 @@ export interface BankAccountReviewInput {
 export interface JsonObject { [key: string]: unknown }
 
 export type GetInvestorProjectsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
 status?: string;
 type?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
 per_page?: number;
 };
 
@@ -1418,6 +1426,34 @@ export type GetInvestorStatementParams = {
  * @pattern ^\d{4}-(0[1-9]|1[0-2])$
  */
 month?: string;
+};
+
+export type GetInvestorNotificationsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+per_page?: number;
+};
+
+export type GetInvestorSupportTicketsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+per_page?: number;
+/**
+ * @maxLength 100
+ */
+search?: string;
 };
 
 export type GetAdminInvestmentProjectsParams = {

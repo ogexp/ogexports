@@ -9,7 +9,9 @@ import {
   useGetInvestorInvestments,
 } from '@workspace/api-client-react';
 import { Card, EmptyState, ErrorState, LoadingCard, Screen, Section, Status } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { amount, availableBalanceFromDashboard, first, list, money, record, unwrap } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionProgress, MotionReveal } from '@/lib/motion';
@@ -116,9 +118,11 @@ export default function Portfolio() {
   const { token } = useAuth();
   const colors = useColors();
   const [selectedTab, setSelectedTab] = useState<PortfolioTab>('Active');
-  const positionsQuery = useGetInvestorInvestments({ per_page: 50 }, {
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const positionsQuery = useGetInvestorInvestments({ page, per_page: pageSize }, {
     query: {
-      queryKey: getGetInvestorInvestmentsQueryKey({ per_page: 50 }),
+      queryKey: getGetInvestorInvestmentsQueryKey({ page, per_page: pageSize }),
       enabled: !!token,
       staleTime: 30_000,
     },
@@ -138,6 +142,7 @@ export default function Portfolio() {
   }, [token, positionsQuery.refetch, dashboardQuery.refetch]));
 
   const rows = list(positionsQuery.data);
+  const investmentPageInfo = serverPageInfo(positionsQuery.data);
   const dashboard = unwrap(dashboardQuery.data);
   const summary = record(dashboard.summary);
   const wallet = record(dashboard.wallet);
@@ -526,6 +531,13 @@ export default function Portfolio() {
         </Text>
         {uncategorizedRows.map(renderInvestment)}
       </> : null}
+      <ServerPagination
+        pageInfo={investmentPageInfo}
+        loading={positionsQuery.isFetching}
+        onPageChange={setPage}
+        label="investments"
+        testID="portfolio-pagination"
+      />
     </> : null}
     <PortfolioHistoryCard
       points={series.points}

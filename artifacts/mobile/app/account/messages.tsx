@@ -7,7 +7,9 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGetPublicInvestorAppSettings, getGetPublicInvestorAppSettingsQueryKey, useGetInvestorAdminConversation, useGetInvestorConversationMessages, useSendInvestorConversationMessage, useGetInvestorSupportTickets, useCreateInvestorSupportTicket } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { first, list, messageOf, record, unwrap } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
@@ -150,6 +152,7 @@ export default function Messages() {
   const [chatSentVisible, setChatSentVisible] = useState(false);
   const [chatSentCount, setChatSentCount] = useState(0);
   const [ticketFeedbackVisible, setTicketFeedbackVisible] = useState(false);
+  const [ticketPage, setTicketPage] = useState(1);
   const animatedChatMessageIds = useRef(new Set<string>());
 
   useEffect(() => {
@@ -163,7 +166,9 @@ export default function Messages() {
     query: { queryKey: getGetPublicInvestorAppSettingsQueryKey(), staleTime: 300_000 },
   });
   const platformSettings = unwrap(settingsQuery.data);
-  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], 'support@ogexports.co');
+  const contact = record(record(platformSettings.site).contact);
+  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], first(contact, ['email']));
+  const whatsappNumber = first(contact, ['whatsapp', 'whatsapp_phone']).replace(/\D/g, '');
 
   const conversationQuery = useGetInvestorAdminConversation({
     query: { queryKey: ['investor-admin-conversation'], enabled: !!token && mode === 'chat' },
@@ -184,12 +189,14 @@ export default function Messages() {
     },
   });
   const send = useSendInvestorConversationMessage();
-  const ticketsQuery = useGetInvestorSupportTickets({
-    query: { queryKey: ['investor-support-tickets'], enabled: !!token && mode === 'tickets' },
+  const ticketPageSize = 50;
+  const ticketsQuery = useGetInvestorSupportTickets({ page: ticketPage, per_page: ticketPageSize }, {
+    query: { queryKey: ['investor-support-tickets', ticketPage, ticketPageSize], enabled: !!token && mode === 'tickets' },
   });
   const createTicket = useCreateInvestorSupportTicket();
   const messages = list(messagesQuery.data);
   const tickets = list(ticketsQuery.data);
+  const ticketPageInfo = serverPageInfo(ticketsQuery.data);
   const chatMessages = [...messages].sort((left, right) => {
     const leftTime = Date.parse(first(left, ['created_at', 'date'], ''));
     const rightTime = Date.parse(first(right, ['created_at', 'date'], ''));
@@ -236,19 +243,27 @@ export default function Messages() {
 
   async function emailSupport() {
     setError('');
+    if (!supportEmail) {
+      setError('The published support email is not available right now. Create a support ticket instead.');
+      return;
+    }
     try {
       await Linking.openURL(`mailto:${supportEmail}`);
     } catch {
-      setError(`Could not open an email app. Contact support at ${supportEmail}, or create a ticket.`);
+      setError(`Could not open an email app for ${supportEmail}. Create a support ticket instead.`);
     }
   }
 
   async function whatsappSupport() {
     setError('');
+    if (whatsappNumber.length < 7 || whatsappNumber.length > 15) {
+      setError('The published WhatsApp contact is not available right now. Create a support ticket instead.');
+      return;
+    }
     try {
-      await Linking.openURL('https://wa.me/923032569000');
+      await Linking.openURL(`https://wa.me/${whatsappNumber}`);
     } catch {
-      setError('Could not open WhatsApp. Contact support at +92 303 2569000, or create a ticket.');
+      setError('Could not open WhatsApp. Create a support ticket instead.');
     }
   }
 
@@ -317,21 +332,31 @@ export default function Messages() {
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>Prefer email?</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
-          {supportEmail}
-          {settingsQuery.isError ? ' · Showing the published default support address.' : ''}
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : supportEmail || 'No support email is published right now.'}
         </Text>
-        <Action title="Email support" icon="mail" onPress={() => void emailSupport()} />
+        <Action title="Email support" icon="mail" disabled={!supportEmail || settingsQuery.isLoading} onPress={() => void emailSupport()} />
       </Card>
       <Section title="WhatsApp support" />
       <Card testID="support-whatsapp-card">
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>Chat with OG Exports Support</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
-          +92 303 2569000
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : whatsappNumber
+                ? `+${whatsappNumber}`
+                : 'No WhatsApp contact is published right now.'}
         </Text>
         <Action
           title="Open WhatsApp"
           icon="message-circle"
           testID="support-whatsapp-button"
+          disabled={settingsQuery.isLoading || settingsQuery.isError || !whatsappNumber}
           onPress={() => void whatsappSupport()}
         />
       </Card>
@@ -425,6 +450,13 @@ export default function Messages() {
         </Card>
         </MotionReveal>;
       })}
+      <ServerPagination
+        pageInfo={ticketPageInfo}
+        loading={ticketsQuery.isFetching}
+        onPageChange={setTicketPage}
+        label="tickets"
+        testID="support-tickets-pagination"
+      />
     </> : null}
 
     <SuccessFeedback

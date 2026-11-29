@@ -6,9 +6,11 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGetInvestorProjects } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, LoadingCard, Screen } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { OpportunityCard } from '@/components/OpportunityCard';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { amount, convertAmountToCurrency, first, list } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
@@ -108,8 +110,11 @@ export default function Opportunities() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState<MarketplaceFilters>(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState<MarketplaceFilters>(emptyFilters);
-  const query = useGetInvestorProjects({ per_page: 50 }, { query: { queryKey: ['investor-projects', 50], enabled: !!token, staleTime: 60_000 } });
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const query = useGetInvestorProjects({ page, per_page: pageSize }, { query: { queryKey: ['investor-projects', page, pageSize], enabled: !!token, staleTime: 60_000 } });
   const sourceRows = list(query.data);
+  const pageInfo = serverPageInfo(query.data);
   const serverStatuses = Array.from(new Set(sourceRows.map(item => tradeStatus(item).trim()).filter(Boolean)));
   const serverRiskLevels = Array.from(new Set(sourceRows.map(item => riskLevel(item).trim()).filter(Boolean)));
   const statusOptions = ['Any', ...serverStatuses.sort((a, b) => a.localeCompare(b))];
@@ -166,6 +171,7 @@ export default function Opportunities() {
   ].filter(Boolean).length;
   const activeCriteriaCount = activeFilterCount + (category !== 'All' ? 1 : 0) + (statusFilter !== 'All' ? 1 : 0) + (search.trim() ? 1 : 0);
   const resetCriteria = () => {
+    setPage(1);
     setCategory('All');
     setStatusFilter('All');
     setSearch('');
@@ -174,7 +180,7 @@ export default function Opportunities() {
   };
   return <Screen title="Explore Trade Opportunities" subtitle="Import and export opportunities reported by OG Exports" refreshable>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1 }}><Field label="Search" value={search} onChangeText={setSearch} placeholder="Trade ID, commodity or destination" /></View>
+      <View style={{ flex: 1 }}><Field label="Search" value={search} onChangeText={value => { setPage(1); setSearch(value); }} placeholder="Trade ID, commodity or destination" /></View>
       <Pressable testID="marketplace-open-filters" accessibilityRole="button" accessibilityLabel="Open opportunity filters" onPress={() => setFiltersOpen(true)}
         style={{ minHeight: 46, marginTop: 5, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <Feather name="sliders" size={15} color={colors.primary} />
@@ -182,12 +188,12 @@ export default function Opportunities() {
       </Pressable>
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 10, marginBottom: 12 }}>
-      {statusFilters.map(item => <Pressable key={item} testID={`marketplace-status-${item.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: statusFilter === item }} onPress={() => { motionHaptic('micro'); setStatusFilter(item); }} style={{ borderRadius: 13, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: statusFilter === item ? colors.primary : colors.card, borderWidth: 1, borderColor: statusFilter === item ? colors.primary : colors.border }}>
+      {statusFilters.map(item => <Pressable key={item} testID={`marketplace-status-${item.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: statusFilter === item }} onPress={() => { motionHaptic('micro'); setPage(1); setStatusFilter(item); }} style={{ borderRadius: 13, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: statusFilter === item ? colors.primary : colors.card, borderWidth: 1, borderColor: statusFilter === item ? colors.primary : colors.border }}>
         <Text style={{ color: statusFilter === item ? colors.primaryForeground : colors.foreground, fontWeight: '600', fontSize: 13 }}>{item}</Text>
       </Pressable>)}
     </ScrollView>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 10, marginBottom: 15 }}>
-      {categories.map(item => <Pressable key={item.value} testID={`marketplace-category-${item.value.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: category === item.value }} onPress={() => { motionHaptic('micro'); setCategory(item.value); }} style={{ borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: category === item.value ? colors.primary : colors.secondary }}>
+      {categories.map(item => <Pressable key={item.value} testID={`marketplace-category-${item.value.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: category === item.value }} onPress={() => { motionHaptic('micro'); setPage(1); setCategory(item.value); }} style={{ borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: category === item.value ? colors.primary : colors.secondary }}>
         <Text style={{ color: category === item.value ? colors.primaryForeground : colors.foreground, fontWeight: '600', fontSize: 12 }}>{item.label}</Text>
       </Pressable>)}
     </ScrollView>
@@ -213,6 +219,13 @@ export default function Opportunities() {
         />
       </MotionReveal>;
     })}
+    <ServerPagination
+      pageInfo={pageInfo}
+      loading={query.isFetching}
+      onPageChange={setPage}
+      label="opportunities"
+      testID="opportunities-pagination"
+    />
 
     <Modal visible={filtersOpen} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setFiltersOpen(false)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,20,16,0.38)' }}>
@@ -253,7 +266,7 @@ export default function Opportunities() {
             <Pressable accessibilityRole="button" onPress={() => { motionHaptic('action'); resetCriteria(); setFiltersOpen(false); }} style={{ flex: 1, minHeight: 46, borderRadius: 13, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: '700' }}>Clear all</Text>
             </Pressable>
-            <Pressable testID="marketplace-apply-filters" accessibilityRole="button" onPress={() => { motionHaptic('action'); setAppliedFilters(draftFilters); setFiltersOpen(false); }} style={{ flex: 1.4, minHeight: 46, borderRadius: 13, backgroundColor: colors.buttonBackground, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable testID="marketplace-apply-filters" accessibilityRole="button" onPress={() => { motionHaptic('action'); setPage(1); setAppliedFilters(draftFilters); setFiltersOpen(false); }} style={{ flex: 1.4, minHeight: 46, borderRadius: 13, backgroundColor: colors.buttonBackground, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.buttonForeground, fontSize: 12, fontWeight: '700' }}>Apply filters</Text>
             </Pressable>
           </View>
