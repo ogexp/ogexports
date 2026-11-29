@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, FlatList, Image, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -21,6 +21,11 @@ import { shareInvestorFile } from '@/lib/file-download';
 import { validateInvestorUploadFileSize } from '@/lib/upload-rules';
 
 type SupportMode = 'help' | 'chat' | 'tickets';
+const supportSections: Array<{ value: SupportMode; label: string; icon: keyof typeof Feather.glyphMap }> = [
+  { value: 'chat', label: 'Live chat', icon: 'message-circle' },
+  { value: 'help', label: 'Help Center', icon: 'book-open' },
+  { value: 'tickets', label: 'Tickets', icon: 'file-text' },
+];
 type ChatAttachmentSource = string | ExpoFile;
 type PendingChatAttachment = {
   id: string;
@@ -211,7 +216,10 @@ export default function Messages() {
   const investorId = first(record(user), ['id'], '');
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<SupportMode>('help');
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [mode, setMode] = useState<SupportMode>('chat');
+  const [supportMenuVisible, setSupportMenuVisible] = useState(false);
+  const [supportMenuPosition, setSupportMenuPosition] = useState({ top: 0, left: 20, width: 220 });
   const [message, setMessage] = useState('');
   const [selectedAttachments, setSelectedAttachments] = useState<PendingChatAttachment[]>([]);
   const [pickingAttachments, setPickingAttachments] = useState(false);
@@ -226,12 +234,17 @@ export default function Messages() {
   const [ticketFeedbackVisible, setTicketFeedbackVisible] = useState(false);
   const [ticketPage, setTicketPage] = useState(1);
   const animatedChatMessageIds = useRef(new Set<string>());
+  const supportMenuAnchor = useRef<ViewInstance>(null);
 
   useEffect(() => {
-    if (params.mode !== 'tickets') return;
-    setMode('tickets');
-    if (typeof params.subject === 'string') setSubject(params.subject);
-    if (typeof params.body === 'string') setTicketBody(params.body);
+    if (params.mode === 'help' || params.mode === 'chat' || params.mode === 'tickets') {
+      setMode(params.mode);
+      setSupportMenuVisible(false);
+    }
+    if (params.mode === 'tickets') {
+      if (typeof params.subject === 'string') setSubject(params.subject);
+      if (typeof params.body === 'string') setTicketBody(params.body);
+    }
   }, [params.mode, params.subject, params.body]);
 
   const settingsQuery = useGetPublicInvestorAppSettings({
@@ -269,6 +282,8 @@ export default function Messages() {
   const messages = list(messagesQuery.data);
   const tickets = list(ticketsQuery.data);
   const ticketPageInfo = serverPageInfo(ticketsQuery.data);
+  const currentSupportSection = supportSections.find(section => section.value === mode) ?? supportSections[0];
+  const otherSupportSections = supportSections.filter(section => section.value !== mode);
   const chatMessages = [...messages].sort((left, right) => {
     const leftTime = Date.parse(first(left, ['created_at', 'date'], ''));
     const rightTime = Date.parse(first(right, ['created_at', 'date'], ''));
@@ -280,6 +295,29 @@ export default function Messages() {
     const timeout = setTimeout(() => setChatSentVisible(false), 2400);
     return () => clearTimeout(timeout);
   }, [chatSentVisible, chatSentCount]);
+
+  function toggleSupportMenu() {
+    if (supportMenuVisible) {
+      setSupportMenuVisible(false);
+      return;
+    }
+    supportMenuAnchor.current?.measureInWindow((x, y, anchorWidth, anchorHeight) => {
+      const menuWidth = Math.min(232, Math.max(180, windowWidth - 24));
+      const preferredLeft = x + Math.max(0, anchorWidth - menuWidth);
+      const left = Math.max(12, Math.min(preferredLeft, windowWidth - menuWidth - 12));
+      const top = Math.max(12, Math.min(y + anchorHeight + 7, windowHeight - 150));
+      setSupportMenuPosition({ top, left: Math.max(12, left), width: menuWidth });
+      setSupportMenuVisible(true);
+    });
+  }
+
+  function selectSupportSection(nextMode: SupportMode) {
+    motionHaptic('micro');
+    setMode(nextMode);
+    setSupportMenuVisible(false);
+    setError('');
+    setNotice('');
+  }
 
   async function pickChatAttachments() {
     if (pickingAttachments || sendingChat) return;
@@ -464,25 +502,95 @@ export default function Messages() {
     }
   }
 
-  return <Screen title="Support" subtitle="Help Center, live chat, and support tickets" scrollable={mode !== 'chat'}>
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
-      {([
-        ['help', 'Help Center'],
-        ['chat', 'Live chat'],
-        ['tickets', 'Tickets'],
-      ] as const).map(([value, label]) => (
-        <Pressable
-          key={value}
-          testID={`support-tab-${value}`}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: mode === value }}
-          onPress={() => { motionHaptic('micro'); setMode(value); setError(''); setNotice(''); }}
-          style={{ flex: 1, alignItems: 'center', borderRadius: 18, paddingHorizontal: 8, paddingVertical: 10, backgroundColor: mode === value ? colors.primary : colors.secondary }}
-        >
-          <Text style={{ color: mode === value ? colors.primaryForeground : colors.foreground, fontWeight: '700', fontSize: 11 }}>{label}</Text>
-        </Pressable>
-      ))}
+  return <Screen
+    title="Support"
+    subtitle={mode === 'chat' ? 'Messages with OG Exports support' : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
+    scrollable={mode !== 'chat'}
+  >
+    <View
+      ref={supportMenuAnchor}
+      collapsable={false}
+      style={{ alignSelf: 'flex-start', zIndex: 20, elevation: 8, marginBottom: 12 }}
+    >
+      <Pressable
+        testID="support-section-menu-trigger"
+        accessibilityRole="button"
+        accessibilityLabel={`Support section: ${currentSupportSection.label}`}
+        accessibilityState={{ expanded: supportMenuVisible }}
+        onPress={toggleSupportMenu}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 9,
+          minHeight: 40,
+          paddingHorizontal: 13,
+          borderRadius: 13,
+          borderWidth: 1,
+          borderColor: colors.glassBorder,
+          backgroundColor: colors.glassFill,
+          opacity: pressed ? 0.82 : 1,
+        })}
+      >
+        <Feather name={currentSupportSection.icon} size={16} color={colors.primary} />
+        <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: '700' }}>{currentSupportSection.label}</Text>
+        <Feather name={supportMenuVisible ? 'chevron-up' : 'chevron-down'} size={15} color={colors.mutedForeground} />
+      </Pressable>
     </View>
+
+    <Modal
+      visible={supportMenuVisible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent={Platform.OS === 'android'}
+      onRequestClose={() => setSupportMenuVisible(false)}
+    >
+      <View style={{ flex: 1 }}>
+        <Pressable
+          testID="support-section-menu-dismiss"
+          accessibilityRole="button"
+          accessibilityLabel="Close support sections"
+          onPress={() => setSupportMenuVisible(false)}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.glassShadow }}
+        />
+        <Card
+          testID="support-section-menu-popup"
+          style={{
+            position: 'absolute',
+            top: supportMenuPosition.top,
+            left: supportMenuPosition.left,
+            width: supportMenuPosition.width,
+            padding: 6,
+            marginBottom: 0,
+            elevation: 16,
+          }}
+        >
+          <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '700', letterSpacing: 0.7, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 5 }}>
+            SUPPORT
+          </Text>
+          {otherSupportSections.map(section => (
+            <Pressable
+              key={section.value}
+              testID={`support-section-option-${section.value}`}
+              accessibilityRole="button"
+              onPress={() => selectSupportSection(section.value)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: 45,
+                paddingHorizontal: 10,
+                borderRadius: 11,
+                backgroundColor: pressed ? colors.lightGreen : 'transparent',
+              })}
+            >
+              <Feather name={section.icon} size={17} color={colors.primary} />
+              <Text style={{ flex: 1, color: colors.foreground, fontSize: 12, fontWeight: '600' }}>{section.label}</Text>
+              <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+            </Pressable>
+          ))}
+        </Card>
+      </View>
+    </Modal>
 
     {error ? <ErrorState message={error} /> : null}
     {notice ? <Card><Text style={{ color: colors.primary, lineHeight: 20 }}>{notice}</Text></Card> : null}
