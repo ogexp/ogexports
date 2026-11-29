@@ -231,7 +231,7 @@ export default function TradeAnalytics() {
     {positionsQuery.isError ? <ErrorState message="Trade records could not be loaded from OG Exports." error={positionsQuery.error} onRetry={() => void positionsQuery.refetch()} /> : null}
     {dashboardQuery.isError ? <ErrorState message="Portfolio totals could not be loaded from OG Exports." error={dashboardQuery.error} onRetry={() => void dashboardQuery.refetch()} /> : null}
     {coverageNote ? <Card style={{ marginTop: 12, marginBottom: 0 }}>
-      <Text style={{ color: colors.statusPending, fontSize: 11, lineHeight: 17 }}>{coverageNote}</Text>
+      <Text style={{ color: colors.statusPendingText, fontSize: 11, lineHeight: 17 }}>{coverageNote}</Text>
     </Card> : null}
 
     <Section title="Commodity Allocation" />

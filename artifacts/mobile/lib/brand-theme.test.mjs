@@ -23,6 +23,21 @@ test('mobile brand accents use the supplied splash reference teal', () => {
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
 
+test('the exact approved gold is used for mobile accents in both appearances', () => {
+  for (const name of ['light', 'dark']) {
+    const theme = colors[name];
+    for (const token of ['accent', 'statusPending', 'allocationProfits', 'stageFunding']) {
+      assert.equal(theme[token].toUpperCase(), '#F0B43D', `${name} ${token}`);
+    }
+    assert.ok(contrast(theme.accentText, theme.background) >= 4.5, `${name} accent text remains readable`);
+    assert.equal(theme.accentForeground, name === 'light' ? '#24332F' : '#0F151A');
+  }
+  const logo = readFileSync(new URL('../assets/images/og-official-mark.svg', import.meta.url), 'utf8');
+  const pdfLogo = readFileSync(new URL('./pdf-logo.ts', import.meta.url), 'utf8');
+  assert.match(logo, /stroke="#F0B43D"/);
+  assert.match(pdfLogo, /stroke="#F0B43D"/);
+});
+
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];

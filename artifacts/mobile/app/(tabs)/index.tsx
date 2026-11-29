@@ -700,7 +700,7 @@ export default function InvestorHome() {
     {payouts.length ? payouts.map((item, index) => {
       const payoutCurrency = first(item, ['currency'], currency);
       return <Card key={first(item, ['id', 'reference'], String(index))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: colors.statusPendingBackground, alignItems: 'center', justifyContent: 'center' }}><Feather name="calendar" size={16} color={colors.statusPending} /></View>
+        <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: colors.statusPendingBackground, alignItems: 'center', justifyContent: 'center' }}><Feather name="calendar" size={16} color={colors.statusPendingText} /></View>
         <View style={{ flex: 1 }}><Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 13 }}>{first(item, ['project_name', 'title', 'description'], 'Investment payout')}</Text><Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 4 }}>{first(item, ['payout_date', 'date', 'due_date'], '—')}</Text></View>
         <Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 13 }}>{displayMoney(amount(item, ['amount', 'payout_amount']), payoutCurrency || 'USD')}</Text>
       </Card>;

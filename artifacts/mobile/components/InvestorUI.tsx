@@ -262,7 +262,7 @@ export function Status({ value }: { value: string }) {
       : errorStatuses.has(normalized) ? 'error'
         : 'neutral';
   const foreground = tone === 'success' ? colors.statusSuccess
-    : tone === 'pending' ? colors.statusPending
+    : tone === 'pending' ? colors.statusPendingText
       : tone === 'error' ? colors.destructive
         : colors.mutedForeground;
   const background = tone === 'success' ? colors.statusSuccessBackground
@@ -357,7 +357,7 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
   const isAcknowledgement = feedback === 'ack';
   const isAttention = feedback === 'attention';
   const isPendingTone = isAcknowledgement || feedback === 'approved';
-  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPending : colors.statusSuccess;
+  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPendingText : colors.statusSuccess;
   const markBackground = isAttention ? `${colors.destructive}1A` : isPendingTone ? colors.statusPendingBackground : colors.statusSuccessBackground;
   React.useEffect(() => {
     if (!feedbackFired.current) {
@@ -566,7 +566,7 @@ export function SuccessFeedback({
           }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Status</Text>
             <Text style={{
-              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPending,
+              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPendingText,
               fontSize: 14,
               fontWeight: '700',
               textAlign: 'right',

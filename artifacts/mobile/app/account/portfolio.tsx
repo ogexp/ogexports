@@ -479,7 +479,7 @@ export default function Portfolio() {
         {([
           ['Total Invested', invested, investedCurrency, 'briefcase', colors.primary],
           ['Distributed Returns', distributed, distributedCurrency, 'trending-up', colors.stageSettled],
-          ['Pending Distribution', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFunding],
+          ['Pending Distribution', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFundingText],
           ['Available Balance', availableBalance, walletCurrency || 'USD', 'credit-card', colors.allocationBalance],
         ] as [string, number | null, string, keyof typeof Feather.glyphMap, string][]).map(([label, value, sourceCurrency, icon, accent]) =>
           <SummaryMetric
