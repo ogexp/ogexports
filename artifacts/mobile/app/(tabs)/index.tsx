@@ -376,34 +376,34 @@ export default function InvestorHome() {
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
          <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
-           style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.4)', backgroundColor: 'rgba(248, 251, 248, 0.11)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-           <MaterialCommunityIcons name="bank-outline" size={19} color={colors.accent} />
+            style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.42)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+            <MaterialCommunityIcons name="bank-outline" size={20} color={colors.accent} />
          </Pressable>
          <View style={{ flex: 1, minWidth: 0 }}>
-           <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 14, fontWeight: '700' }}>{greeting}, {firstName}</Text>
-           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 11, marginTop: 2 }}>{timeGreeting}</Text>
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>{greeting}, {firstName}</Text>
+            <Text style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 12, lineHeight: 16, fontWeight: '500', marginTop: 1 }}>{timeGreeting}</Text>
          </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
               accessibilityHint="View account and investment updates"
               hitSlop={8} onPress={() => router.push('/account/notifications')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-              <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="bell" size={17} color={colors.balanceCardText} />
+              style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.28)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+               <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
+                 <Feather name="bell" size={18} color={colors.balanceCardText} />
                 {unreadNotificationCount > 0 ? <View
                   testID="home-notification-count"
-                  style={{ position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+                   style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1.5, borderColor: colors.balanceCardStart, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text numberOfLines={1} style={{ color: colors.accentForeground, fontSize: 8, lineHeight: 11, fontWeight: '700' }}>
+                   <Text numberOfLines={1} style={{ color: colors.accentForeground, fontSize: 8, lineHeight: 11, fontWeight: '700' }}>
                     {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
                   </Text>
                 </View> : null}
               </View>
            </Pressable>
            <Pressable testID="home-support" accessibilityRole="button" accessibilityLabel="Open support" hitSlop={8} onPress={() => router.push('/account/messages')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-              <Feather name="headphones" size={17} color={colors.balanceCardText} />
+              style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.28)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+               <Feather name="headphones" size={18} color={colors.balanceCardText} />
            </Pressable>
          </View>
        </View>
