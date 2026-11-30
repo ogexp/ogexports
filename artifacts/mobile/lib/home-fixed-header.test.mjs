@@ -115,7 +115,7 @@ test('home hero extends behind the status bar with a readable light icon style',
   assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.background \}\}/);
   assert.match(text, /const topSystemInset = Platform\.OS === 'android'/);
   assert.match(text, /Math\.max\(insets\.top, StatusBar\.currentHeight \?\? 0\)/);
-  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : topSystemInset/);
+  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : topSystemInset \+ \(Platform\.OS === 'ios' \? 10 : 36\)/);
   assert.match(text, /: topSystemInset;/);
   assert.match(text, /const homeTopBleed = Platform\.OS === 'web' \? 0 : topSystemInset/);
   assert.match(text, /marginTop: -homeTopBleed/);

@@ -319,7 +319,7 @@ export default function InvestorHome() {
   const topSystemInset = Platform.OS === 'android'
     ? Math.max(insets.top, StatusBar.currentHeight ?? 0)
     : insets.top;
-  const heroTopPadding = Platform.OS === 'web' ? 79 : topSystemInset + (Platform.OS === 'ios' ? 10 : 24);
+  const heroTopPadding = Platform.OS === 'web' ? 79 : topSystemInset + (Platform.OS === 'ios' ? 10 : 36);
   const homeTopBleed = Platform.OS === 'web' ? 0 : topSystemInset;
   const dockShadow = Platform.OS === 'web'
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
