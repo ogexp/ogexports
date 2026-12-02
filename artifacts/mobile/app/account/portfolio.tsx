@@ -19,6 +19,7 @@ import { PortfolioHistoryCard } from '@/components/PortfolioHistoryCard';
 import {
   calculateExpectedProfitFromRoi,
   calculatePortfolioValueWithEstimates,
+  ensurePortfolioValueIncludesAvailableBalance,
   estimateDistributionDateFromInvestment,
   formatTargetReturnPercentage,
   formatContainerStatus,
@@ -160,13 +161,9 @@ export default function Portfolio() {
   const totalInvestmentUsd = amount(summary, ['total_investment_usd']);
   const invested = totalInvestment ?? totalInvestmentUsd ?? amount(summary, ['invested_capital']);
   const investedCurrency = totalInvestment == null && totalInvestmentUsd != null ? 'USD' : currency || 'USD';
-  const profitEarned = amount(summary, ['total_profit_earned']) ?? amount(dashboard, ['total_profit_earned']);
-  const profitEarnedUsd = amount(summary, ['total_profit_earned_usd']) ?? amount(dashboard, ['total_profit_earned_usd']);
   const distributedReturns = amount(summary, ['distributed_returns']) ?? amount(dashboard, ['distributed_returns']);
   const distributedReturnsUsd = amount(summary, ['distributed_returns_usd']) ?? amount(dashboard, ['distributed_returns_usd']);
   const { value: distributed, currency: distributedCurrency } = resolveDistributedReturns(
-    profitEarned,
-    profitEarnedUsd,
     distributedReturns,
     distributedReturnsUsd,
     currency || 'USD',
@@ -243,25 +240,30 @@ export default function Portfolio() {
     : assignedRows;
   const openRows = valuationRows.filter(row => row.category === 'Active' || row.category === 'Pending');
   const valuationCurrency = totalValueCurrency.toUpperCase();
-  const valuationCurrencyMatches = valuationCurrency === availableBalanceCurrency.toUpperCase()
-    && openRows.every(row => row.investedAmount != null && row.investmentCurrency === valuationCurrency)
-    && (pendingCredits == null || pendingDistributionCurrency.toUpperCase() === valuationCurrency);
-  const openInvestmentValue = openRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0);
+  const availableBalanceMatchesCurrency = valuationCurrency === availableBalanceCurrency.toUpperCase();
+  const pendingCreditsMatchCurrency = pendingDistributionCurrency.toUpperCase() === valuationCurrency;
+  const sameCurrencyOpenRows = openRows.filter(row => row.investmentCurrency === valuationCurrency);
+  const openInvestmentValue = sameCurrencyOpenRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0);
   const activeTradeProfit = valuationRows
     .filter(row => row.category === 'Active' && row.investmentCurrency === valuationCurrency)
     .reduce((total, row) => total + (row.estimatedProfit ?? 0), 0);
   const pendingDistribution = pendingDistributionWithEstimates(
-    pendingCredits,
+    pendingCreditsMatchCurrency ? pendingCredits : null,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    true,
   );
-  const totalValue = calculatePortfolioValueWithEstimates(
+  const calculatedTotalValue = calculatePortfolioValueWithEstimates(
     totalPortfolioValue ?? totalPortfolioValueUsd,
-    availableBalance,
+    availableBalanceMatchesCurrency ? availableBalance : null,
     openInvestmentValue,
-    pendingCredits,
+    pendingCreditsMatchCurrency ? pendingCredits : null,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    true,
+  );
+  const totalValue = ensurePortfolioValueIncludesAvailableBalance(
+    calculatedTotalValue,
+    availableBalance,
+    availableBalanceMatchesCurrency,
   );
   const visibleRows = assignedRows.filter(row => row.category === selectedTab);
   const uncategorizedRows = assignedRows.filter(row => row.category == null);
