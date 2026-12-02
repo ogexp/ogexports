@@ -10,7 +10,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.ogexports.app",
-      "version": "2.1.5",
+      "version": "3.3.10",
       "buildNumber": "5",
       "supportsTablet": false,
       "icon": "./assets/images/og-app-icon.png"
