@@ -182,3 +182,17 @@ mtime_ms = 1796222288059
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/d48cc81a-bcdd-44ee-9256-13d3c2c6c06c/4d2888fe-3aa0-410e-9d40-a2ac45744f8f"
 storage_version_token = "1796222321057987"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "SEfl2xg98H5ZznudveSX3"
+uri = "file://generated-artifacts/OG-Exports-Buyer-Final-Source.zip"
+type = "unspecified"
+title = "OG Exports Buyer Mobile — Complete Source"
+description = "Verified 308-file mobile source archive for OG Buyer (com.ogexports.buyer), Expo 4.4.11, Android version code 11 and iOS build number 5. Includes app source and required workspace/API-client files; excludes credentials, signing keys, node_modules and compiled app releases."
+logical_id = "ae5fd1a2-9723-487a-a208-e7d3e5ad43fa"
+content_hash = "sha256:add983cc50540655b740653ac70cc9935e8f782740689d19f181404bad2197a4"
+size = 2457177
+mtime_ms = 1795944051518
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:f4e473f4-6ce4-483c-abb3-f8df0ba6670a/ae5fd1a2-9723-487a-a208-e7d3e5ad43fa/06fbbedb-ce07-488f-874f-5d3677760152"
+storage_version_token = "1796238681502301"
+content_type = "application/octet-stream"
