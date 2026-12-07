@@ -15,6 +15,12 @@ On Home, uninterrupted scrolling takes priority over per-card decorative animati
 
 **How to apply:** Keep decorative paint bounded by the viewport even when its background belongs to long scrolling content. Avoid timer churn or page-wide state updates from scroll events, and do not show/hide navigation merely because a new drag starts; preserve actual tap, reverse-scroll and idle reveal behavior.
 
+Use a short focus-triggered fade with a very subtle scale for tab-page re-entry; avoid a full-screen blur overlay.
+
+**Why:** The user supplied a cinematic dashboard transition reference, but heavy blur and repeated per-card motion would undermine scrolling performance and financial readability.
+
+**How to apply:** Animate only when tab screens gain focus, skip the effect for reduced-motion settings, and mark transitions as non-interactions so they never hold up taps or list rendering.
+
 Home and Wallet green balance cards should have only a subtle frosted-glass treatment, at most approximately 10% strength, with no shine or reflective band.
 
 **Why:** The user requested a low-strength glass finish, then explicitly corrected the result: “shine ko remove kro, just glassy bnao.”

@@ -58,11 +58,39 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
   const insets = useSafeAreaInsets();
   const segments = useSegments();
   const isHeaderlessTabRoute = segments[0] === '(tabs)' || segments[0] === '(buyer-tabs)';
+  const { reduceMotion } = useMotion();
   const [screenFocused, setScreenFocused] = React.useState(false);
+  const pageTransition = React.useRef(new Animated.Value(1)).current;
   useFocusEffect(React.useCallback(() => {
     setScreenFocused(true);
-    return () => setScreenFocused(false);
-  }, []));
+    if (reduceMotion || !isHeaderlessTabRoute) {
+      pageTransition.setValue(1);
+      return () => setScreenFocused(false);
+    }
+    pageTransition.setValue(0);
+    const transition = Animated.timing(pageTransition, {
+      toValue: 1,
+      duration: MOTION.page,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+      isInteraction: false,
+    });
+    transition.start();
+    return () => {
+      transition.stop();
+      pageTransition.setValue(0);
+      setScreenFocused(false);
+    };
+  }, [isHeaderlessTabRoute, pageTransition, reduceMotion]));
+  const pageTransitionStyle = {
+    opacity: pageTransition,
+    transform: [{
+      scale: pageTransition.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.994, 1],
+      }),
+    }],
+  };
   const topPadding = Platform.OS === 'web'
     ? 67
     : Platform.OS === 'android'
@@ -113,8 +141,10 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
         paddingHorizontal: edgeToEdgeContent ? 0 : 20,
       }} onTouchStart={tabBarBehavior.reveal}>
         <BrandBackdrop active={screenFocused} />
-        {!hideHeader ? header : null}
-        <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
+        <Animated.View style={[{ flex: 1 }, pageTransitionStyle]}>
+          {!hideHeader ? header : null}
+          <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
+        </Animated.View>
       </View>
     );
   }
@@ -137,8 +167,10 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
         progressBackgroundColor={colors.card}
       /> : undefined}
       contentContainerStyle={{ paddingTop: topPadding, paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 104, paddingHorizontal: 20 }}>
-      {!hideHeader ? header : null}
-      <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
+       <Animated.View style={pageTransitionStyle}>
+         {!hideHeader ? header : null}
+         <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
+       </Animated.View>
     </KeyboardAwareScrollViewCompat>
     </View>
   );

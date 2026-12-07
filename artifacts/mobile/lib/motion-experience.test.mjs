@@ -20,6 +20,14 @@ test('page and component motion supports reduced motion, fades, slides, and scal
   assert.match(navigation, /slide_from_right/);
 });
 
+test('tab screen re-entry crossfades and scales without delaying taps', () => {
+  assert.match(controls, /if \(reduceMotion \|\| !isHeaderlessTabRoute\)/);
+  assert.match(controls, /Animated\.timing\(pageTransition/);
+  assert.match(controls, /outputRange: \[0\.994, 1\]/);
+  assert.match(controls, /isInteraction: false/);
+  assert.match(controls, /transition\.stop\(\)/);
+});
+
 test('buttons, skeletons, and success feedback use bounded motion', () => {
   assert.match(controls, /android_ripple=/);
   assert.match(controls, /MOTION\.pressScale/);
