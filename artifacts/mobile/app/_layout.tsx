@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, StatusBar as NativeStatusBar, StyleSheet, Text as NativeText, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StatusBar as NativeStatusBar, View } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
-import { BlurView } from 'expo-blur';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SystemUI from 'expo-system-ui';
 import { Feather } from '@expo/vector-icons';
@@ -68,26 +67,14 @@ function RootLayoutNav() {
     ? <NavigationBar style={isDarkStatusBar ? 'dark' : 'light'} />
     : null;
   const systemBars = <>{statusBar}{navigationBar}</>;
-  const safeBackButton = (fallbackHref: Href, testID: string, glass = false) => () => (
+  const safeBackButton = (fallbackHref: Href, testID: string) => () => (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={t('Back')}
       hitSlop={10}
       onPress={() => goBackOrReplace(fallbackHref)}
-      style={glass
-        ? {
-          width: 42,
-          height: 42,
-          marginLeft: 12,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 15,
-          backgroundColor: colors.glassFill,
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
-        }
-        : { minWidth: 40, minHeight: 44, justifyContent: 'center', paddingRight: 8 }}
+      style={{ minWidth: 40, minHeight: 44, justifyContent: 'center', paddingRight: 8 }}
     >
       <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={21} color={colors.primary} />
     </Pressable>
@@ -246,42 +233,7 @@ function RootLayoutNav() {
         }} />
         <Stack.Screen name="(buyer-tabs)" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="buyer-live-chat" options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="buyer-product/[id]" options={{
-          title: t('Product details'),
-          headerTitleAlign: 'center',
-          headerTransparent: true,
-          headerBackVisible: false,
-          headerStyle: { backgroundColor: 'transparent' },
-          headerBackground: () => (
-            <View style={StyleSheet.absoluteFill}>
-              <BlurView
-                intensity={Platform.OS === 'ios' ? 72 : 42}
-                tint={resolvedAppearance}
-                experimentalBlurMethod="dimezisBlurView"
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.glassFill }]} />
-              <View style={{ position: 'absolute', bottom: 0, left: 14, right: 14, height: StyleSheet.hairlineWidth, backgroundColor: colors.glassBorder }} />
-            </View>
-          ),
-          headerTitle: () => (
-            <View style={{
-              maxWidth: 220,
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              borderRadius: 15,
-              backgroundColor: colors.glassFill,
-              borderWidth: 1,
-              borderColor: colors.glassBorder,
-            }}>
-              <NativeText numberOfLines={1} style={{ color: colors.foreground, fontSize: 14, fontWeight: '700' }}>
-                {t('Product details')}
-              </NativeText>
-            </View>
-          ),
-          headerLeft: safeBackButton('/(buyer-tabs)/buyer-products', 'product-details-header-back', true),
-          headerShadowVisible: false,
-        }} />
+        <Stack.Screen name="buyer-product/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="buyer-cart" options={{ headerShown: false }} />
         <Stack.Screen name="buyer-checkout" options={{ title: t('Checkout') }} />
         <Stack.Screen name="buyer-orders" options={{ headerShown: false }} />

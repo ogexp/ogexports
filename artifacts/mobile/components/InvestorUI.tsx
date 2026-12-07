@@ -41,12 +41,13 @@ function actionFeedback() {
   motionHaptic('action');
 }
 
-export function Screen({ title, subtitle, children, action, headerLeading, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, edgeToEdgeTop = false, safeAreaTop = false }: {
+export function Screen({ title, subtitle, children, action, headerLeading, overlay, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, edgeToEdgeTop = false, safeAreaTop = false }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
   headerLeading?: React.ReactNode;
+  overlay?: React.ReactNode;
   scrollable?: boolean;
   refreshable?: boolean;
   hideHeader?: boolean;
@@ -156,6 +157,7 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
           {!hideHeader ? header : null}
           <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
         </Animated.View>
+        {overlay ? <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30, elevation: 30 }]}>{overlay}</View> : null}
       </View>
     );
   }
@@ -183,6 +185,7 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
          <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
        </Animated.View>
     </KeyboardAwareScrollViewCompat>
+     {overlay ? <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30, elevation: 30 }]}>{overlay}</View> : null}
     </View>
   );
 }

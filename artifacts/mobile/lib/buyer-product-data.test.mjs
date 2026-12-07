@@ -251,18 +251,19 @@ test('product detail photos are full-bleed and open in a swipeable full-screen v
   assert.match(imageComponent, /contentFit = 'cover'/);
 });
 
-test('product photo reaches behind a glass title and back header', () => {
+test('product photo reaches the top with only a glass back control', () => {
   const detail = readFileSync(new URL('../app/buyer-product/[id].tsx', import.meta.url), 'utf8');
   const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
   const screen = readFileSync(new URL('../components/InvestorUI.tsx', import.meta.url), 'utf8');
 
-  assert.match(detail, /hideHeader refreshable edgeToEdgeTop/);
+  assert.match(detail, /hideHeader\s+refreshable\s+edgeToEdgeTop/);
+  assert.match(detail, /overlay=\{\(/);
+  assert.match(detail, /testID="buyer-product-header-back"/);
+  assert.match(detail, /goBackOrReplace\('\/\(buyer-tabs\)\/buyer-products'\)/);
+  assert.doesNotMatch(detail, /buyer-product-header-title|Product details<\/Text>/);
   assert.match(screen, /edgeToEdgeTop\s*\?\s*0/);
-  assert.match(rootLayout, /headerTransparent: true/);
-  assert.match(rootLayout, /headerTitleAlign: 'center'/);
-  assert.match(rootLayout, /headerBackground: \(\) => \(/);
-  assert.match(rootLayout, /backgroundColor: colors\.glassFill/);
-  assert.match(rootLayout, /marginLeft: 12/);
-  assert.match(rootLayout, /product-details-header-back', true/);
+  assert.match(screen, /overlay\?: React\.ReactNode/);
+  assert.match(screen, /pointerEvents="box-none" style=\{\[StyleSheet\.absoluteFill, \{ zIndex: 30, elevation: 30 \}\]\}/);
+  assert.match(rootLayout, /name="buyer-product\/\[id\]" options=\{\{ headerShown: false \}\}/);
   assert.match(rootLayout, /Platform\.OS === 'android' && !isBuyerProductDetails/);
 });

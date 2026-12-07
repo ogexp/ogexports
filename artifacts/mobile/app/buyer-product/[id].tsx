@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { BuyerProductPrice } from '@/components/BuyerProductPrice';
 import { BuyerProductImage } from '@/components/BuyerProductImage';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
+import { useAppPreferences } from '@/context/AppPreferencesContext';
 import {
   getGetBuyerCartQueryKey,
   getGetProductsQueryKey,
@@ -24,6 +25,8 @@ import { buyerProductGalleryImages, buyerProductHasPdfReport, buyerProductReport
 import { downloadAndSharePublicPdf } from '@/lib/file-download';
 import { motionHaptic } from '@/lib/motion';
 import { useBuyerGuestFlow } from '@/context/BuyerGuestFlowContext';
+import { goBackOrReplace } from '@/lib/safe-navigation';
+import { translateUi } from '@/lib/strings';
 
 function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
   const colors = useColors();
@@ -78,6 +81,8 @@ function ValueSection({ title, values }: { title: string; values: string[] }) {
 
 export default function BuyerProductDetails() {
   const colors = useColors();
+  const { isRTL, preferences } = useAppPreferences();
+  const t = (value: string) => translateUi(value, preferences.language);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -231,7 +236,39 @@ export default function BuyerProductDetails() {
   }
 
   return (
-    <Screen title="Product details" hideHeader refreshable edgeToEdgeTop>
+    <Screen
+      title=""
+      hideHeader
+      refreshable
+      edgeToEdgeTop
+      overlay={(
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <Pressable
+            testID="buyer-product-header-back"
+            accessibilityRole="button"
+            accessibilityLabel={t('Back')}
+            hitSlop={8}
+            onPress={() => goBackOrReplace('/(buyer-tabs)/buyer-products')}
+            style={({ pressed }) => ({
+              position: 'absolute',
+              top: insets.top + 8,
+              left: 16,
+              width: 44,
+              height: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 16,
+              backgroundColor: colors.glassFill,
+              borderWidth: 1,
+              borderColor: colors.glassBorder,
+              opacity: pressed ? 0.78 : 1,
+            })}
+          >
+            <Feather name={isRTL ? 'arrow-right' : 'arrow-left'} size={20} color={colors.primary} />
+          </Pressable>
+        </View>
+      )}
+    >
       {!ready ? <LoadingCard label="Connecting to the OG Exports catalogue…" lines={2} /> : null}
       {ready && !apiOrigin ? <ErrorState message="The product catalogue is not connected. Please try again later." /> : null}
       {ready && !!apiOrigin && productsQuery.isLoading ? <LoadingCard label="Loading product details…" lines={3} /> : null}
