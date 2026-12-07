@@ -10,12 +10,14 @@ import {
 } from '@workspace/api-client-react';
 import { BuyerAuthGate } from '@/components/BuyerAuthGate';
 import { BuyerOrdersByStatusCard, BuyerSpendTrendCard } from '@/components/BuyerDashboardCharts';
+import { BuyerEstimatedSchedule } from '@/components/BuyerEstimatedSchedule';
 import { Action, Card, EmptyState, ErrorState, LoadingCard, Screen, Status } from '@/components/InvestorUI';
 import { MOTION, MotionProgress, MotionReveal, MotionValueText, useMotion } from '@/lib/motion';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { amount, first, list, money, record } from '@/lib/data';
+import { buyerEstimatedSchedule } from '@/lib/buyer-shipment-data';
 import {
   buyerDashboardAlertTime,
   buyerDashboardErrorMessage,
@@ -394,6 +396,7 @@ function BuyerOverviewContent() {
           </View>
           {upcoming.length ? upcoming.slice(0, 3).map((shipment, index) => {
             const progress = amount(shipment, ['pct']);
+            const schedule = buyerEstimatedSchedule(shipment);
             return (
               <Pressable key={first(shipment, ['ref'], String(index))} accessibilityRole="button" onPress={() => router.push('/buyer-shipments')}>
                 <Card style={{ padding: 13, marginBottom: 9 }}>
@@ -409,9 +412,9 @@ function BuyerOverviewContent() {
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 7 }}>
                     <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>Qty: {first(shipment, ['qty'], '—')}</Text>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>ETA: {first(shipment, ['eta'], '—')}</Text>
                     <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>Vessel: {first(shipment, ['vessel'], '—')}</Text>
                   </View>
+                  <BuyerEstimatedSchedule etd={schedule.etd} eta={schedule.eta} compact />
                   {progress === null ? (
                     <Text style={{ color: colors.mutedForeground, fontSize: 9, marginTop: 9 }}>Shipment progress unavailable.</Text>
                   ) : (

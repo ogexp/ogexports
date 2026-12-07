@@ -7,6 +7,7 @@ import { BuyerAuthGate } from '@/components/BuyerAuthGate';
 import { Action, Card, EmptyState, ErrorState, LoadingCard, Screen, Status } from '@/components/InvestorUI';
 import { BuyerShipmentDocuments } from '@/components/BuyerShipmentDocuments';
 import { BuyerShipmentTimeline } from '@/components/BuyerShipmentTimeline';
+import { BuyerEstimatedSchedule } from '@/components/BuyerEstimatedSchedule';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -74,12 +75,9 @@ export default function BuyerShipmentDetail() {
               <Feather name="map-pin" size={14} color={colors.primary} />
               <Text style={{ flex: 1, color: colors.foreground, fontSize: 11, fontWeight: '700' }}>{shipment.origin}  →  {shipment.destination}</Text>
             </View>
+            <BuyerEstimatedSchedule etd={shipment.etd} eta={shipment.eta} showWhenEmpty />
             <View style={{ height: 6, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.border, marginTop: 10 }}>
               <View style={{ width: `${shipment.progress}%`, height: '100%', borderRadius: 5, backgroundColor: shipment.statusLabel === 'Delivered' ? colors.statusSuccess : colors.primary }} />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 9 }}>ETD {shipment.etd}</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 9 }}>ETA {shipment.eta}</Text>
             </View>
             {shipment.orderRecordId ? (
               <Action

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buyerShipmentDetailRows,
+  buyerEstimatedSchedule,
   isShipmentInTransit,
   mapBuyerShipment,
   shipmentSearchText,
@@ -109,6 +110,28 @@ test('uses related order destination when shipment destination is absent and rec
   assert.equal(shipment.vessel, 'MV Buyer Route');
   assert.equal(shipment.shippingLine, 'Ocean Line');
   assert.equal(shipment.eta, 'Dec 18, 2026');
+});
+
+test('shows only OG Exports estimated ETD and ETA, with order-level fallback', () => {
+  const shipment = mapBuyerShipment({
+    id: 25,
+    status: 'booking_confirmed',
+    order: {
+      order_number: 'ORD-25',
+      estimated_departure_date: '2027-01-04',
+      estimated_arrival_date: '2027-01-19',
+    },
+  });
+
+  assert.equal(shipment.etd, 'Jan 4, 2027');
+  assert.equal(shipment.eta, 'Jan 19, 2027');
+  assert.deepEqual(buyerEstimatedSchedule({
+    required_delivery_date: '2027-01-02',
+  }), { etd: '', eta: '' });
+  assert.deepEqual(buyerEstimatedSchedule({
+    estimated_etd: '2027-01-04T00:00:00Z',
+    estimated_eta: '2027-01-19',
+  }), { etd: 'Jan 4, 2027', eta: 'Jan 19, 2027' });
 });
 
 test('sorts the full milestone history chronologically and uses the latest event for the current stage', () => {

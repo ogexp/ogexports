@@ -17,6 +17,8 @@ import { displayOrderNumber } from '@/lib/buyer-data';
 import { useAuth } from '@/context/AuthContext';
 import { shareInvestorFile } from '@/lib/file-download';
 import { formatAppNumber } from '@/lib/strings';
+import { BuyerEstimatedSchedule } from '@/components/BuyerEstimatedSchedule';
+import { buyerEstimatedSchedule } from '@/lib/buyer-shipment-data';
 
 function money(value: number): string {
   return `USD ${formatAppNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -39,6 +41,7 @@ export default function BuyerOrderDetail() {
   const shipments = list(order.shipments);
   const documents = list(order.trade_documents ?? order.tradeDocuments);
   const statusTimeline = list(order.status_timeline ?? order.statusTimeline);
+  const orderSchedule = buyerEstimatedSchedule(order);
 
   async function downloadOrderPdf() {
     setActionError('');
@@ -111,6 +114,9 @@ export default function BuyerOrderDetail() {
             <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 6 }}>
               Required delivery: {first(order, ['required_delivery_date'], 'Not set')}
             </Text>
+            {!shipments.length && (orderSchedule.etd || orderSchedule.eta) ? (
+              <BuyerEstimatedSchedule etd={orderSchedule.etd} eta={orderSchedule.eta} />
+            ) : null}
           </Card>
 
           <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '700', marginBottom: 9 }}>Products</Text>
@@ -131,36 +137,35 @@ export default function BuyerOrderDetail() {
           {shipments.length ? (
             <>
               <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '700', marginTop: 12, marginBottom: 9 }}>Shipments</Text>
-              {shipments.map((shipment, index) => (
-                <Pressable key={first(shipment, ['id'], String(index))} accessibilityRole="button" onPress={() => first(shipment, ['id']) && router.push(`/buyer-shipment/${first(shipment, ['id'])}`)}>
-                <Card style={{ padding: 14, marginBottom: 9 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: colors.foreground, fontWeight: '700', flex: 1 }}>
-                      {first(shipment, ['container_number', 'reference'], `Shipment ${index + 1}`)}
-                    </Text>
-                    <Status value={first(shipment, ['status'], 'Pending')} />
-                  </View>
-                  <View style={{ marginTop: 9, padding: 9, borderRadius: 10, backgroundColor: colors.secondary }}>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                      Current logistics milestone
-                    </Text>
-                    <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: '700', marginTop: 3 }}>
-                      {first(shipment, ['current_milestone'], 'Awaiting Booking')}
-                    </Text>
-                  </View>
-                  {first(shipment, ['tracking_number', 'tracking_code']) ? (
-                    <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 8 }}>
-                      Tracking: {first(shipment, ['tracking_number', 'tracking_code'])}
-                    </Text>
-                  ) : null}
-                  {first(shipment, ['estimated_delivery', 'estimated_delivery_date']) ? (
-                    <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 5 }}>
-                      Estimated delivery: {first(shipment, ['estimated_delivery', 'estimated_delivery_date'])}
-                    </Text>
-                  ) : null}
-                </Card>
-                </Pressable>
-              ))}
+              {shipments.map((shipment, index) => {
+                const schedule = buyerEstimatedSchedule(shipment, order);
+                return (
+                  <Pressable key={first(shipment, ['id'], String(index))} accessibilityRole="button" onPress={() => first(shipment, ['id']) && router.push(`/buyer-shipment/${first(shipment, ['id'])}`)}>
+                    <Card style={{ padding: 14, marginBottom: 9 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ color: colors.foreground, fontWeight: '700', flex: 1 }}>
+                          {first(shipment, ['container_number', 'reference'], `Shipment ${index + 1}`)}
+                        </Text>
+                        <Status value={first(shipment, ['status'], 'Pending')} />
+                      </View>
+                      <View style={{ marginTop: 9, padding: 9, borderRadius: 10, backgroundColor: colors.secondary }}>
+                        <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                          Current logistics milestone
+                        </Text>
+                        <Text style={{ color: colors.foreground, fontSize: 11, fontWeight: '700', marginTop: 3 }}>
+                          {first(shipment, ['current_milestone'], 'Awaiting Booking')}
+                        </Text>
+                      </View>
+                      <BuyerEstimatedSchedule etd={schedule.etd} eta={schedule.eta} showWhenEmpty />
+                      {first(shipment, ['tracking_number', 'tracking_code']) ? (
+                        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 8 }}>
+                          Tracking: {first(shipment, ['tracking_number', 'tracking_code'])}
+                        </Text>
+                      ) : null}
+                    </Card>
+                  </Pressable>
+                );
+              })}
             </>
           ) : null}
 

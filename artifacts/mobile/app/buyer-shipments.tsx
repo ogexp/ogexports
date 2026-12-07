@@ -7,6 +7,7 @@ import { BuyerAuthGate } from '@/components/BuyerAuthGate';
 import { Action, Card, EmptyState, ErrorState, Field, LoadingCard, Screen, Status } from '@/components/InvestorUI';
 import { BuyerShipmentDocuments } from '@/components/BuyerShipmentDocuments';
 import { BuyerShipmentTimeline } from '@/components/BuyerShipmentTimeline';
+import { BuyerEstimatedSchedule } from '@/components/BuyerEstimatedSchedule';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -197,18 +198,17 @@ export default function BuyerShipments() {
                       {shipment.origin}  →  {shipment.destination}
                     </Text>
                   </View>
-                  <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 9 }}>ETD {shipment.etd}</Text>
+                  <View style={{ marginTop: 11 }}>
                     <MotionProgress
                       value={shipment.progress}
                       height={5}
                       color={shipment.statusLabel === 'Delivered' ? colors.statusSuccess : colors.primary}
                       trackColor={colors.border}
-                      style={{ flex: 1 }}
+                      style={{ width: '100%' }}
                       accessibilityLabel="Shipment progress"
                     />
-                    <Text style={{ color: colors.mutedForeground, fontSize: 9 }}>ETA {shipment.eta}</Text>
                   </View>
+                  <BuyerEstimatedSchedule etd={shipment.etd} eta={shipment.eta} compact />
                 </Pressable>
 
                 {isExpanded ? (
@@ -222,8 +222,6 @@ export default function BuyerShipments() {
                         ['Vessel', shipment.vessel],
                         ['Origin port', shipment.origin],
                         ['Destination port', shipment.destination],
-                        ['ETD', shipment.etd],
-                        ['ETA', shipment.eta],
                         ...(shipment.trackingNumber ? [['Tracking number', shipment.trackingNumber]] : []),
                       ].map(([label, value]) => (
                         <View key={label} style={{ width: '48%', minHeight: 56, padding: 9, borderRadius: 11, backgroundColor: colors.secondary }}>

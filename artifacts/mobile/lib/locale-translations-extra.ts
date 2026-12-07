@@ -988,6 +988,20 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Llegada estimada",
     "de": "Voraussichtliche Ankunft"
   },
+  "Estimated departure": {
+    "ru": "Ожидаемое отправление",
+    "zh-CN": "预计出发时间",
+    "fr": "Départ estimé",
+    "es": "Salida estimada",
+    "de": "Voraussichtliche Abfahrt"
+  },
+  "Estimated shipment dates": {
+    "ru": "Ожидаемые даты отправления",
+    "zh-CN": "预计发货日期",
+    "fr": "Dates d’expédition estimées",
+    "es": "Fechas estimadas de envío",
+    "de": "Voraussichtliche Versanddaten"
+  },
   "Expected trade cycle": {
     "ru": "Ожидаемый торговый цикл",
     "zh-CN": "预期交易周期",
