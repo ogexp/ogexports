@@ -34,6 +34,7 @@ import {
   type BuyerCompanySetupTab,
 } from '@/lib/buyer-company-setup-flow';
 import { summarizeBuyerVerificationSteps } from '@/lib/buyer-verification-summary';
+import { MotionProgress } from '@/lib/motion';
 
 type CompanyTab = BuyerCompanySetupTab;
 type CompanyFields = {
@@ -104,6 +105,9 @@ export default function BuyerCompany() {
   const steps = list(kyc.steps);
   const isComplete = areBuyerCompanyVerificationDocumentsComplete(steps);
   const verificationSummary = summarizeBuyerVerificationSteps(steps);
+  const uploadedProgress = verificationSummary.requiredCount > 0
+    ? verificationSummary.uploadedCount / verificationSummary.requiredCount * 100
+    : 0;
 
   useEffect(() => {
     if (!companyQuery.isSuccess) return;
@@ -336,6 +340,7 @@ export default function BuyerCompany() {
                   <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700' }}>Required documents uploaded</Text>
                   <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>{verificationSummary.uploadedCount}/{verificationSummary.requiredCount}</Text>
                 </View>
+                <MotionProgress value={uploadedProgress} height={4} color={colors.primary} trackColor={colors.border} style={{ marginTop: 7 }} />
               </View>
             ) : null}
             <View accessibilityLabel={`Setup progress ${currentStepIndex + 1} of ${BUYER_COMPANY_SETUP_STEPS.length}`} style={{ flexDirection: 'row', gap: 4, marginTop: 10 }}>
@@ -406,6 +411,7 @@ export default function BuyerCompany() {
                     <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>Required documents uploaded</Text>
                     <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>{verificationSummary.uploadedCount}/{verificationSummary.requiredCount}</Text>
                   </View>
+                  <MotionProgress value={uploadedProgress} height={6} color={colors.primary} trackColor={colors.secondary} style={{ marginTop: 4, marginBottom: 4 }} />
                   <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15 }}>
                     {verificationSummary.verifiedCount} <Text>verified</Text> · {verificationSummary.underReviewCount} <Text>in review</Text> · {verificationSummary.remainingCount} <Text>need action</Text>
                   </Text>

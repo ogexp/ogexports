@@ -11,6 +11,7 @@ import {
 import { BuyerAuthGate } from '@/components/BuyerAuthGate';
 import { BuyerOrdersByStatusCard, BuyerSpendTrendCard } from '@/components/BuyerDashboardCharts';
 import { Action, Card, EmptyState, ErrorState, LoadingCard, Screen, Status } from '@/components/InvestorUI';
+import { MOTION, MotionProgress, MotionReveal, MotionValueText, useMotion } from '@/lib/motion';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -73,6 +74,7 @@ export default function BuyerOverview() {
 
 function BuyerOverviewContent() {
   const colors = useColors();
+  const { reduceMotion } = useMotion();
   const { token } = useAuth();
   const query = useGetBuyerDashboard({
     query: {
@@ -99,6 +101,11 @@ function BuyerOverviewContent() {
   const tradeValueSummary = record(dashboard.trade_value_summary);
   const currencyCode = first(dashboard, ['display_currency'], 'USD');
   const tradeCurrency = first(tradeValueSummary, ['currency'], 'USD');
+  const formatTradeCurrency = React.useCallback(
+    (value: number) => money(value, tradeCurrency, { preserveSource: true }),
+    [tradeCurrency],
+  );
+  const formatDiscountPercentage = React.useCallback((value: number) => `${value.toFixed(2)}%`, []);
   const totalPurchaseValue = amount(tradeValueSummary, ['total_purchase_value_usd']);
   const completedTradeValue = amount(tradeValueSummary, ['completed_trade_value_usd']);
   const processingTradeValue = amount(tradeValueSummary, ['processing_trade_value_usd']);
@@ -166,7 +173,13 @@ function BuyerOverviewContent() {
               <View style={{ flex: 1 }}>
                 <Text style={{ color: 'rgba(255,255,255,0.74)', fontSize: 9, fontWeight: '800', letterSpacing: 0.7 }}>TOTAL PURCHASE VALUE</Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.primaryForeground, fontSize: 24, fontWeight: '800', marginTop: 5 }}>
-                  {totalPurchaseValue === null ? '—' : money(totalPurchaseValue, tradeCurrency, { preserveSource: true })}
+                  {totalPurchaseValue === null ? '—' : (
+                    <MotionValueText
+                      value={totalPurchaseValue}
+                      formatValue={formatTradeCurrency}
+                      accessibilityLabel={formatTradeCurrency(totalPurchaseValue)}
+                    />
+                  )}
                 </Text>
                 <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 9, marginTop: 3 }}>Across non-cancelled orders</Text>
               </View>
@@ -182,7 +195,13 @@ function BuyerOverviewContent() {
                   <Text style={{ color: 'rgba(255,255,255,0.76)', fontSize: 9, fontWeight: '700' }}>Completed</Text>
                 </View>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.primaryForeground, fontSize: 13, fontWeight: '800', marginTop: 5 }}>
-                  {completedTradeValue === null ? '—' : money(completedTradeValue, tradeCurrency, { preserveSource: true })}
+                  {completedTradeValue === null ? '—' : (
+                    <MotionValueText
+                      value={completedTradeValue}
+                      formatValue={formatTradeCurrency}
+                      accessibilityLabel={formatTradeCurrency(completedTradeValue)}
+                    />
+                  )}
                 </Text>
               </View>
               <View style={{ flex: 1, minWidth: 0, padding: 10, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
@@ -191,7 +210,13 @@ function BuyerOverviewContent() {
                   <Text style={{ color: 'rgba(255,255,255,0.76)', fontSize: 9, fontWeight: '700' }}>In processing</Text>
                 </View>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.primaryForeground, fontSize: 13, fontWeight: '800', marginTop: 5 }}>
-                  {processingTradeValue === null ? '—' : money(processingTradeValue, tradeCurrency, { preserveSource: true })}
+                  {processingTradeValue === null ? '—' : (
+                    <MotionValueText
+                      value={processingTradeValue}
+                      formatValue={formatTradeCurrency}
+                      accessibilityLabel={formatTradeCurrency(processingTradeValue)}
+                    />
+                  )}
                 </Text>
               </View>
             </View>
@@ -204,10 +229,22 @@ function BuyerOverviewContent() {
               </View>
               <View style={{ alignItems: 'flex-end', flexShrink: 0, maxWidth: 132 }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.accentSurface, fontSize: 13, fontWeight: '800' }}>
-                  {displayDiscountPercentage === null ? '—' : `${displayDiscountPercentage.toFixed(2)}%`}
+                  {displayDiscountPercentage === null ? '—' : (
+                    <MotionValueText
+                      value={displayDiscountPercentage}
+                      formatValue={formatDiscountPercentage}
+                      accessibilityLabel={formatDiscountPercentage(displayDiscountPercentage)}
+                    />
+                  )}
                 </Text>
                 <Text style={{ color: 'rgba(255,255,255,0.76)', fontSize: 9, fontWeight: '700', marginTop: 2 }}>
-                  {discountSavings === null ? '—' : money(discountSavings, tradeCurrency, { preserveSource: true })}
+                  {discountSavings === null ? '—' : (
+                    <MotionValueText
+                      value={discountSavings}
+                      formatValue={formatTradeCurrency}
+                      accessibilityLabel={formatTradeCurrency(discountSavings)}
+                    />
+                  )}
                 </Text>
               </View>
             </View>
@@ -378,9 +415,14 @@ function BuyerOverviewContent() {
                   {progress === null ? (
                     <Text style={{ color: colors.mutedForeground, fontSize: 9, marginTop: 9 }}>Shipment progress unavailable.</Text>
                   ) : (
-                    <View style={{ height: 5, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.secondary, marginTop: 10 }}>
-                      <View style={{ height: '100%', width: `${Math.min(100, Math.max(0, progress))}%`, borderRadius: 4, backgroundColor: colors.primary }} />
-                    </View>
+                    <MotionProgress
+                      value={progress}
+                      height={5}
+                      color={colors.primary}
+                      trackColor={colors.secondary}
+                      style={{ marginTop: 10 }}
+                      accessibilityLabel="Shipment progress"
+                    />
                   )}
                 </Card>
               </Pressable>
@@ -404,7 +446,15 @@ function BuyerOverviewContent() {
               </Card>
             ) : null}
             {unreadNotifications.map((item, index) => (
-              <Pressable key={first(item, ['id'], String(index))} accessibilityRole="button" onPress={() => router.push('/buyer-notifications')}>
+              <MotionReveal
+                key={first(item, ['id'], String(index))}
+                delay={Math.min(index * MOTION.revealStagger, MOTION.staggerCap)}
+              >
+              <Pressable
+                accessibilityRole="button"
+                android_ripple={reduceMotion ? undefined : { color: colors.secondary }}
+                onPress={() => router.push('/buyer-notifications')}
+              >
                 <Card style={{ padding: 12, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.secondary }}>
                     <Feather name="bell" size={14} color={colors.primary} />
@@ -417,6 +467,7 @@ function BuyerOverviewContent() {
                   <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
                 </Card>
               </Pressable>
+              </MotionReveal>
             ))}
           </> : null}
 

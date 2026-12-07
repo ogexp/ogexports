@@ -3,16 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useColors } from '@/hooks/useColors';
+import { MotionReveal } from '@/lib/motion';
 
 /** One consistent, compact brand lockup for sign-in and registration. */
 export function AuthBrandHeader() {
   const colors = useColors();
   return (
-    <View testID="auth-brand-header" pointerEvents="box-none" style={styles.container}>
-      <BrandMark width={120} />
-      <Text accessibilityRole="header" style={[styles.name, { color: colors.primary }]}>OG Exports</Text>
-      <Text style={[styles.tagline, { color: colors.mutedForeground }]}>Trusted sourcing. Global trade.</Text>
-    </View>
+    <MotionReveal variant="scale-in">
+      <View testID="auth-brand-header" pointerEvents="box-none" style={styles.container}>
+        <BrandMark width={120} />
+        <Text accessibilityRole="header" style={[styles.name, { color: colors.primary }]}>OG Exports</Text>
+        <Text style={[styles.tagline, { color: colors.mutedForeground }]}>Trusted sourcing. Global trade.</Text>
+      </View>
+    </MotionReveal>
   );
 }
 

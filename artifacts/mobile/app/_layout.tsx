@@ -193,7 +193,7 @@ function RootLayoutNav() {
   if (token && !appUnlocked) {
     return <>
       {systemBars}
-      <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'fade' : 'slide_from_right', animationDuration: MOTION.page, contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'fade' : isRTL ? 'slide_from_left' : 'slide_from_right', animationDuration: MOTION.page, contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' } }}>
         <Stack.Screen name="lock" />
         <Stack.Screen name="(auth)" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
@@ -204,7 +204,7 @@ function RootLayoutNav() {
     <>
       {systemBars}
       <Stack screenOptions={{
-        animation: reduceMotion ? 'fade' : 'slide_from_right',
+        animation: reduceMotion ? 'fade' : isRTL ? 'slide_from_left' : 'slide_from_right',
         animationDuration: MOTION.page,
         gestureEnabled: true,
         headerBackTitle: t('Back'),

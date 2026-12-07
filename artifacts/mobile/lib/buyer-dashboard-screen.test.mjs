@@ -30,7 +30,8 @@ test('partial and empty API data stays explicit rather than becoming invented me
   assert.match(screen, /Shipment progress unavailable/);
   assert.match(screen, /No upcoming deliveries/);
   assert.match(screen, /No active alerts/);
-  assert.match(charts, /rows\.length \? total : '—'/);
+  assert.match(charts, /value={total}/);
+  assert.match(charts, /money\(total, currency, \{ preserveSource: true \}\)/);
   assert.match(charts, /Status details are not available/);
 });
 
@@ -84,8 +85,9 @@ test('discount percentage is shown above the saved dollar amount', () => {
   const discountRow = screen.slice(rowStart, rowEnd);
 
   assert.ok(rowStart >= 0 && rowEnd > rowStart);
-  assert.ok(discountRow.indexOf('displayDiscountPercentage') < discountRow.indexOf('money(discountSavings'));
-  assert.match(discountRow, /displayDiscountPercentage\.toFixed\(2\).*%/);
+  assert.ok(discountRow.indexOf('displayDiscountPercentage') < discountRow.indexOf('discountSavings'));
+  assert.match(discountRow, /formatDiscountPercentage\(displayDiscountPercentage\)/);
+  assert.match(discountRow, /formatTradeCurrency\(discountSavings\)/);
 });
 
 test('dashboard opens with a professional localized heading and no profile hero card', () => {

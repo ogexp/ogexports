@@ -1366,6 +1366,8 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Company details saved. Next, upload the five required verification documents.","کمپنی کی تفصیلات محفوظ ہوگئیں۔ اب تصدیق کے لیے مطلوب پانچ دستاویزات اپ لوڈ کریں۔","تم حفظ تفاصيل الشركة. حمّل المستندات الخمسة المطلوبة للتحقق."],
   ["All required documents are submitted. Company contacts and trade preferences are optional.","تمام درکار دستاویزات جمع ہوگئیں۔ کمپنی کے رابطے اور تجارتی ترجیحات اختیاری ہیں۔","تم تقديم جميع المستندات المطلوبة. جهات اتصال الشركة وتفضيلات التجارة اختيارية."],
   ["Trade preferences","تجارتی ترجیحات","تفضيلات التجارة"],
+  ["Required document upload progress","درکار دستاویزات اپ لوڈ کرنے کی پیش رفت","تقدم رفع المستندات المطلوبة"],
+  ["Shipment progress","شپمنٹ کی پیش رفت","تقدم الشحنة"],
 ];
 
 const translations = new Map<string, Readonly<Partial<Record<Exclude<AppLanguage, 'en'>, string>>>>(

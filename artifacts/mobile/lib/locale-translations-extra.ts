@@ -14805,5 +14805,19 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "fr": "Préférences commerciales",
     "es": "Preferencias comerciales",
     "de": "Handelseinstellungen"
+  },
+  "Required document upload progress": {
+    "ru": "Загрузка обязательных документов",
+    "zh-CN": "必需文件上传进度",
+    "fr": "Progression du téléversement des documents requis",
+    "es": "Progreso de carga de documentos obligatorios",
+    "de": "Fortschritt beim Hochladen erforderlicher Dokumente"
+  },
+  "Shipment progress": {
+    "ru": "Ход доставки",
+    "zh-CN": "货运进度",
+    "fr": "Progression de l’expédition",
+    "es": "Progreso del envío",
+    "de": "Sendungsfortschritt"
   }
 };

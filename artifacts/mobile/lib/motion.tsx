@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, View, ViewStyle, type ViewProps } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Text as NativeText, View, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -98,33 +98,67 @@ export function useMotion() {
   return value;
 }
 
-export function MotionReveal({ children, delay = 0, style, testID, pointerEvents }: {
+export function MotionReveal({ children, delay = 0, style, testID, pointerEvents, variant = 'slide-up' }: {
   children: React.ReactNode;
   delay?: number;
   style?: ViewStyle;
   testID?: string;
   pointerEvents?: ViewProps['pointerEvents'];
+  variant?: 'fade' | 'slide-up' | 'scale-in';
 }) {
   const { reduceMotion } = useMotion();
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const translateY = React.useRef(new Animated.Value(reduceMotion || variant !== 'slide-up' ? 0 : MOTION.revealY)).current;
+  const scale = React.useRef(new Animated.Value(reduceMotion || variant !== 'scale-in' ? 1 : MOTION.modalScale)).current;
 
   useEffect(() => {
     if (reduceMotion) {
       opacity.setValue(1);
+      translateY.setValue(0);
+      scale.setValue(1);
       return;
     }
-    const animation = Animated.timing(opacity, {
-      toValue: 1,
-      duration: MOTION.component,
-      delay,
-      easing: MOTION.easeOut,
-      useNativeDriver: Platform.OS !== 'web',
-    });
+    const useNativeDriver = Platform.OS !== 'web';
+    const animations = [
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: MOTION.component,
+        delay,
+        easing: MOTION.easeOut,
+        useNativeDriver,
+        isInteraction: false,
+      }),
+    ];
+    if (variant === 'slide-up') {
+      animations.push(Animated.timing(translateY, {
+        toValue: 0,
+        duration: MOTION.component,
+        delay,
+        easing: MOTION.easeOut,
+        useNativeDriver,
+        isInteraction: false,
+      }));
+    }
+    if (variant === 'scale-in') {
+      animations.push(Animated.spring(scale, {
+        toValue: 1,
+        ...MOTION.spring,
+        useNativeDriver,
+        isInteraction: false,
+      }));
+    }
+    const animation = Animated.parallel(animations);
     animation.start();
     return () => animation.stop();
-  }, [delay, opacity, reduceMotion]);
+  }, [delay, opacity, reduceMotion, scale, translateY, variant]);
 
-  return <Animated.View testID={testID} pointerEvents={pointerEvents} style={[style, { opacity }]}>{children}</Animated.View>;
+  return <Animated.View
+    testID={testID}
+    pointerEvents={pointerEvents}
+    style={[style, { opacity, transform: [{ translateY }, { scale }] }]}
+  >
+    {children}
+  </Animated.View>;
 }
 
 export function MotionProgress({ value, height = 6, color, trackColor, style, accessibilityLabel }: {
@@ -171,4 +205,57 @@ export function MotionProgress({ value, height = 6, color, trackColor, style, ac
           transform: [{ scaleX: progress }],
         }} />}
   </View>;
+}
+
+export function MotionValueText({ value, formatValue, style, accessibilityLabel, duration = 560 }: {
+  value: number;
+  formatValue: (value: number) => string;
+  style?: StyleProp<TextStyle>;
+  accessibilityLabel: string;
+  duration?: number;
+}) {
+  const { reduceMotion, motionSettingsReady } = useMotion();
+  const currentValue = React.useRef(value);
+  const initialized = React.useRef(false);
+  const [display, setDisplay] = React.useState(() => formatValue(value));
+
+  React.useEffect(() => {
+    if (!motionSettingsReady || reduceMotion || !Number.isFinite(value)) {
+      currentValue.current = value;
+      initialized.current = true;
+      setDisplay(formatValue(value));
+      return;
+    }
+
+    const from = initialized.current ? currentValue.current : 0;
+    initialized.current = true;
+    if (Math.abs(value - from) < 0.0001) {
+      currentValue.current = value;
+      setDisplay(formatValue(value));
+      return;
+    }
+
+    let startedAt: number | null = null;
+    let lastPaintAt = 0;
+    let frame = 0;
+    const animate = (timestamp: number) => {
+      if (startedAt === null) startedAt = timestamp;
+      const progress = Math.min(1, (timestamp - startedAt) / duration);
+      const nextValue = from + (value - from) * MOTION.easeOut(progress);
+      currentValue.current = nextValue;
+      if (timestamp - lastPaintAt >= 32 || progress === 1) {
+        setDisplay(formatValue(progress === 1 ? value : nextValue));
+        lastPaintAt = timestamp;
+      }
+      if (progress < 1) frame = requestAnimationFrame(animate);
+      else currentValue.current = value;
+    };
+
+    currentValue.current = from;
+    setDisplay(formatValue(from));
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [duration, formatValue, motionSettingsReady, reduceMotion, value]);
+
+  return <NativeText accessibilityLabel={accessibilityLabel} style={style}>{display}</NativeText>;
 }

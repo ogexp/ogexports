@@ -18,6 +18,7 @@ import {
 } from '@workspace/api-client-react';
 import { first, list, messageOf, record } from '@/lib/data';
 import { summarizeBuyerVerificationSteps } from '@/lib/buyer-verification-summary';
+import { MotionProgress } from '@/lib/motion';
 import { buyerPushEnabledStorageKey } from '@/lib/buyer-push-settings';
 import { buyerPushTokenSecureStoreKey } from '@/lib/push-token-key';
 
@@ -277,9 +278,13 @@ export default function BuyerProfile() {
                 {verificationSummary.uploadedCount}/{verificationSummary.requiredCount}
               </Text>
             </View>
-            <View style={{ height: 6, overflow: 'hidden', borderRadius: 4, backgroundColor: colors.border }}>
-              <View style={{ width: `${uploadProgress}%`, height: '100%', borderRadius: 4, backgroundColor: colors.primary }} />
-            </View>
+            <MotionProgress
+              value={uploadProgress}
+              height={6}
+              color={colors.primary}
+              trackColor={colors.border}
+              accessibilityLabel="Required document upload progress"
+            />
             {verificationSummary.nextRequiredLabel ? (
               <View style={{ marginTop: 7 }}>
                 <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>Next required item</Text>

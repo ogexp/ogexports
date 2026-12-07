@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { translateUi } from '@/lib/strings';
-import { useMotion } from '@/lib/motion';
+import { MOTION, useMotion } from '@/lib/motion';
 import { TabBarBehaviorProvider, useTabBarBehavior } from '@/context/TabBarBehaviorContext';
 import { GlassLayers } from '@/components/GlassSurface';
 
@@ -38,6 +38,22 @@ function BuyerTabIcon({
   isDashboard: boolean;
 }) {
   const colors = useColors();
+  const { reduceMotion } = useMotion();
+  const iconScale = React.useRef(new Animated.Value(1)).current;
+  React.useEffect(() => {
+    if (reduceMotion) {
+      iconScale.setValue(1);
+      return;
+    }
+    const animation = Animated.spring(iconScale, {
+      toValue: focused ? 1.08 : 1,
+      ...MOTION.spring,
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [focused, iconScale, reduceMotion]);
   const iconColor = focused
     ? Platform.OS === 'android' ? colors.navigationAccent : colors.accentForeground
     : colors.mutedForeground;
@@ -48,7 +64,9 @@ function BuyerTabIcon({
   return (
     <View style={styles.tabIconFrame}>
       <View style={[styles.tabIconBadge, focused && Platform.OS !== 'android' && { backgroundColor: colors.accentSurface }]}>
-        {icon}
+        <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+          {icon}
+        </Animated.View>
       </View>
     </View>
   );

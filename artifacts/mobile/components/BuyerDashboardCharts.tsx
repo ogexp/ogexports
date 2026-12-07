@@ -1,10 +1,134 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Animated, View, type StyleProp, type TextStyle } from 'react-native';
 import { Card } from '@/components/InvestorUI';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useColors } from '@/hooks/useColors';
 import { amount, first, list, money } from '@/lib/data';
 import { mapBuyerDashboardOrderStatuses } from '@/lib/buyer-dashboard-data';
+import { MOTION, useMotion } from '@/lib/motion';
+
+function AnimatedCount({ value, style, accessibilityLabel }: {
+  value: number;
+  style?: StyleProp<TextStyle>;
+  accessibilityLabel: string;
+}) {
+  const { reduceMotion } = useMotion();
+  const progress = React.useRef(new Animated.Value(0)).current;
+  const previousValue = React.useRef(0);
+  const [range, setRange] = React.useState<[string, string]>(['0', String(value)]);
+
+  React.useEffect(() => {
+    const from = previousValue.current;
+    previousValue.current = value;
+    if (reduceMotion) {
+      progress.setValue(1);
+      setRange([String(value), String(value)]);
+      return;
+    }
+    setRange([String(from), String(value)]);
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: MOTION.component * 2,
+      easing: MOTION.easeOut,
+      useNativeDriver: false,
+      isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, reduceMotion, value]);
+
+  const count = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: range,
+    extrapolate: 'clamp',
+  });
+
+  return <Animated.Text accessibilityLabel={accessibilityLabel} style={style}>{count}</Animated.Text>;
+}
+
+function AnimatedSpendBar({ height, color, opacity, delay }: {
+  height: number;
+  color: string;
+  opacity: number;
+  delay: number;
+}) {
+  const { reduceMotion } = useMotion();
+  const reveal = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+
+  React.useEffect(() => {
+    if (reduceMotion) {
+      reveal.setValue(1);
+      return;
+    }
+    reveal.setValue(0);
+    const animation = Animated.sequence([
+      Animated.delay(delay),
+      Animated.spring(reveal, {
+        toValue: 1,
+        ...MOTION.spring,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [delay, reduceMotion, reveal]);
+
+  return (
+    <Animated.View
+      style={{
+        width: '72%',
+        height,
+        minHeight: 5,
+        borderTopLeftRadius: 5,
+        borderTopRightRadius: 5,
+        backgroundColor: color,
+        opacity: reduceMotion ? opacity : reveal.interpolate({ inputRange: [0, 1], outputRange: [0, opacity] }),
+        transformOrigin: 'center bottom',
+        transform: [{ scaleY: reveal }],
+      }}
+    />
+  );
+}
+
+function AnimatedStatusSegment({ width, color, delay }: { width: number; color: string; delay: number }) {
+  const { reduceMotion } = useMotion();
+  const reveal = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+
+  React.useEffect(() => {
+    if (reduceMotion) {
+      reveal.setValue(1);
+      return;
+    }
+    reveal.setValue(0);
+    const animation = Animated.sequence([
+      Animated.delay(delay),
+      Animated.timing(reveal, {
+        toValue: 1,
+        duration: MOTION.component,
+        easing: MOTION.easeOut,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [delay, reduceMotion, reveal]);
+
+  return (
+    <Animated.View
+      style={{
+        width: `${width}%`,
+        height: '100%',
+        backgroundColor: color,
+        opacity: reveal,
+        transformOrigin: 'left center',
+        transform: [{ scaleX: reveal }],
+      }}
+    />
+  );
+}
 
 export function BuyerSpendTrendCard({ points, currency, yearOverYear }: {
   points: unknown;
@@ -40,7 +164,12 @@ export function BuyerSpendTrendCard({ points, currency, yearOverYear }: {
               const isLatest = index === series.length - 1;
               return (
                 <View key={`${point.month}-${index}`} style={{ flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' }}>
-                  <View style={{ width: '72%', height, minHeight: 5, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: isLatest ? colors.accentSurface : colors.primary, opacity: point.value > 0 ? 1 : 0.25 }} />
+                  <AnimatedSpendBar
+                    height={height}
+                    color={isLatest ? colors.accentSurface : colors.primary}
+                    opacity={point.value > 0 ? 1 : 0.25}
+                    delay={index * MOTION.revealStagger}
+                  />
                 </View>
               );
             })}
@@ -79,13 +208,24 @@ export function BuyerOrdersByStatusCard({ statuses }: { statuses: unknown }) {
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '800' }}>Orders by status</Text>
       <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 4 }}>Current orders and pending RFQs</Text>
       <View style={{ height: 9, flexDirection: 'row', overflow: 'hidden', borderRadius: 8, backgroundColor: colors.secondary, marginTop: 14 }}>
-        {segments.filter(segment => segment.value > 0).map(segment => (
-          <View key={`${segment.name}-${segment.index}`} style={{ width: `${total > 0 ? segment.value / total * 100 : 0}%`, height: '100%', backgroundColor: segment.color }} />
+        {segments.filter(segment => segment.value > 0).map((segment, index) => (
+          <AnimatedStatusSegment
+            key={`${segment.name}-${segment.index}`}
+            width={total > 0 ? segment.value / total * 100 : 0}
+            color={segment.color}
+            delay={index * MOTION.revealStagger}
+          />
         ))}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 5 }}>
         <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>Order records</Text>
-        <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '800' }}>{rows.length ? total : '—'}</Text>
+        {rows.length ? (
+          <AnimatedCount
+            value={total}
+            style={{ color: colors.foreground, fontSize: 13, fontWeight: '800' }}
+            accessibilityLabel={`${total} order records`}
+          />
+        ) : <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '800' }}>—</Text>}
       </View>
       <View style={{ gap: 10, marginTop: 7 }}>
         {segments.map(row => {
@@ -95,7 +235,11 @@ export function BuyerOrdersByStatusCard({ statuses }: { statuses: unknown }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 4 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: row.color }} />
                 <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 10 }}>{row.name}</Text>
-                <Text style={{ color: colors.foreground, fontSize: 10, fontWeight: '800' }}>{row.value}</Text>
+                <AnimatedCount
+                  value={row.value}
+                  style={{ color: colors.foreground, fontSize: 10, fontWeight: '800' }}
+                  accessibilityLabel={`${row.value} ${row.name}`}
+                />
               </View>
               <View style={{ height: 4, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.secondary }}>
                 <View style={{ height: '100%', width: `${ratio * 100}%`, backgroundColor: row.color }} />

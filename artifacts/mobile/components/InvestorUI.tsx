@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Modal,
   PanResponder,
   Platform,
@@ -183,6 +184,7 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
       else actionFeedback();
       onPress();
     }} disabled={disabled || loading}
+      android_ripple={{ color: secondary ? colors.secondary : colors.accentSurface, borderless: false }}
       style={({ pressed }) => [s.button, buttonSurface, {
         opacity: disabled ? 0.48 : pressed ? 0.9 : 1,
          transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
@@ -349,8 +351,39 @@ export function EmptyState({ title, body, icon = 'inbox' }: { title: string; bod
 export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: string; lines?: number }) {
   const colors = useColors();
   const { preferences } = useAppPreferences();
+  const { reduceMotion } = useMotion();
+  const [sweepWidth, setSweepWidth] = React.useState(0);
+  const shimmer = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (reduceMotion) {
+      shimmer.setValue(0);
+      return;
+    }
+    const sweep = Animated.loop(Animated.timing(shimmer, {
+      toValue: 1,
+      duration: 1350,
+      easing: Easing.linear,
+      useNativeDriver: true,
+      isInteraction: false,
+    }));
+    sweep.start();
+    return () => sweep.stop();
+  }, [reduceMotion, shimmer]);
+  const shimmerTranslate = shimmer.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-96, Math.max(0, sweepWidth + 96)],
+  });
+  const shimmerOpacity = shimmer.interpolate({
+    inputRange: [0, 0.36, 0.68, 1],
+    outputRange: [0, 0.24, 0.24, 0],
+  });
   return <Card>
-    <View accessibilityRole="progressbar" accessibilityLabel={translateUi(label, preferences.language)} style={{ gap: 12 }}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={translateUi(label, preferences.language)}
+      onLayout={event => setSweepWidth(event.nativeEvent.layout.width)}
+      style={{ gap: 12, overflow: 'hidden' }}
+    >
       <View style={{ opacity: 0.72, width: '40%', height: 13, borderRadius: 7, backgroundColor: colors.secondary }} />
       {Array.from({ length: Math.max(1, lines - 1) }, (_, index) => (
         <View key={index} style={{
@@ -361,6 +394,21 @@ export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: strin
           backgroundColor: colors.secondary,
         }} />
       ))}
+      {!reduceMotion && sweepWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: -12,
+            bottom: -12,
+            left: 0,
+            width: 96,
+            backgroundColor: colors.glassTintTeal,
+            opacity: shimmerOpacity,
+            transform: [{ translateX: shimmerTranslate }, { skewX: '-16deg' }],
+          }}
+        />
+      ) : null}
     </View>
   </Card>;
 }
@@ -369,6 +417,7 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
   const colors = useColors();
   const { reduceMotion } = useMotion();
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const scale = React.useRef(new Animated.Value(reduceMotion ? 1 : MOTION.modalScale)).current;
   const feedbackFired = React.useRef(false);
   const isAcknowledgement = feedback === 'ack';
   const isAttention = feedback === 'attention';
@@ -382,16 +431,27 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
     }
     if (reduceMotion) {
       opacity.setValue(1);
+      scale.setValue(1);
       return;
     }
-    const entrance = Animated.timing(opacity, {
-      toValue: 1,
-      duration: MOTION.micro,
-      useNativeDriver: Platform.OS !== 'web',
-    });
+    const useNativeDriver = Platform.OS !== 'web';
+    const entrance = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: MOTION.micro,
+        useNativeDriver,
+        isInteraction: false,
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        ...MOTION.successSpring,
+        useNativeDriver,
+        isInteraction: false,
+      }),
+    ]);
     entrance.start();
     return () => entrance.stop();
-  }, [feedback, opacity, reduceMotion]);
+  }, [feedback, opacity, reduceMotion, scale]);
   return <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
     <Animated.View style={{
       width: 48,
@@ -401,6 +461,7 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
       justifyContent: 'center',
       backgroundColor: markBackground,
       opacity,
+      transform: [{ scale }],
     }}>
       <Feather name={icon || (isAttention ? 'alert-circle' : isAcknowledgement ? 'clock' : 'check')} size={23} color={markColor} />
     </Animated.View>
