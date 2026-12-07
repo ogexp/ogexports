@@ -190,6 +190,9 @@ test('buyer app route allowlist blocks investor screens and permits buyer suppor
   assert.equal(isBuyerAppRoute('(auth)', '/login'), true);
   assert.equal(isBuyerAppRoute('buyer-checkout', '/buyer-checkout'), true);
   assert.equal(isBuyerAppRoute('buyer-cart', '/buyer-cart'), true);
+  assert.equal(isBuyerAppRoute('buyer-live-chat', '/buyer-live-chat'), true);
+  assert.equal(isBuyerRoutePublicBeforeAuth('buyer-live-chat'), false);
+  assert.equal(resolveBuyerPostAuthHref('/buyer-live-chat'), '/buyer-live-chat');
   assert.equal(isBuyerAppRoute('buyer-product', '/buyer-product/42'), true);
   assert.equal(isBuyerAppRoute('account', '/account/notifications'), true);
   assert.equal(isBuyerAppRoute('(tabs)', '/'), false);

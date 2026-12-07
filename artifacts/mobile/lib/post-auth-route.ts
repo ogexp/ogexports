@@ -207,6 +207,7 @@ export function isBuyerAppRoute(firstSegment: string, pathname: string): boolean
     'buyer-cart',
     'buyer-checkout',
     'buyer-orders',
+    'buyer-live-chat',
     'buyer-product',
     'buyer-order',
     'buyer-quotation',
