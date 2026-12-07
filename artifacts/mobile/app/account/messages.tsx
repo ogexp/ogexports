@@ -330,6 +330,7 @@ export function SupportMessages({
     scrollable={mode !== 'chat'}
     hideHeader={buyerMode}
     edgeToEdgeContent={buyerMode && mode === 'chat'}
+    safeAreaTop={buyerMode && mode === 'chat'}
   >
     {buyerMode ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, marginHorizontal: mode === 'chat' ? 20 : 0 }}>
       {onBack ? <Pressable

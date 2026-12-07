@@ -24,6 +24,7 @@ test('live chat is a separate screen with a back path to support options', () =>
   assert.match(liveChat, /initialMode="chat"/);
   assert.match(liveChat, /router\.replace\('\/\(buyer-tabs\)\/buyer-messages'\)/);
   assert.match(rootLayout, /Stack\.Screen name="buyer-live-chat"/);
+  assert.match(supportMessages, /safeAreaTop=\{buyerMode && mode === 'chat'\}/);
 });
 
 test('support hub keeps the buyer tab bar visible while its content scrolls', () => {
