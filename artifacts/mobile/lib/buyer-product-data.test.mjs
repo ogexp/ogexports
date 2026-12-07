@@ -11,7 +11,7 @@ import {
   resolveBuyerProductImageUrl,
 } from './buyer-product-data.ts';
 import { formatFobPrice } from './format-fob-price.ts';
-import { buyerPriceDetails } from './buyer-pricing.ts';
+import { buyerPriceDetails, buyerProductUnitOfMeasure } from './buyer-pricing.ts';
 
 test('catalogue product prices display their FOB basis and quote-only products stay unpriced', () => {
   assert.equal(formatFobPrice(1680, 'PKR'), 'FOB · PKR 1,680');
@@ -27,8 +27,36 @@ test('catalogue product prices display their FOB basis and quote-only products s
     discountPercentage: 15,
     discountAmountPerUnit: 15,
     currency: 'USD',
-    unitOfMeasure: 'kg',
+    unitOfMeasure: 'KG',
   });
+  assert.equal(buyerProductUnitOfMeasure({
+    name: 'Reed Mats (Kizraan)',
+    category: 'Natural & Woven Products',
+    unit_of_measure: 'MT',
+  }), 'm²');
+  assert.equal(buyerPriceDetails({
+    name: 'Reed Mats (Kizraan)',
+    fob: 6,
+    unit_of_measure: 'MT',
+  }).unitOfMeasure, 'm²');
+  const reedMatPrice = buyerPriceDetails({
+    name: 'Reed Mats (Kizraan)',
+    fob: 6,
+    unit_of_measure: 'MT',
+  });
+  assert.equal(formatFobPrice(reedMatPrice.salePrice, reedMatPrice.currency, reedMatPrice.unitOfMeasure), 'FOB · USD 6 / m²');
+  assert.equal(buyerPriceDetails({
+    name: 'Ground Turmeric',
+    category: { name: 'Spices, Herbs & Condiments' },
+    fob: 12,
+  }).unitOfMeasure, 'KG');
+  assert.equal(buyerPriceDetails({
+    name: 'Yellow Maize',
+    category: 'Grains & Cereals',
+    fob: 290,
+  }).unitOfMeasure, 'MT');
+  assert.equal(buyerPriceDetails({ price_unit: 'Square meter' }).unitOfMeasure, 'm²');
+  assert.equal(buyerPriceDetails({ price_unit: '40 KG Bag' }).unitOfMeasure, '40 KG Bag');
   assert.deepEqual(buyerPriceDetails({
     fob: 100,
     list_unit_price: 100,
@@ -60,6 +88,7 @@ test('buyer product price surfaces consistently show the FOB basis', () => {
   assert.match(cart, /BuyerProductPrice product=\{item\}/);
   assert.match(cartEditor, /BuyerProductImage/);
   assert.match(checkout, /formatFobPrice\(/);
+  assert.match(checkout, /buyerProductUnitOfMeasure\(item\)/);
   assert.match(quotation, /FOB unit price:/);
 });
 

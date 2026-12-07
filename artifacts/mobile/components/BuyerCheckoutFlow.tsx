@@ -36,6 +36,7 @@ import { amount, first, list, messageOf, record } from '@/lib/data';
 import { rowsFromResponse } from '@/lib/buyer-data';
 import { formatFobPrice } from '@/lib/format-fob-price';
 import { buyerCartPaymentTerms } from '@/lib/buyer-product-data';
+import { buyerProductUnitOfMeasure } from '@/lib/buyer-pricing';
 import { buyerCartItemMinimumQuantity, nextBuyerCartQuantity } from '@/lib/buyer-cart-flow';
 import {
   buildBuyerCheckoutNotes,
@@ -946,7 +947,7 @@ export function BuyerCheckoutFlow({ cartMode = false }: { cartMode?: boolean }) 
                   const product = record(item.product);
                   const quantity = amount(item, ['qty']) ?? 0;
                   const unitPrice = amount(item, ['unit_price']) ?? 0;
-                  const unit = first(item, ['unit_of_measure'], first(product, ['unit_of_measure'], 'MT'));
+                  const unit = buyerProductUnitOfMeasure(item);
                   const productName = first(product, ['name'], first(item, ['product_name'], 'Export product'));
                   return (
                     <View key={first(item, ['id'], String(index))} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 11, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.glassEdge }}>

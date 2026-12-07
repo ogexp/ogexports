@@ -28,7 +28,7 @@ test('guest cart rows retain product details, images, FOB price and MOQ quantity
     list_unit_price: 1360,
     discount_percentage: 0,
     discount_amount_per_unit: 0,
-    unit_of_measure: 'MT',
+    unit_of_measure: '',
     currency: 'USD',
     product: entry.product,
   });

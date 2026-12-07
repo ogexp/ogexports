@@ -111,7 +111,14 @@ export function buyerGuestCartRow(entry: BuyerGuestCartEntry): Record<string, un
     list_unit_price: basePrice,
     discount_percentage: discountPercentage,
     discount_amount_per_unit: discountAmountPerUnit,
-    unit_of_measure: first(product, ['unit_of_measure', 'unitOfMeasure'], 'MT'),
+    unit_of_measure: first(product, [
+      'unit_of_measure',
+      'unitOfMeasure',
+      'price_unit',
+      'priceUnit',
+      'quantity_unit',
+      'measurement_unit',
+    ]),
     currency: first(product, ['currency'], 'USD').toUpperCase(),
     product,
   };
