@@ -334,12 +334,42 @@ export default function BuyerProductDetails() {
                 <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 8 }}>OG Exports product</Text>
               </View>
             )}
-            <View style={{ position: 'absolute', top: 13, left: 13, flexDirection: 'row', gap: 7 }}>
-              <View style={{ borderRadius: 18, backgroundColor: colors.card, paddingHorizontal: 10, paddingVertical: 6 }}>
-                <Text style={{ color: colors.accentText, fontSize: 10, fontWeight: '800' }}>{categoryName(product)}</Text>
+            <View
+              testID="buyer-product-trust-badges"
+              style={{
+                position: 'absolute',
+                top: insets.top + 60,
+                left: 14,
+                right: 64,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 7,
+              }}
+            >
+              <View style={{
+                maxWidth: '65%',
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: colors.glassBorder,
+                backgroundColor: colors.glassFill,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+              }}>
+                <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 10, fontWeight: '800' }}>{categoryName(product)}</Text>
               </View>
               {first(product, ['status']).toLowerCase() === 'approved' ? (
-                <View style={{ borderRadius: 18, backgroundColor: colors.statusSuccessBackground, paddingHorizontal: 10, paddingVertical: 6 }}>
+                <View style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor: colors.glassBorder,
+                  backgroundColor: colors.statusSuccessBackground,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                }}>
+                  <Feather name="check-circle" size={11} color={colors.statusSuccess} />
                   <Text style={{ color: colors.statusSuccess, fontSize: 10, fontWeight: '800' }}>OG approved</Text>
                 </View>
               ) : null}
@@ -374,16 +404,16 @@ export default function BuyerProductDetails() {
               onPress={() => void handleToggleFavorite()}
               style={({ pressed }) => ({
                 position: 'absolute',
-                top: 12,
+                top: insets.top + 8,
                 right: 12,
                 width: 42,
                 height: 42,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 21,
-                backgroundColor: colors.card,
+                backgroundColor: colors.glassFill,
                 borderWidth: 1,
-                borderColor: colors.border,
+                borderColor: colors.glassBorder,
                 opacity: pressed ? 0.78 : 1,
               })}
             >

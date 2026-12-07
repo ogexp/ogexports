@@ -288,6 +288,9 @@ test('product photo reaches the top with only a glass back control', () => {
   assert.match(detail, /hideHeader\s+refreshable\s+edgeToEdgeTop/);
   assert.match(detail, /overlay=\{\(/);
   assert.match(detail, /testID="buyer-product-header-back"/);
+  assert.match(detail, /testID="buyer-product-trust-badges"/);
+  assert.match(detail, /top: insets\.top \+ 60/);
+  assert.match(detail, /top: insets\.top \+ 8/);
   assert.match(detail, /goBackOrReplace\('\/\(buyer-tabs\)\/buyer-products'\)/);
   assert.doesNotMatch(detail, /buyer-product-header-title|Product details<\/Text>/);
   assert.match(screen, /edgeToEdgeTop\s*\?\s*0/);
