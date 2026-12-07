@@ -112,6 +112,30 @@ test('container MOQ labels show the container size without the metric-ton estima
   assert.equal(buyerProductMinimumOrderLabel({ moq: '20 MT' }), '20 MT');
 });
 
+test('Fresh Produce products show a 40ft reefer MOQ on cards and details', () => {
+  assert.equal(
+    buyerProductMinimumOrderLabel({
+      category: { name: 'Fresh Produce' },
+      moq: '1 × 20ft Container (~27 MT)',
+    }),
+    '1 × 40ft reefer',
+  );
+  assert.equal(
+    buyerProductMinimumOrderLabel({
+      category_name: 'Fresh Vegetables',
+      min_order: '15 MT',
+    }),
+    '1 × 40ft reefer',
+  );
+  assert.equal(
+    buyerProductMinimumOrderLabel({
+      category: { name: 'Grains & Cereals' },
+      moq: '1 × 20ft Container (~27 MT)',
+    }),
+    '1 × 20ft container',
+  );
+});
+
 test('buyer homepage product sections use consistent premium spacing', () => {
   const homeCatalog = readFileSync(new URL('../components/BuyerHomeCatalog.tsx', import.meta.url), 'utf8');
 
