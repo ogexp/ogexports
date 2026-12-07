@@ -267,13 +267,14 @@ test('all Buyer product photos use URL normalization, lazy requests, and disk ca
   }
 });
 
-test('product detail photos are full-bleed and open in a swipeable full-screen viewer', () => {
+test('product detail photos open by tapping without a full-screen overlay icon', () => {
   const detail = readFileSync(new URL('../app/buyer-product/[id].tsx', import.meta.url), 'utf8');
   const imageComponent = readFileSync(new URL('../components/BuyerProductImage.tsx', import.meta.url), 'utf8');
 
   assert.match(detail, /galleryWidth = Math\.max\(1, windowWidth\)/);
   assert.match(detail, /marginHorizontal: -20/);
-  assert.match(detail, /testID="buyer-product-gallery-fullscreen"/);
+  assert.doesNotMatch(detail, /buyer-product-gallery-fullscreen|name="maximize"/);
+  assert.match(detail, /onPress=\{\(\) => setFullscreenGalleryOpen\(true\)\}/);
   assert.match(detail, /presentationStyle="fullScreen"/);
   assert.match(detail, /contentFit="contain"/);
   assert.match(detail, /testID="buyer-product-gallery-close"/);

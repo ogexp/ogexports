@@ -335,28 +335,6 @@ export default function BuyerProductDetails() {
               </View>
             )}
             <Pressable
-              testID="buyer-product-gallery-fullscreen"
-              accessibilityRole="button"
-              accessibilityLabel="View product photos full screen"
-              onPress={() => setFullscreenGalleryOpen(true)}
-              style={({ pressed }) => ({
-                position: 'absolute',
-                bottom: 12,
-                left: 12,
-                width: 42,
-                height: 42,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 15,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.glassBorder,
-                opacity: pressed ? 0.78 : 1,
-              })}
-            >
-              <Feather name="maximize" size={17} color={colors.foreground} />
-            </Pressable>
-            <Pressable
               testID={`buyer-product-detail-favorite-${productId}`}
               accessibilityRole="button"
               accessibilityLabel={favorite ? `Remove ${name} from saved products` : `Save ${name}`}
