@@ -237,3 +237,16 @@ test('all Buyer product photos use URL normalization, lazy requests, and disk ca
     assert.doesNotMatch(surface, /<Image\b/, 'product surfaces should share the cached remote-image component');
   }
 });
+
+test('product detail photos are full-bleed and open in a swipeable full-screen viewer', () => {
+  const detail = readFileSync(new URL('../app/buyer-product/[id].tsx', import.meta.url), 'utf8');
+  const imageComponent = readFileSync(new URL('../components/BuyerProductImage.tsx', import.meta.url), 'utf8');
+
+  assert.match(detail, /galleryWidth = Math\.max\(1, windowWidth\)/);
+  assert.match(detail, /marginHorizontal: -20/);
+  assert.match(detail, /testID="buyer-product-gallery-fullscreen"/);
+  assert.match(detail, /presentationStyle="fullScreen"/);
+  assert.match(detail, /contentFit="contain"/);
+  assert.match(detail, /testID="buyer-product-gallery-close"/);
+  assert.match(imageComponent, /contentFit = 'cover'/);
+});

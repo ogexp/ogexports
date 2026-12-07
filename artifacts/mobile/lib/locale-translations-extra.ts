@@ -8779,6 +8779,20 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Cerrar filtros de productos",
     "de": "Produktfilter schließen"
   },
+  "Close product photos": {
+    "ru": "Закрыть фотографии товара",
+    "zh-CN": "关闭产品图片",
+    "fr": "Fermer les photos du produit",
+    "es": "Cerrar las fotos del producto",
+    "de": "Produktfotos schließen"
+  },
+  "View product photos full screen": {
+    "ru": "Посмотреть фотографии товара на весь экран",
+    "zh-CN": "全屏查看产品图片",
+    "fr": "Afficher les photos du produit en plein écran",
+    "es": "Ver las fotos del producto en pantalla completa",
+    "de": "Produktfotos im Vollbild anzeigen"
+  },
   "Close support options": {
     "ru": "Закрыть опции поддержки",
     "zh-CN": "关闭支持选项",

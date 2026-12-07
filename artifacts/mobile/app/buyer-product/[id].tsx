@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { Card, EmptyState, ErrorState, LoadingCard, Screen } from '@/components/InvestorUI';
@@ -76,7 +78,8 @@ function ValueSection({ title, values }: { title: string; values: string[] }) {
 
 export default function BuyerProductDetails() {
   const colors = useColors();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { ready, token, apiOrigin, user } = useAuth();
   const guestFlow = useBuyerGuestFlow();
@@ -99,7 +102,9 @@ export default function BuyerProductDetails() {
     [numericId, products, validId],
   );
   const galleryRef = useRef<ScrollViewInstance | null>(null);
+  const fullscreenGalleryRef = useRef<ScrollViewInstance | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [fullscreenGalleryOpen, setFullscreenGalleryOpen] = useState(false);
   const [added, setAdded] = useState(false);
   const [actionError, setActionError] = useState('');
   const [reportError, setReportError] = useState('');
@@ -113,7 +118,8 @@ export default function BuyerProductDetails() {
   );
   const addToCart = useAddBuyerCartItem();
   const name = product ? first(product, ['name'], 'Export product') : 'Product details';
-  const galleryWidth = Math.max(1, windowWidth - 40);
+  const galleryWidth = Math.max(1, windowWidth);
+  const galleryHeight = Math.round(Math.min(430, Math.max(320, windowHeight * 0.42)));
   const reportDownloadPath = product ? buyerProductReportDownloadPath(product) : '';
   const hasPdfReport = !!product && buyerProductHasPdfReport(product);
   const productApproved = !!product && first(product, ['status']).toLowerCase() === 'approved';
@@ -157,6 +163,7 @@ export default function BuyerProductDetails() {
 
   useEffect(() => {
     setActiveImageIndex(0);
+    setFullscreenGalleryOpen(false);
     setAdded(false);
     setActionError('');
     setReportError('');
@@ -241,7 +248,18 @@ export default function BuyerProductDetails() {
 
       {product ? (
         <>
-          <View testID="buyer-product-gallery" style={{ height: 246, overflow: 'hidden', borderRadius: 24, backgroundColor: colors.secondary }}>
+          <View
+            testID="buyer-product-gallery"
+            style={{
+              height: galleryHeight,
+              width: galleryWidth,
+              marginHorizontal: -20,
+              overflow: 'hidden',
+              borderBottomLeftRadius: 28,
+              borderBottomRightRadius: 28,
+              backgroundColor: colors.secondary,
+            }}
+          >
             {galleryImages.length ? (
               <ScrollView
                 ref={galleryRef}
@@ -255,16 +273,22 @@ export default function BuyerProductDetails() {
                 }}
               >
                 {galleryImages.map((uri, index) => (
-                  <View key={`${uri}-${index}`} style={{ width: galleryWidth, height: 246 }}>
+                  <Pressable
+                    key={`${uri}-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} product photo ${index + 1} of ${galleryImages.length}`}
+                    onPress={() => setFullscreenGalleryOpen(true)}
+                    style={{ width: galleryWidth, height: galleryHeight }}
+                  >
                     <BuyerProductImage
                       testID={`buyer-product-gallery-image-${index + 1}`}
                       uri={uri}
                       label={`${name} product photo ${index + 1} of ${galleryImages.length}`}
                       fallbackLabel="OG Exports product"
                       priority={index === activeImageIndex ? 'high' : 'low'}
-                      style={{ width: '100%', height: '100%' }}
+                      style={{ width: galleryWidth, height: galleryHeight }}
                     />
-                  </View>
+                  </Pressable>
                 ))}
               </ScrollView>
             ) : (
@@ -283,6 +307,28 @@ export default function BuyerProductDetails() {
                 </View>
               ) : null}
             </View>
+            <Pressable
+              testID="buyer-product-gallery-fullscreen"
+              accessibilityRole="button"
+              accessibilityLabel="View product photos full screen"
+              onPress={() => setFullscreenGalleryOpen(true)}
+              style={({ pressed }) => ({
+                position: 'absolute',
+                bottom: 12,
+                left: 12,
+                width: 42,
+                height: 42,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 15,
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.glassBorder,
+                opacity: pressed ? 0.78 : 1,
+              })}
+            >
+              <Feather name="maximize" size={17} color={colors.foreground} />
+            </Pressable>
             <Pressable
               testID={`buyer-product-detail-favorite-${productId}`}
               accessibilityRole="button"
@@ -347,6 +393,90 @@ export default function BuyerProductDetails() {
               ))}
             </ScrollView>
           ) : null}
+          <Modal
+            visible={fullscreenGalleryOpen && galleryImages.length > 0}
+            transparent={false}
+            animationType="fade"
+            presentationStyle="fullScreen"
+            statusBarTranslucent
+            onShow={() => fullscreenGalleryRef.current?.scrollTo({
+              x: activeImageIndex * galleryWidth,
+              y: 0,
+              animated: false,
+            })}
+            onRequestClose={() => setFullscreenGalleryOpen(false)}
+          >
+            <View testID="buyer-product-gallery-viewer" style={{ flex: 1, backgroundColor: colors.background }}>
+              <StatusBar hidden />
+              <ScrollView
+                ref={fullscreenGalleryRef}
+                horizontal
+                pagingEnabled
+                bounces={false}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={event => {
+                  const index = Math.round(event.nativeEvent.contentOffset.x / galleryWidth);
+                  const nextIndex = Math.max(0, Math.min(index, galleryImages.length - 1));
+                  setActiveImageIndex(nextIndex);
+                  galleryRef.current?.scrollTo({ x: nextIndex * galleryWidth, y: 0, animated: false });
+                }}
+              >
+                {galleryImages.map((uri, index) => (
+                  <View key={`${uri}-full-${index}`} style={{ width: galleryWidth, height: windowHeight, alignItems: 'center', justifyContent: 'center' }}>
+                    <BuyerProductImage
+                      uri={uri}
+                      label={`${name} product photo ${index + 1} of ${galleryImages.length}`}
+                      priority={index === activeImageIndex ? 'high' : 'low'}
+                      contentFit="contain"
+                      backgroundColor={colors.background}
+                      style={{ width: galleryWidth, height: windowHeight }}
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+              <Pressable
+                testID="buyer-product-gallery-close"
+                accessibilityRole="button"
+                accessibilityLabel="Close product photos"
+                onPress={() => setFullscreenGalleryOpen(false)}
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  position: 'absolute',
+                  top: insets.top + 14,
+                  right: 18,
+                  width: 44,
+                  height: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 16,
+                  backgroundColor: 'rgba(10, 18, 20, 0.76)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255, 255, 255, 0.22)',
+                  opacity: pressed ? 0.78 : 1,
+                })}
+              >
+                <Feather name="x" size={22} color="#FFFFFF" />
+              </Pressable>
+              <View
+                testID="buyer-product-gallery-page-count"
+                style={{
+                  position: 'absolute',
+                  bottom: insets.bottom + 26,
+                  alignSelf: 'center',
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: 18,
+                  backgroundColor: 'rgba(10, 18, 20, 0.76)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255, 255, 255, 0.22)',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                  {String(activeImageIndex + 1).padStart(2, '0')} / {String(galleryImages.length).padStart(2, '0')}
+                </Text>
+              </View>
+            </View>
+          </Modal>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 4 }}>
             <Pressable
               testID="buyer-product-download-lab-report"
