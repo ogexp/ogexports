@@ -170,7 +170,7 @@ export function OpportunityCard({ item, featured, progress, apiOrigin, onPress }
   const statusColor = status.group === 'Completed'
     ? { foreground: colors.statusSuccess, background: colors.statusSuccessBackground }
     : status.group === 'Shipping'
-      ? { foreground: colors.statusPendingText, background: colors.statusPendingBackground }
+      ? { foreground: colors.statusPending, background: colors.statusPendingBackground }
       : status.group === 'Open'
         ? { foreground: colors.primary, background: colors.lightGreen }
         : { foreground: colors.mutedForeground, background: colors.secondary };

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
@@ -8,24 +8,15 @@ import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollV
 import { Action, Card } from '@/components/InvestorUI';
 import { useAuth } from '@/context/AuthContext';
 import { messageOf, record } from '@/lib/data';
-import { useInvestorRegister } from '@workspace/api-client-react';
+import { useBuyerRegister } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOTION, MotionReveal, motionHaptic } from '@/lib/motion';
 import { goBackOrReplace } from '@/lib/safe-navigation';
 import { normalizeAuthResponse, readEmailVerificationChallenge } from '@/lib/auth-response';
+import { hasBuyerAccount, postAuthRouteForAccount } from '@/lib/account-role';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
-
-const PASSWORD_POLICY_MESSAGE = 'Use 8–128 characters with uppercase and lowercase letters, a number, and a symbol.';
-
-function isStrongPassword(value: string) {
-  return value.length >= 8
-    && value.length <= 128
-    && /[A-Z]/.test(value)
-    && /[a-z]/.test(value)
-    && /\d/.test(value)
-    && /[^A-Za-z0-9\s]/.test(value);
-}
+import { buyerRegistrationPayload, validateBuyerRegistration } from '@/lib/buyer-registration';
 
 type RegisterFieldProps = {
   label: string;
@@ -97,15 +88,19 @@ function RegisterField({
 }
 
 export default function Register() {
-  const { apiOrigin, setChallenge } = useAuth();
+  const { apiOrigin, setChallenge, acceptSession } = useAuth();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const postAuthPath = Array.isArray(returnTo) ? returnTo[0] : returnTo;
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const mutation = useInvestorRegister({ request: { timeoutMs: 45000, responseType: 'json' } });
+  const mutation = useBuyerRegister({ request: { timeoutMs: 45000, responseType: 'json' } });
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [focusedField, setFocusedField] = useState<'fullName' | 'email' | 'password' | null>(null);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [focusedField, setFocusedField] = useState<'fullName' | 'email' | 'password' | 'confirmPassword' | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const passwordRequirements = [
     { label: '8–128 characters', met: password.length >= 8 && password.length <= 128 },
@@ -116,27 +111,45 @@ export default function Register() {
 
   async function submit() {
     setError('');
-    if (!fullName.trim()) { setError('Enter your full name.'); return; }
-    if (!email.trim()) { setError('Enter your email address.'); return; }
-    if (!isStrongPassword(password)) { setError(PASSWORD_POLICY_MESSAGE); return; }
+    const validation = validateBuyerRegistration({ fullName, email, password, confirmPassword });
+    if (validation) {
+      setError({
+        name_required: 'Enter your full name.',
+        email_required: 'Enter your email address.',
+        email_invalid: 'Enter a valid email address.',
+        password_weak: 'Use 8–128 characters with uppercase and lowercase letters, a number, and a symbol.',
+        password_mismatch: 'Passwords do not match.',
+      }[validation]);
+      return;
+    }
     if (!apiOrigin) {
-      setError('The investor service is not configured for this app. Contact OG Exports support.');
+      setError('The OG Exports service is not configured for this app. Contact support.');
       return;
     }
     try {
-      const result = normalizeAuthResponse(await mutation.mutateAsync({
-        data: {
-          name: fullName.trim(),
-          email: email.trim(),
-          password,
-          password_confirmation: password,
-          account_type: 'investor',
-        },
-      }));
+      const response = await mutation.mutateAsync({
+        data: buyerRegistrationPayload({ fullName, email, password, confirmPassword }),
+      });
+      const result = normalizeAuthResponse(response);
+      const sessionToken = typeof result.token === 'string' ? result.token.trim() : '';
+      const sessionUser = record(result.user);
+      if (sessionToken && Object.keys(sessionUser).length > 0) {
+        if (!hasBuyerAccount(sessionUser)) {
+          throw new Error('The server returned a non-buyer account. Your buyer account was not signed in; contact OG Exports support.');
+        }
+        await acceptSession(sessionToken, sessionUser);
+        router.replace(postAuthRouteForAccount(sessionUser, postAuthPath));
+        return;
+      }
+      const verification = readEmailVerificationChallenge(response);
+      if (!verification) {
+        throw new Error('The server did not confirm email verification or return a buyer sign-in session.');
+      }
       setChallenge({
-        email: typeof result.email === 'string' ? result.email : email.trim(),
+        email: verification.email || email.trim(),
         mode: 'email',
-        message: typeof result.message === 'string' ? result.message : '',
+        message: verification.message,
+        ...(postAuthPath ? { returnTo: postAuthPath } : {}),
       });
       router.replace('/(auth)/verify');
     } catch (err) {
@@ -145,6 +158,7 @@ export default function Register() {
         setChallenge({
           ...challenge,
           mode: 'email',
+          ...(postAuthPath ? { returnTo: postAuthPath } : {}),
         });
         router.replace('/(auth)/verify');
         return;
@@ -179,9 +193,9 @@ export default function Register() {
 
       <MotionReveal delay={MOTION.revealStagger}>
         <View style={s.intro}>
-          <Text style={[s.title, { color: colors.foreground }]}>Create Account</Text>
+          <Text style={[s.title, { color: colors.foreground }]}>Create buyer account</Text>
           <Text style={[s.subtitle, { color: colors.mutedForeground }]}>
-            Create your OG Exports investor account.
+            Join OG Exports to request quotes and manage your orders.
           </Text>
         </View>
       </MotionReveal>
@@ -226,6 +240,7 @@ export default function Register() {
           focused={focusedField === 'password'}
           onFocus={() => setFocusedField('password')}
           onBlur={() => setFocusedField(null)}
+          required
           trailing={
             <Pressable
               accessibilityRole="button"
@@ -235,6 +250,30 @@ export default function Register() {
               style={s.visibilityButton}
             >
               <Feather name={showPassword ? 'eye-off' : 'eye'} size={18} color={colors.mutedForeground} />
+            </Pressable>
+          }
+        />
+        <RegisterField
+          label="CONFIRM PASSWORD"
+          value={confirmPassword}
+          onChangeText={value => { setConfirmPassword(value); setError(''); }}
+          placeholder="Re-enter your password"
+          autoComplete="new-password"
+          textContentType="newPassword"
+          secureTextEntry={!showConfirmPassword}
+          focused={focusedField === 'confirmPassword'}
+          onFocus={() => setFocusedField('confirmPassword')}
+          onBlur={() => setFocusedField(null)}
+          required
+          trailing={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'}
+              hitSlop={8}
+              onPress={() => setShowConfirmPassword(value => !value)}
+              style={s.visibilityButton}
+            >
+              <Feather name={showConfirmPassword ? 'eye-off' : 'eye'} size={18} color={colors.mutedForeground} />
             </Pressable>
           }
         />
@@ -252,6 +291,9 @@ export default function Register() {
             </View>
           ))}
         </View>
+        <Text style={[s.verificationHint, { color: colors.mutedForeground }]}>
+          We’ll email you a verification code to finish creating your account.
+        </Text>
         {error ? (
           <View style={s.errorRow}>
             <Feather name="alert-circle" size={16} color={colors.destructive} />
@@ -259,10 +301,11 @@ export default function Register() {
           </View>
         ) : null}
         <Action
-          title="Create Account"
+          title="Create buyer account"
           loading={mutation.isPending}
-          disabled={!fullName.trim() || !email.trim() || !password}
+          disabled={!fullName.trim() || !email.trim() || !password || !confirmPassword}
           onPress={() => void submit()}
+          testID="buyer-register-submit"
         />
         </Card>
       </View>
@@ -270,7 +313,10 @@ export default function Register() {
 
       <View style={s.footer}>
         <Text style={[s.footerText, { color: colors.mutedForeground }]}>Already have an account?</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/(auth)/login')}>
+        <Pressable accessibilityRole="link" onPress={() => router.replace(postAuthPath
+          ? { pathname: '/(auth)/login', params: { returnTo: postAuthPath } }
+          : '/(auth)/login'
+        )}>
           <Text style={[s.footerLink, { color: colors.primary }]}>Sign in</Text>
         </Pressable>
       </View>
@@ -296,6 +342,7 @@ const s = StyleSheet.create({
   passwordRequirements: { gap: 5, marginTop: -7, marginBottom: 12, marginLeft: 2 },
   passwordRequirement: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   passwordRequirementText: { fontSize: 11, lineHeight: 15 },
+  verificationHint: { fontSize: 12, lineHeight: 17, marginTop: 2, marginBottom: 14 },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 14 },
   errorText: { flex: 1, fontSize: 12, lineHeight: 18 },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 16 },

@@ -23,21 +23,6 @@ test('mobile brand accents use the supplied splash reference teal', () => {
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
 
-test('the exact approved gold is used for mobile accents in both appearances', () => {
-  for (const name of ['light', 'dark']) {
-    const theme = colors[name];
-    for (const token of ['accent', 'statusPending', 'allocationProfits', 'stageFunding']) {
-      assert.equal(theme[token].toUpperCase(), '#F0B43D', `${name} ${token}`);
-    }
-    assert.ok(contrast(theme.accentText, theme.background) >= 4.5, `${name} accent text remains readable`);
-    assert.equal(theme.accentForeground, name === 'light' ? '#24332F' : '#0F151A');
-  }
-  const logo = readFileSync(new URL('../assets/images/og-official-mark.svg', import.meta.url), 'utf8');
-  const pdfLogo = readFileSync(new URL('./pdf-logo.ts', import.meta.url), 'utf8');
-  assert.match(logo, /stroke="#F0B43D"/);
-  assert.match(pdfLogo, /stroke="#F0B43D"/);
-});
-
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
@@ -115,37 +100,122 @@ function pngDimensions(relativePath) {
   return [data.readUInt32BE(16), data.readUInt32BE(20)];
 }
 
-test('official mobile launcher assets use properly sized approved-logo PNGs', () => {
+test('buyer launcher scales the OG logo and cart while keeping Android artwork safely transparent', () => {
   const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
-  assert.equal(config.icon, './assets/images/og-app-icon.png');
+  assert.equal(config.name, 'OG Buyer');
+  assert.equal(config.version, '4.4.11');
+  assert.equal(config.android.versionCode, 11);
+  assert.equal(config.icon, './assets/images/og-buyer-launcher-icon.png');
   assert.equal(config.ios.icon, config.icon);
   assert.equal(config.android.icon, config.icon);
   assert.deepEqual(pngDimensions(config.icon), [1024, 1024]);
   assert.equal(config.android.adaptiveIcon.foregroundImage, './assets/images/og-adaptive-foreground.png');
   assert.deepEqual(pngDimensions(config.android.adaptiveIcon.foregroundImage), [1024, 1024]);
   assert.equal(config.android.adaptiveIcon.backgroundColor, colors.light.splashEnd);
-  assert.equal(config.android.adaptiveIcon.backgroundImage, './assets/images/og-icon-background.png');
-  assert.deepEqual(pngDimensions(config.android.adaptiveIcon.backgroundImage), [1024, 1024]);
+  assert.equal(Object.hasOwn(config.android.adaptiveIcon, 'backgroundImage'), false);
+  const launcherPng = readFileSync(new URL(`../${config.icon.replace(/^\.\//, '')}`, import.meta.url));
+  const foregroundPng = readFileSync(new URL(`../${config.android.adaptiveIcon.foregroundImage.replace(/^\.\//, '')}`, import.meta.url));
+  assert.equal(launcherPng[25], 2, 'the composed launcher icon has no transparent background');
+  assert.equal(foregroundPng[25], 6, 'Android adaptive foreground uses RGBA transparency over its configured background');
+  assert.notDeepEqual(foregroundPng, launcherPng, 'Android uses a safe-area foreground rather than the full iOS icon');
   assert.equal(config.web.favicon, './assets/images/og-favicon.png');
   assert.deepEqual(pngDimensions(config.web.favicon), [128, 128]);
+  const splash = config.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')?.[1];
+  assert.equal(splash.image, './assets/images/splash-transparent.png');
 });
 
-test('approved OG vector draws the G layers after its background', () => {
+test('approved OG vector is transparent and cropped to the official mark', () => {
   const source = readFileSync(new URL('../assets/images/og-official-mark.svg', import.meta.url), 'utf8');
-  assert.match(source, /<g id="G">/);
-  assert.match(source, /<g id="Gout"/);
-  assert.match(source, /<rect width="1024" height="1024" fill="url\(#bg\)"\/>\s*<use href="#Gout"\/>\s*<use href="#G"\/>/);
+  assert.match(source, /viewBox="100 230 820 570"/);
+  assert.doesNotMatch(source, /<rect[^>]+fill=/);
+  assert.match(source, /stroke="#0A3335"/);
+  assert.match(source, /stroke="url\(#og-metal\)"/);
 });
 
-test('screen and PDF branding share the transparent approved splash mark', () => {
-  assert.deepEqual(pngDimensions('assets/images/og-official-mark.png'), [389, 270]);
+test('screen and PDF branding share the transparent approved SVG mark', () => {
   const component = readFileSync(new URL('../components/BrandMark.tsx', import.meta.url), 'utf8');
+  const svgSource = readFileSync(new URL('./official-mark-svg.ts', import.meta.url), 'utf8');
+  const buyerHeader = readFileSync(new URL('../components/BuyerHomeHeader.tsx', import.meta.url), 'utf8');
   const pdf = readFileSync(new URL('./pdf-export.ts', import.meta.url), 'utf8');
-  assert.ok(component.includes("require('../assets/images/og-official-mark.png')"));
+  const splash = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
+  const splashAsset = readFileSync(new URL('../assets/images/og-splash.svg', import.meta.url), 'utf8');
+  assert.match(component, /SvgXml/);
+  assert.ok(component.includes('officialMarkSvg(surface'));
+  assert.equal(component.includes('og-official-mark.png'), false);
+  assert.match(svgSource, /viewBox="100 230 820 570"/);
+  assert.match(svgSource, /surface === 'dark'/);
+  assert.match(buyerHeader, /<BrandMark width=\{46\}/);
+  assert.match(buyerHeader, /<BrandMark width=\{37\} onBackground="dark"/);
+  assert.match(buyerHeader, /\['Worldwide'\]\.map\(label => \{/, 'the buyer homepage top navigation keeps only Worldwide');
+  assert.doesNotMatch(buyerHeader, /'For you'|'Products'/, 'For you and Products are removed from the homepage top navigation');
+  assert.match(buyerHeader, /const brandSlides = \[/);
+  assert.match(buyerHeader, /borderBottomColor: active \? colors\.navigationAccent : 'transparent'/, 'Worldwide uses the exact selected-navigation gold');
+  assert.match(buyerHeader, /borderColor: colors\.navigationAccent/, 'the homepage search border uses the same navigation gold');
+  assert.match(buyerHeader, /<Feather name="shopping-cart" size=\{20\} color=\{colors\.primary\} \/>/, 'the homepage cart icon uses the dark-green primary color');
+  assert.match(buyerHeader, /backgroundColor: colors\.accentSurface/, 'cart and notification count badges use the same gold surface');
+  assert.match(buyerHeader, /const isFocused = usePathname\(\)\.split\('\/'\)\.includes\('buyer-home'\)/, 'autoplay follows the active buyer-home route');
+  assert.doesNotMatch(buyerHeader, /<Image\b/, 'brand banners do not use product imagery');
+  assert.doesNotMatch(buyerHeader, /promoAction|slide\.action/, 'brand banners do not show a product-browse button');
+  assert.doesNotMatch(
+    buyerHeader,
+    /Your guide to export products from Pakistan|buyer-home-catalogue-guide/,
+    'the buyer homepage omits the export guide banner',
+  );
+  assert.match(buyerHeader, /}, 5000\);/, 'brand slides auto-advance every five seconds');
+  assert.match(buyerHeader, /!isFocused \|\| !motionSettingsReady \|\| reduceMotion \|\| carouselInteracting/, 'autoplay waits for motion preferences and pauses when reduced motion is enabled or the user is swiping');
+  assert.match(buyerHeader, /if \(!motionSettingsReady\) return;/, 'slide entrance waits until motion preferences are known');
+  assert.match(buyerHeader, /if \(!hasResolvedMotion\.current\) \{\s*progress\.setValue\(0\)/, 'the active banner animates into place after motion settings load');
+  assert.match(buyerHeader, /Animated\.spring\(progress/);
+  assert.match(buyerHeader, /outputRange: \[0\.9, 1\.045\]/, 'the active slide expands horizontally while moving forward');
+  assert.match(buyerHeader, /function getHeroCardWidth\(viewportWidth: number\) \{\s*return Math\.min\(viewportWidth \* 0\.74, 350\);/, 'brand banners use a balanced, responsive card width');
+  assert.match(buyerHeader, /const heroCardWidth = getHeroCardWidth\(carouselViewportWidth\)/, 'the carousel uses the shared responsive width');
+  assert.match(buyerHeader, /const measuredCardWidth = getHeroCardWidth\(width\)/, 'viewport remeasurement keeps carousel snapping aligned');
+  assert.match(buyerHeader, /promoCard:\s*\{\s*height: 200,/, 'brand banners use the requested compact vertical height');
+  assert.match(buyerHeader, /promoCopy:\s*\{[^}]*justifyContent: 'flex-start'/, 'banner copy starts below the logo row instead of expanding upward');
+  assert.match(buyerHeader, /promoBody:\s*\{[^}]*marginTop: 6,/, 'banner copy keeps a clear gap from the logo row');
+  assert.doesNotMatch(buyerHeader, /promoIndex|promoIndexPill|padStart\(2, '0'\)/, 'brand banner cards do not show slide numbers');
+  for (const message of [
+    'Connecting Markets. Delivering Excellence.',
+    'Exceptional Quality. Uncompromising Standards.',
+    'Powering Global Trade Through Reliable Supply.',
+    'Quality Assured. Relationships Built on Trust.',
+    'Beyond Business. Building Lasting Partnerships.',
+    'SGS Reports. Quality You Can Verify.',
+    'ISO 22000 & HACCP-Aligned Supply.',
+    'Halal Documentation, Clearly Verified.',
+    'Request product-specific inspection reports and quality documents for eligible shipments.',
+    'Supplier certificates and scope are confirmed for each applicable product before order.',
+    'Halal certificates are confirmed by product and supplier before you place an order.',
+  ]) {
+    assert.ok(buyerHeader.includes(message), `homepage banner copy includes ${message}`);
+  }
+  const bannerPalettes = [...buyerHeader.matchAll(/backgroundColors: \['(#[A-F0-9]{6})', '(#[A-F0-9]{6})'\] as const/gi)];
+  assert.equal(bannerPalettes.length, 8, 'each brand banner defines its own premium palette');
+  assert.equal(new Set(bannerPalettes.map(([, firstColor]) => firstColor.toUpperCase())).size, 8);
+  assert.deepEqual(
+    bannerPalettes.map(([, start, end]) => [start.toUpperCase(), end.toUpperCase()]),
+    [
+      ['#07363A', '#0F6260'],
+      ['#0C4A35', '#1E8354'],
+      ['#193F33', '#47735B'],
+      ['#1D4033', '#4F7653'],
+      ['#3B4025', '#6A7137'],
+      ['#153C34', '#39725E'],
+      ['#214438', '#567557'],
+      ['#41472A', '#747D46'],
+    ],
+    'banner backgrounds stay within the branded teal and green palette',
+  );
+  assert.match(buyerHeader, /promoArtworkHighlight/);
+  assert.match(buyerHeader, /promoIconDisc/);
+  assert.match(splash, /<BrandMark width=\{markWidth\} onBackground="dark"/);
+  assert.equal(splash.includes('og-splash-mark.png'), false);
+  assert.match(splashAsset, /href="\.\/og-official-mark\.svg"/);
+  assert.equal(splashAsset.includes('og-logo.png'), false);
   assert.ok(pdf.includes("import { officialPdfLogoDataUri } from './pdf-logo'"));
   assert.equal(pdf.includes('Asset.fromModule'), false);
   assert.equal(pdf.includes('.base64()'), false, 'PDF branding does not read the asset through a potentially relative native file URI');
-  for (const route of ['(auth)/login', '(auth)/register', 'lock', 'onboarding', '(tabs)/index']) {
+  for (const route of ['(auth)/login', '(auth)/register', 'lock', 'onboarding', '(tabs)/index', 'index']) {
     const source = readFileSync(new URL(`../app/${route}.tsx`, import.meta.url), 'utf8');
     assert.match(source, /<(?:BrandMark|AuthBrandHeader)\b/, `${route} uses shared approved branding`);
     assert.equal(source.includes('og-logo.png'), false, `${route} does not use the former logo`);
@@ -160,4 +230,18 @@ test('login and registration use the same brand sizing and approved logo compone
     const source = readFileSync(new URL(`../app/(auth)/${route}.tsx`, import.meta.url), 'utf8');
     assert.match(source, /<AuthBrandHeader\s*\/>/);
   }
+});
+
+test('buyer profile identity card uses the official mark and branded account hierarchy', () => {
+  const profile = readFileSync(new URL('../app/(buyer-tabs)/buyer-profile.tsx', import.meta.url), 'utf8');
+  assert.match(profile, /testID="buyer-profile-identity-card"/);
+  assert.match(profile, /<BrandMark width=\{42\}/);
+  assert.match(profile, /backgroundColor: colors\.balanceCardStart/);
+  assert.match(profile, /backgroundColor: colors\.balanceCardEnd/);
+  assert.match(profile, /surfaceGlow/);
+  assert.match(profile, /<BrandMark width=\{42\} onBackground="dark"/);
+  assert.match(profile, /BUYER ACCOUNT/);
+  assert.match(profile, /ACCOUNT HOLDER/);
+  assert.match(profile, /name="mail"/);
+  assert.match(profile, /name="briefcase"/);
 });

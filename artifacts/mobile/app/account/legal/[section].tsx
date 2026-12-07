@@ -9,9 +9,19 @@ import { useColors } from '@/hooks/useColors';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { LEGAL_DOCUMENTS, legalDocumentFilename, legalDocumentFileContent } from '@/lib/legal-content';
 import { getLegalDocumentForPreference } from '@/lib/legal-content-translations';
-import { localizedAlert as Alert, translateUi } from '@/lib/strings';
+import { translateUi, type AppLanguage } from '@/lib/strings';
+import { useBrandedAlert } from '@/components/BrandedAlertProvider';
+
+const additionalLegalDraftActionLabels: Partial<Record<AppLanguage, string>> = {
+  ru: 'Показать русский перевод',
+  'zh-CN': '显示简体中文译稿',
+  fr: 'Afficher le brouillon français',
+  es: 'Mostrar el borrador en español',
+  de: 'Deutschen Entwurf anzeigen',
+};
 
 export default function LegalContent() {
+  const { showAlert } = useBrandedAlert();
   const { section: raw } = useLocalSearchParams<{ section: string }>();
   const sectionName = String(raw ?? '').toLowerCase();
   const sourceDocument = LEGAL_DOCUMENTS[sectionName];
@@ -66,7 +76,12 @@ export default function LegalContent() {
           UTI: 'public.plain-text',
         });
       }
-      Alert.alert('Legal page ready', 'The legal page is ready to save or share.');
+      showAlert({
+        title: 'Legal page ready',
+        message: 'The legal page is ready to save or share.',
+        tone: 'success',
+        buttons: [{ label: 'Continue' }],
+      });
     } catch (error) {
       setSaveError(translateUi(error instanceof Error ? error.message : 'The legal page could not be saved.', language));
     } finally {
@@ -88,7 +103,7 @@ export default function LegalContent() {
           <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
             {translateUi(
               showEnglishSource
-                ? language === 'ur' ? 'Show Urdu draft' : 'Show Arabic draft'
+                ? language === 'ur' ? 'Show Urdu draft' : language === 'ar' ? 'Show Arabic draft' : additionalLegalDraftActionLabels[language] ?? 'Show translated draft'
                 : 'Show approved English source',
               language,
             )}

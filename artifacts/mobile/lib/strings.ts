@@ -1,8 +1,68 @@
-import { Alert as NativeAlert } from 'react-native';
+import { additionalLocaleTranslations } from './locale-translations-extra.ts';
 
-export type AppLanguage = 'en' | 'ur' | 'ar';
+export type AppLanguage = 'en' | 'ur' | 'ar' | 'ru' | 'zh-CN' | 'fr' | 'es' | 'de';
 
 let activeUiLanguage: AppLanguage = 'en';
+
+export const APP_LANGUAGE_OPTIONS: ReadonlyArray<{ value: AppLanguage; label: string; englishName: string }> = [
+  { value: 'en', label: 'English', englishName: 'English' },
+  { value: 'ur', label: 'اردو', englishName: 'Urdu' },
+  { value: 'ar', label: 'العربية', englishName: 'Arabic' },
+  { value: 'ru', label: 'Русский', englishName: 'Russian' },
+  { value: 'zh-CN', label: '简体中文', englishName: 'Chinese' },
+  { value: 'fr', label: 'Français', englishName: 'French' },
+  { value: 'es', label: 'Español', englishName: 'Spanish' },
+  { value: 'de', label: 'Deutsch', englishName: 'German' },
+];
+
+const appLocaleByLanguage: Record<AppLanguage, string> = {
+  en: 'en-US',
+  ur: 'ur-PK',
+  ar: 'ar',
+  ru: 'ru-RU',
+  'zh-CN': 'zh-CN',
+  fr: 'fr-FR',
+  es: 'es-ES',
+  de: 'de-DE',
+};
+
+export function getAppLocale(language: AppLanguage = activeUiLanguage): string {
+  return appLocaleByLanguage[language];
+}
+
+export function formatAppNumber(value: number, options: Intl.NumberFormatOptions = {}): string {
+  return new Intl.NumberFormat(getAppLocale(), options).format(value);
+}
+
+export function formatAppDate(
+  value: Date | number | string,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(getAppLocale(), options).format(date);
+}
+
+export function getAppLanguageEnglishName(language: AppLanguage): string {
+  return APP_LANGUAGE_OPTIONS.find(option => option.value === language)?.englishName ?? 'English';
+}
+
+export function isRightToLeftLanguage(language: AppLanguage): boolean {
+  return language === 'ur' || language === 'ar';
+}
+
+export function isAppLanguage(value: unknown): value is AppLanguage {
+  return typeof value === 'string'
+    && APP_LANGUAGE_OPTIONS.some(option => option.value === value);
+}
+
+export function hasUiTranslation(
+  source: string,
+  language: Exclude<AppLanguage, 'en'>,
+): boolean {
+  const translated = translations.get(source)?.[language];
+  return typeof translated === 'string' && translated.trim().length > 0;
+}
 
 export function configureUiLanguage(language: AppLanguage) {
   activeUiLanguage = language;
@@ -11,23 +71,6 @@ export function configureUiLanguage(language: AppLanguage) {
 export function getUiLanguage(): AppLanguage {
   return activeUiLanguage;
 }
-
-type AlertArgs = Parameters<typeof NativeAlert.alert>;
-
-export const localizedAlert = {
-  alert(...args: AlertArgs) {
-    const [title, message, buttons, options] = args;
-    return NativeAlert.alert(
-      title == null ? title : translateUi(title, activeUiLanguage),
-      message ? translateUi(message, activeUiLanguage) : message,
-      buttons?.map(button => ({
-        ...button,
-        text: button.text ? translateUi(button.text, activeUiLanguage) : button.text,
-      })),
-      options,
-    );
-  },
-};
 
 const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["01 · Set your amount","01 · اپنی رقم مقرر کریں","01 · حدد المبلغ"],
@@ -77,12 +120,16 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Copy","کاپی کریں","نسخ"],
   ["Copy account number","اکاؤنٹ نمبر کاپی کریں","نسخ رقم الحساب"],
   ["Account number copied","اکاؤنٹ نمبر کاپی ہوگیا","تم نسخ رقم الحساب"],
+  ["Account title","اکاؤنٹ ٹائٹل","عنوان الحساب"],
+  ["Copy account title","اکاؤنٹ ٹائٹل کاپی کریں","نسخ عنوان الحساب"],
+  ["Account title copied","اکاؤنٹ ٹائٹل کاپی ہوگیا","تم نسخ عنوان الحساب"],
   ["Copy investment ID","سرمایہ کاری کی آئی ڈی کاپی کریں","نسخ معرّف الاستثمار"],
   ["Investment ID copied","سرمایہ کاری کی آئی ڈی کاپی ہوگئی","تم نسخ معرّف الاستثمار"],
   ["Copy IBAN","آئی بی اے این کاپی کریں","نسخ رقم الآيبان"],
   ["IBAN copied","آئی بی اے این کاپی ہوگیا","تم نسخ رقم الآيبان"],
   ["Copy SWIFT / BIC","سوئفٹ / بی آئی سی کاپی کریں","نسخ سويفت / بي آي سي"],
   ["SWIFT / BIC copied","سوئفٹ / بی آئی سی کاپی ہوگیا","تم نسخ سويفت / بي آي سي"],
+  ["SWIFT code","سوئفٹ کوڈ","رمز سويفت"],
   ["Copy transaction ID","ٹرانزیکشن آئی ڈی کاپی کریں","نسخ معرّف المعاملة"],
   ["Transaction ID copied","ٹرانزیکشن آئی ڈی کاپی ہوگئی","تم نسخ معرّف المعاملة"],
   ["Copy financial reference","مالی حوالہ کاپی کریں","نسخ المرجع المالي"],
@@ -364,6 +411,7 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Trade Information","ٹریڈ کی معلومات","معلومات الصفقة"],
   ["Trade cycle progress","ٹریڈ سائیکل کی پیش رفت","تقدم دورة التداول"],
   ["Trade documents","ٹریڈ دستاویزات","وثائق الصفقة"],
+  ["Trade Finance","ٹریڈ فنانس","التمويل التجاري"],
   ["Trade opportunities","ٹریڈ کے مواقع","فرص التداول"],
   ["Trade overview","ٹریڈ کا جائزہ","نظرة عامة على الصفقة"],
   ["Trade status","ٹریڈ کا اسٹیٹس","حالة الصفقة"],
@@ -608,6 +656,26 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Trade ID, commodity or destination","ٹریڈ ID، کموڈٹی یا منزل","معرف الصفقة أو السلعة أو الوجهة"],
   ["Trade ID, commodity, reference or status","ٹریڈ ID، کموڈٹی، حوالہ یا اسٹیٹس","معرف الصفقة أو السلعة أو المرجع أو الحالة"],
   ["Trade activity and capital allocation reported by OG Exports","OG Exports کی طرف سے رپورٹ کردہ ٹریڈ سرگرمی اور سرمایہ کی تقسیم","نشاط التداول وتخصيص رأس المال كما ورد عن OG Exports"],
+  ["Trade activity","تجارتی سرگرمی","نشاط التداول"],
+  ["Your orders, RFQs, quotations, shipments, and documents","آپ کے آرڈرز، کوٹیشن درخواستیں، کوٹیشنز، شپمنٹس اور دستاویزات","طلباتك، وطلبات عروض الأسعار، وعروض الأسعار، والشحنات، والمستندات"],
+  ["Loading your trade history…","آپ کی ٹریڈ ہسٹری لوڈ ہو رہی ہے…","جارٍ تحميل سجل التداول…"],
+  ["Some trade activity could not be loaded.","ٹریڈ سرگرمی کا کچھ ڈیٹا لوڈ نہیں ہو سکا۔","تعذر تحميل بعض أنشطة التداول."],
+  ["Trade activity could not be loaded.","ٹریڈ سرگرمی لوڈ نہیں ہو سکی۔","تعذر تحميل أنشطة التداول."],
+  ["No trade activity yet","ابھی تک کوئی ٹریڈ سرگرمی نہیں","لا توجد أنشطة تداول بعد"],
+  ["Your orders, quote requests, shipment updates, and trade documents will appear here.","آپ کے آرڈرز، کوٹیشن درخواستیں، شپمنٹ اپ ڈیٹس اور ٹریڈ دستاویزات یہاں ظاہر ہوں گی۔","ستظهر هنا طلباتك، وطلبات عروض الأسعار، وتحديثات الشحن، ومستندات التداول."],
+  ["Loading older activity…","پرانی سرگرمی لوڈ ہو رہی ہے…","جارٍ تحميل الأنشطة الأقدم…"],
+  ["Load older activity","پرانی سرگرمی لوڈ کریں","تحميل الأنشطة الأقدم"],
+  ["Date unavailable","تاریخ دستیاب نہیں","التاريخ غير متاح"],
+  ["entry loaded","اندراج لوڈ ہو گیا","تم تحميل إدخال"],
+  ["entries loaded","اندراجات لوڈ ہو گئے","تم تحميل الإدخالات"],
+  ["RFQ Submitted","کوٹیشن درخواست جمع ہو گئی","تم إرسال طلب عرض السعر"],
+  ["Quotation Accepted","کوٹیشن قبول ہو گئی","تم قبول عرض السعر"],
+  ["Quote Received","کوٹیشن موصول ہوئی","تم استلام عرض السعر"],
+  ["Order Delivered","آرڈر ڈیلیور ہو گیا","تم تسليم الطلب"],
+  ["Order Cancelled","آرڈر منسوخ ہو گیا","تم إلغاء الطلب"],
+  ["Order Confirmed","آرڈر کنفرم ہو گیا","تم تأكيد الطلب"],
+  ["Shipment Update","شپمنٹ اپ ڈیٹ","تحديث الشحنة"],
+  ["Document Uploaded","دستاویز اپ لوڈ ہو گئی","تم رفع المستند"],
   ["Trade cycle progress has not been provided.","ٹریڈ سائیکل کی پیش رفت فراہم نہیں کی گئی ہے۔","لم يتم تقديم تقدم دورة التداول."],
   ["Trade details reflect information reported by OG Exports.","ٹریڈ کی تفصیلات OG Exports کی طرف سے رپورٹ کردہ معلومات کی عکاسی کرتی ہیں۔","تعكس تفاصيل الصفقة المعلومات التي أبلغت عنها OG Exports."],
   ["Trade progress not provided by OG Exports.","OG Exports کی طرف سے ٹریڈ کی پیش رفت فراہم نہیں کی گئی۔","لم يتم تقديم تقدم التداول من قبل OG Exports."],
@@ -1153,11 +1221,125 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Processing","زیرِ عمل","قيد المعالجة"],
   ["View investment","سرمایہ کاری دیکھیں","عرض الاستثمار"],
   ["Configure Auto-invest","خودکار سرمایہ کاری ترتیب دیں","إعداد الاستثمار التلقائي"],
+  ["Categories","زمرہ جات","الفئات"],
+  ["Product","مصنوعہ","المنتج"],
+  ["Products","مصنوعات","المنتجات"],
+  ["Messages","پیغامات","الرسائل"],
+  ["My account","میرا اکاؤنٹ","حسابي"],
+  ["Cart","کارٹ","السلة"],
+  ["Cart items","کارٹ کی مصنوعات","عناصر سلة التسوق"],
+  ["Review quantities and FOB prices","مقدار اور FOB قیمتیں دیکھیں","راجع الكميات وأسعار FOB"],
+  ["Order summary","آرڈر کا خلاصہ","ملخص الطلب"],
+  ["Create buyer account","خریدار کا اکاؤنٹ بنائیں","إنشاء حساب مشتري"],
+  ["Trusted sourcing. Global trade.","قابلِ اعتماد سورسنگ۔ عالمی تجارت۔","توريد موثوق. تجارة عالمية."],
+  ["Sign in to your OG Exports buyer account.","اپنے OG Exports خریدار اکاؤنٹ میں سائن اِن کریں۔","سجّل الدخول إلى حساب المشتري لدى OG Exports."],
+  ["New to OG Exports?","کیا آپ OG Exports میں نئے ہیں؟","هل أنت جديد على OG Exports؟"],
+  ["This app is for buyers. Sign in or create a buyer account to continue.","یہ ایپ خریداروں کے لیے ہے۔ جاری رکھنے کے لیے سائن اِن کریں یا خریدار اکاؤنٹ بنائیں۔","هذا التطبيق مخصص للمشترين. سجّل الدخول أو أنشئ حساب مشتري للمتابعة."],
+  ["This app is for buyer accounts only. Sign in or register with a buyer account.","یہ ایپ صرف خریدار اکاؤنٹس کے لیے ہے۔ خریدار اکاؤنٹ سے سائن اِن کریں یا رجسٹر کریں۔","هذا التطبيق مخصص لحسابات المشترين فقط. سجّل الدخول أو أنشئ حساب مشتري."],
+  ["Buyer account required","خریدار اکاؤنٹ درکار ہے","مطلوب حساب مشتري"],
+  ["This app is for OG Exports buyers","یہ ایپ OG Exports کے خریداروں کے لیے ہے","هذا التطبيق مخصص لمشتري OG Exports"],
+  ["This account does not have buyer access.","اس اکاؤنٹ کو خریدار کی رسائی حاصل نہیں ہے۔","هذا الحساب لا يملك صلاحية المشتري."],
+  ["Sign out to continue to buyer sign-in or create a buyer account. Your current account and its data will not be deleted.","خریدار کے طور پر سائن اِن یا رجسٹریشن جاری رکھنے کے لیے سائن آؤٹ کریں۔ آپ کا موجودہ اکاؤنٹ اور ڈیٹا حذف نہیں ہوگا۔","سجّل الخروج للمتابعة بحساب مشتري. لن يتم حذف حسابك الحالي أو بياناته."],
+  ["Sign out and continue","سائن آؤٹ کرکے جاری رکھیں","سجّل الخروج وتابع"],
+  ["Join OG Exports to request quotes and manage your orders.","کوٹیشن کی درخواست دینے اور اپنے آرڈرز سنبھالنے کے لیے OG Exports میں شامل ہوں۔","انضم إلى OG Exports لطلب عروض الأسعار وإدارة طلباتك."],
+  ["FULL NAME","پورا نام","الاسم الكامل"],
+  ["EMAIL ADDRESS","ای میل ایڈریس","عنوان البريد الإلكتروني"],
+  ["PASSWORD","پاس ورڈ","كلمة المرور"],
+  ["CONFIRM PASSWORD","پاس ورڈ کی تصدیق کریں","تأكيد كلمة المرور"],
+  ["Your full name","اپنا پورا نام درج کریں","اسمك الكامل"],
+  ["Create a strong password","مضبوط پاس ورڈ بنائیں","أنشئ كلمة مرور قوية"],
+  ["Enter a valid email address.","درست ای میل ایڈریس درج کریں۔","أدخل عنوان بريد إلكتروني صالحاً."],
+  ["Passwords do not match.","پاس ورڈ ایک جیسے نہیں ہیں۔","كلمتا المرور غير متطابقتين."],
+  ["Re-enter your password","اپنا پاس ورڈ دوبارہ درج کریں","أعد إدخال كلمة المرور"],
+  ["We’ll email you a verification code to finish creating your account.","اکاؤنٹ مکمل کرنے کے لیے ہم آپ کو ای میل پر تصدیقی کوڈ بھیجیں گے۔","سنرسل رمز تحقق إلى بريدك الإلكتروني لإكمال إنشاء الحساب."],
+  ["Your cart","آپ کا کارٹ","سلة التسوق"],
+  ["Sign in or create a buyer account to continue","جاری رکھنے کے لیے سائن اِن کریں یا خریدار کا اکاؤنٹ بنائیں","سجّل الدخول أو أنشئ حساب مشتري للمتابعة"],
+  ["Sign in to view saved products, change quantities, and continue to order or request a quotation.","محفوظ مصنوعات دیکھنے، مقدار بدلنے، آرڈر جاری رکھنے یا قیمت کی درخواست دینے کے لیے سائن اِن کریں۔","سجّل الدخول لعرض المنتجات المحفوظة وتعديل الكميات ومتابعة الطلب أو طلب عرض سعر."],
+  ["Sign in to manage your buyer profile, orders, messages, and account notifications.","اپنی خریدار پروفائل، آرڈرز، پیغامات اور اکاؤنٹ کی اطلاعیں سنبھالنے کے لیے سائن اِن کریں۔","سجّل الدخول لإدارة ملف المشتري والطلبات والرسائل وإشعارات الحساب."],
+  ["Sign in to view order progress, shipment details, and quotations from OG Exports.","آرڈر کی پیش رفت، شپمنٹ کی تفصیل اور OG Exports کی قیمتوں کی تجاویز دیکھنے کے لیے سائن اِن کریں۔","سجّل الدخول لمتابعة الطلبات وتفاصيل الشحن وعروض الأسعار من OG Exports."],
+  ["Home","ہوم","الرئيسية"],
+  ["OG Exports products for global buyers","عالمی خریداروں کے لیے OG Exports کی مصنوعات","منتجات OG Exports للمشترين حول العالم"],
+  ["Find export products for your business.","اپنے کاروبار کے لیے برآمدی مصنوعات تلاش کریں۔","اعثر على منتجات تصدير تناسب أعمالك."],
+  ["Browse products published by OG Exports, request a quote, and follow orders in one place.","OG Exports کی شائع کردہ مصنوعات دیکھیں، قیمت طلب کریں اور اپنے آرڈرز ایک ہی جگہ پر دیکھیں۔","تصفّح المنتجات المنشورة من OG Exports واطلب عرض سعر وتابع طلباتك من مكان واحد."],
+  ["Search products","مصنوعات تلاش کریں","ابحث عن المنتجات"],
+  ["Search catalogue","کیٹلاگ تلاش کریں","ابحث في الكتالوج"],
+  ["Product, category or origin","مصنوعہ، زمرہ یا ملکِ اصل","المنتج أو الفئة أو بلد المنشأ"],
+  ["Shop by category","زمرے کے مطابق دیکھیں","تسوّق حسب الفئة"],
+  ["Recommended products","تجویز کردہ مصنوعات","المنتجات الموصى بها"],
+  ["Browse all","سب دیکھیں","تصفّح الكل"],
+  ["No categories published","ابھی کوئی زمرہ شائع نہیں ہوا","لم تُنشر فئات بعد"],
+  ["Categories will appear here when OG Exports publishes them.","OG Exports کے زمرے شائع کرنے پر وہ یہاں دکھائی دیں گے۔","ستظهر الفئات هنا عندما تنشرها OG Exports."],
+  ["Buyer dashboard","خریدار ڈیش بورڈ","لوحة المشتري"],
+  ["Your sourcing and trade overview","آپ کی خریداری اور تجارت کا جائزہ","نظرة عامة على التوريد والتجارة"],
+  ["Orders, shipments and quotes at a glance","آرڈرز، شپمنٹس اور کوٹیشنز ایک نظر میں","الطلبات والشحنات وعروض الأسعار بنظرة واحدة"],
+  ["OG Exports buyer account","OG Exports خریدار اکاؤنٹ","حساب المشتري لدى OG Exports"],
+  ["Sign in to view your live orders, quotations, shipments, and trade activity.","اپنے موجودہ آرڈرز، کوٹیشنز، شپمنٹس اور تجارتی سرگرمی دیکھنے کے لیے سائن اِن کریں۔","سجّل الدخول لعرض طلباتك وطلبات الأسعار والشحنات وأنشطة التداول."],
+  ["Purchase overview","خریداری کا جائزہ","نظرة عامة على المشتريات"],
+  ["TOTAL PURCHASE VALUE","کل خریداری کی مالیت","إجمالي قيمة المشتريات"],
+  ["Across non-cancelled orders","منسوخ نہ کیے گئے تمام آرڈرز","لجميع الطلبات غير الملغاة"],
+  ["In processing","پروسیسنگ میں","قيد المعالجة"],
+  ["Discount saved","محفوظ شدہ رعایت","الخصم المحفوظ"],
+  ["Compared with product-card FOB price","پروڈکٹ کارڈ کی FOB قیمت کے مقابلے میں","مقارنةً بسعر FOB المعروض على بطاقة المنتج"],
+  ["Discounts compare confirmed order prices with saved product-card FOB prices; cancelled orders are excluded.","رعایت کا حساب تصدیق شدہ آرڈرز کی قیمتوں اور محفوظ شدہ پروڈکٹ کارڈ کی FOB قیمتوں سے کیا جاتا ہے؛ منسوخ شدہ آرڈرز شامل نہیں ہیں۔","تُحسب الخصومات بمقارنة أسعار الطلبات المؤكدة بأسعار FOB المحفوظة على بطاقة المنتج؛ ولا تشمل الطلبات الملغاة."],
+  ["Order snapshot","آرڈرز کا خلاصہ","ملخص الطلبات"],
+  ["Quick actions","فوری اقدامات","إجراءات سريعة"],
+  ["View receipt","رسید دیکھیں","عرض الإيصال"],
+  ["Official transaction receipt","لین دین کی سرکاری رسید","إيصال المعاملة الرسمي"],
+  ["Secure account record","محفوظ اکاؤنٹ ریکارڈ","سجل حساب آمن"],
+  ["Save to Gallery","گیلری میں محفوظ کریں","حفظ في المعرض"],
+  ["Saving receipt…","رسید محفوظ کی جا رہی ہے…","جارٍ حفظ الإيصال…"],
+  ["Receipt image saved to your gallery.","رسید کی تصویر آپ کی گیلری میں محفوظ ہو گئی ہے۔","تم حفظ صورة الإيصال في معرض الصور."],
+  ["Photo access needed","تصاویر تک رسائی درکار ہے","يلزم الوصول إلى الصور"],
+  ["Allow photo access to save this receipt to your gallery.","اس رسید کو گیلری میں محفوظ کرنے کے لیے تصاویر تک رسائی کی اجازت دیں۔","اسمح بالوصول إلى الصور لحفظ هذا الإيصال في معرض الصور."],
+  ["Open Settings","سیٹنگز کھولیں","فتح الإعدادات"],
+  ["Could not save receipt image. Please try again.","رسید کی تصویر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔","تعذر حفظ صورة الإيصال. يُرجى المحاولة مجددًا."],
+  ["Share PDF","PDF شیئر کریں","مشاركة PDF"],
+  ["Could not share receipt PDF.","رسید کی PDF شیئر نہیں ہو سکی۔","تعذرت مشاركة إيصال PDF."],
+  ["Close receipt","رسید بند کریں","إغلاق الإيصال"],
+  ["Gallery saving is only available in the mobile app.","گیلری میں محفوظ کرنا صرف موبائل ایپ میں دستیاب ہے۔","حفظ الصور في المعرض متاح في تطبيق الهاتف فقط."],
+  ["Close document preview","دستاویز کا پیش منظر بند کریں","إغلاق معاينة المستند"],
+  ["This file type cannot be previewed here. Use Save / share to open it.","اس فائل کی قسم کا پیش منظر یہاں نہیں دکھایا جا سکتا۔ اسے کھولنے کے لیے محفوظ / شیئر کریں۔","لا يمكن معاينة نوع هذا الملف هنا. استخدم الحفظ / المشاركة لفتحه."],
+  ["Loading page","صفحہ لوڈ ہو رہا ہے","جارٍ تحميل الصفحة"],
+  ["edit quantities here","یہاں مقدار تبدیل کریں","عدّل الكميات هنا"],
+  ["Commodity total","مصنوعات کی کل رقم","إجمالي قيمة السلع"],
+  ["Freight / insurance","فریٹ / انشورنس","الشحن / التأمين"],
+  ["Quoted separately","الگ سے کوٹیشن دی جائے گی","يتم تحديد السعر بشكل منفصل"],
+  ["Estimated total","تخمینی کل رقم","الإجمالي التقديري"],
+  ["Price by quotation","کوٹیشن کے مطابق قیمت","السعر حسب عرض السعر"],
+  ["Confirmed on quotation","کوٹیشن پر تصدیق ہوگی","يتم تأكيده في عرض السعر"],
+  ["Grand total","کل رقم","الإجمالي الكلي"],
+  ["Delivery details","ترسیل کی تفصیلات","تفاصيل التسليم"],
+  ["Payment details","ادائیگی کی تفصیلات","تفاصيل الدفع"],
+  ["Review & confirm order","آرڈر کا جائزہ اور تصدیق","مراجعة الطلب وتأكيده"],
+  ["Verify every item, delivery choice, and payment detail before placing the trade order.","تجارتی آرڈر دینے سے پہلے ہر چیز، ترسیل کے انتخاب اور ادائیگی کی تفصیل دیکھیں۔","تحقق من كل منتج وخيار تسليم وتفاصيل دفع قبل تقديم طلب التجارة."],
+  ["Order items","آرڈر کی مصنوعات","عناصر الطلب"],
+  ["Quantity","مقدار","الكمية"],
+  ["Unit price","فی یونٹ قیمت","سعر الوحدة"],
+  ["Subtotal","ذیلی کل","المجموع الفرعي"],
+  ["Secure trade process","محفوظ تجارتی عمل","إجراءات تجارة آمنة"],
+  ["Proforma Invoice within 24 hours","پروفارما انوائس 24 گھنٹوں میں","الفاتورة الأولية خلال 24 ساعة"],
+  ["Payment details are confirmed with OG Exports","ادائیگی کی تفصیلات OG Exports سے تصدیق شدہ ہیں","يتم تأكيد تفاصيل الدفع مع OG Exports"],
+  ["No payment is collected by placing this order","آرڈر دینے پر ایپ میں ادائیگی نہیں ہوتی","لا يتم تحصيل أي دفعة عند تقديم هذا الطلب"],
+  ["No payment is taken in this app.","اس ایپ میں ادائیگی نہیں کی جاتی۔","لا يتم الدفع داخل هذا التطبيق."],
+  ["Freight and final adjustments are confirmed separately.","فریٹ اور حتمی تبدیلیوں کی الگ سے تصدیق کی جاتی ہے۔","يتم تأكيد الشحن والتعديلات النهائية بشكل منفصل."],
+  ["By placing this order, I confirm the details and agree to OG Exports' Terms & Conditions, selected payment terms, and export compliance requirements.","یہ آرڈر دے کر میں تفصیلات کی تصدیق کرتا/کرتی ہوں اور OG Exports کی شرائط، منتخب ادائیگی کی شرائط اور برآمدی ضوابط سے اتفاق کرتا/کرتی ہوں۔","بتقديم هذا الطلب، أؤكد صحة التفاصيل وأوافق على شروط OG Exports وشروط الدفع المختارة ومتطلبات الامتثال للتصدير."],
+  ["Clear your cart?","کارٹ خالی کریں؟","هل تريد إفراغ السلة؟"],
+  ["Keep cart","کارٹ برقرار رکھیں","الاحتفاظ بالسلة"],
+  ["Remove all","سب ہٹا دیں","إزالة الكل"],
+  ["Main products","اہم مصنوعات","المنتجات الرئيسية"],
+  ["Main products could not be loaded.","اہم مصنوعات لوڈ نہیں ہو سکیں۔","تعذر تحميل المنتجات الرئيسية."],
+  ["No main products are available right now.","اس وقت کوئی اہم مصنوعات دستیاب نہیں ہیں۔","لا تتوفر منتجات رئيسية حالياً."],
+  ["Fresh","تازہ","طازج"],
+  ["Grains","اناج","الحبوب"],
+  ["Seeds & Oilseeds","بیج اور تیل دار بیج","البذور والبذور الزيتية"],
 ];
 
-const translations = new Map<string, Readonly<Record<Exclude<AppLanguage, 'en'>, string>>>(
+const translations = new Map<string, Readonly<Partial<Record<Exclude<AppLanguage, 'en'>, string>>>>(
   phrases.map(([source, ur, ar]) => [source, { ur, ar }]),
 );
+for (const [source, localized] of Object.entries(additionalLocaleTranslations)) {
+  translations.set(source, { ...translations.get(source), ...localized });
+}
 
 export function translateUi(value: string, language: AppLanguage): string {
   if (!value) return value;
@@ -1177,10 +1359,13 @@ export function translateUi(value: string, language: AppLanguage): string {
   return value;
 }
 
-export function formatUiStatus(value: string): string {
+export function formatUiStatus(value: string, language: AppLanguage = activeUiLanguage): string {
   const normalized = value.trim().toLowerCase().replace(/[._-]+/g, ' ').replace(/\s+/g, ' ');
   if (!normalized) return 'Not provided';
-  if (['pending', 'pending review', 'awaiting review'].includes(normalized)) return 'Pending review';
-  if (['review', 'in review', 'under review'].includes(normalized)) return 'Under review';
-  return normalized.replace(/\b[a-z]/g, letter => letter.toUpperCase());
+  const status = ['pending', 'pending review', 'awaiting review'].includes(normalized)
+    ? 'Pending review'
+    : ['review', 'in review', 'under review'].includes(normalized)
+      ? 'Under review'
+      : normalized.replace(/\b[a-z]/g, letter => letter.toUpperCase());
+  return translateUi(status, language);
 }

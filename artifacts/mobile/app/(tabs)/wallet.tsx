@@ -13,6 +13,7 @@ import { useColors } from '@/hooks/useColors';
 import { MotionReveal } from '@/lib/motion';
 import { mergeDepositRequests, resolveActivityTransactionTarget } from '@/lib/deposit-activity';
 import { latestRecords } from '@/lib/latest-records';
+import { formatAppDate } from '@/lib/strings';
 
 type WalletCategory = 'All' | 'Deposits' | 'Investments' | 'Withdrawals' | 'Distributions';
 const walletCategories: WalletCategory[] = ['All', 'Deposits', 'Investments', 'Withdrawals', 'Distributions'];
@@ -37,7 +38,7 @@ function displayDate(value: string) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatAppDate(date, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function balanceLabel(value: number | null, currency: string, loading: boolean, error: boolean) {
@@ -151,7 +152,7 @@ export default function Wallet() {
         <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700', letterSpacing: 1.15 }}>OG EXPORTS WALLET</Text>
         <Feather name="credit-card" size={20} color={colors.accent} />
       </View>
-      <View style={{ height: 1, width: 34, backgroundColor: colors.accent, opacity: 0.8, marginTop: 25 }} />
+      <View style={{ height: 1, width: 34, backgroundColor: colors.accentSurface, opacity: 0.8, marginTop: 25 }} />
       {usdWalletReady || dashboard.isLoading || dashboard.isError || walletCurrencyLoading ? <>
         <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, marginTop: 13, opacity: 0.9 }}>AVAILABLE BALANCE</Text>
         <MotionReveal key={balanceLabel(available, currency, dashboard.isLoading, dashboard.isError)}>

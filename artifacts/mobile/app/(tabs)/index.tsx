@@ -1,6 +1,6 @@
 import { BalanceGlass } from '@/components/BalanceGlass';
 import React, { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
@@ -13,7 +13,6 @@ import {
   useGetInvestorDeposits,
   useGetInvestorInvestments,
   useGetInvestorNotifications,
-  useGetInvestorUnreadNotificationCount,
   useGetInvestorProjects,
   useGetInvestorWalletTransactions,
 } from '@workspace/api-client-react';
@@ -22,6 +21,7 @@ import { AllocationDonut, type AllocationSlice } from '@/components/AllocationDo
 import { amount, availableBalanceFromDashboard, first, list, money, record, unwrap, walletCurrencyFromDashboard } from '@/lib/data';
 import { mergeDepositRequests, resolveActivityTransactionTarget } from '@/lib/deposit-activity';
 import { latestRecords } from '@/lib/latest-records';
+import { formatAppDate } from '@/lib/strings';
 import { isInvestorNotificationUnread } from '@/lib/notification-utils';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -38,7 +38,6 @@ import {
 } from '@/components/DashboardWidgets';
 import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
-import { describeDashboardError } from '@/lib/dashboard-error';
 import { getLocalTimeGreeting } from '@/lib/time-greeting';
 import {
   estimateDistributionDateFromInvestment,
@@ -115,10 +114,10 @@ function transactionGroup(value: string) {
 function transactionDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value || 'Date unavailable';
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  const time = formatAppDate(date, { hour: 'numeric', minute: '2-digit' });
   return date.toDateString() === new Date().toDateString()
     ? time
-    : `${new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(date)} · ${time}`;
+    : `${formatAppDate(date, { day: 'numeric', month: 'short' })} · ${time}`;
 }
 
 function activityLabel(item: Record<string, unknown>) {
@@ -151,7 +150,7 @@ function HomeSection({ title, right }: { title: string; right?: React.ReactNode 
 
 export default function InvestorHome() {
   const tabBarBehavior = useTabBarScrollBehavior();
-  const { token, user, signOut } = useAuth();
+  const { token, user } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -169,17 +168,15 @@ export default function InvestorHome() {
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
   const transactions = useGetInvestorWalletTransactions({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-wallet-transactions', 1, 3], enabled: !!token, staleTime: 30_000 } });
   const deposits = useGetInvestorDeposits({ page: 1, per_page: 5 }, { query: { queryKey: ['investor-deposits', 1, 5], enabled: !!token, staleTime: 30_000 } });
-  const notificationsQuery = useGetInvestorNotifications({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-notifications', 1, 3], enabled: !!token, staleTime: 20_000 } });
-  const unreadNotificationsQuery = useGetInvestorUnreadNotificationCount({ query: { queryKey: ['investor-notifications-unread-count'], enabled: !!token, staleTime: 20_000 } });
+  const notificationsQuery = useGetInvestorNotifications({ query: { queryKey: ['investor-notifications'], enabled: !!token, staleTime: 20_000 } });
   useFocusEffect(React.useCallback(() => {
     if (token) {
       void dashboard.refetch();
       void investments.refetch();
       void deposits.refetch();
       void notificationsQuery.refetch();
-      void unreadNotificationsQuery.refetch();
     }
-  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch, unreadNotificationsQuery.refetch]));
+  }, [token, dashboard.refetch, investments.refetch, deposits.refetch, notificationsQuery.refetch]));
   const data = unwrap(dashboard.data);
   const summary = record(data.summary);
   const wallet = record(data.wallet);
@@ -221,12 +218,7 @@ export default function InvestorHome() {
   const dashboardAlerts = list(data.notifications);
   const notificationFeed = list(notificationsQuery.data);
   const notificationSource = notificationFeed.length ? notificationFeed : dashboardAlerts;
-  const unreadCountValue = first(unwrap(unreadNotificationsQuery.data), ['unread_count', 'count'], '');
-  const unreadCountFromApi = unreadCountValue.trim() ? Number(unreadCountValue) : Number.NaN;
-  const unreadNotificationCount = Number.isFinite(unreadCountFromApi) && unreadCountFromApi >= 0
-    ? unreadCountFromApi
-    : notificationSource.filter(isInvestorNotificationUnread).length;
-  const dashboardErrorDetails = describeDashboardError(dashboard.error);
+  const unreadNotificationCount = notificationSource.filter(isInvestorNotificationUnread).length;
   const recentAlerts = (dashboardAlerts.length ? dashboardAlerts : notificationFeed).slice(0, 3);
   const monthlyProfitHistory = list(data.profit_monthly);
   const allocation: AllocationSlice[] = [
@@ -266,18 +258,6 @@ export default function InvestorHome() {
       pathname: '/account/transactions',
       params: dashboardHistoryParams(scope),
     });
-  };
-  const handleDashboardErrorAction = async () => {
-    if (dashboardErrorDetails.action === 'reauthenticate') {
-      await signOut();
-      router.replace('/(auth)/login');
-      return;
-    }
-    if (dashboardErrorDetails.action === 'support') {
-      router.push('/account/messages');
-      return;
-    }
-    await dashboard.refetch();
   };
   const alertsLoading = notificationsQuery.isLoading && dashboardAlerts.length === 0;
   const alertsError = notificationsQuery.isError && dashboardAlerts.length === 0;
@@ -330,11 +310,7 @@ export default function InvestorHome() {
     if (/status/.test(kind)) return 'truck';
     return 'arrow-down-left';
   };
-  const topSystemInset = Platform.OS === 'android'
-    ? Math.max(insets.top, StatusBar.currentHeight ?? 0)
-    : insets.top;
-  const heroTopPadding = Platform.OS === 'web' ? 79 : topSystemInset + (Platform.OS === 'ios' ? 10 : 36);
-  const homeTopBleed = Platform.OS === 'web' ? 0 : topSystemInset;
+  const heroTopPadding = Platform.OS === 'web' ? 79 : insets.top + (Platform.OS === 'ios' ? 10 : 16);
   const dockShadow = Platform.OS === 'web'
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };
@@ -357,7 +333,7 @@ export default function InvestorHome() {
       colors={[colors.primary]}
       progressBackgroundColor={colors.card}
     />}
-    style={{ flex: 1, minHeight: 0, marginTop: -homeTopBleed, backgroundColor: 'transparent' }}
+    style={{ flex: 1, minHeight: 0, backgroundColor: 'transparent' }}
     contentContainerStyle={{
       paddingTop: 0,
       paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 112,
@@ -390,41 +366,41 @@ export default function InvestorHome() {
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
          <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
-            style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.42)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-            <MaterialCommunityIcons name="bank-outline" size={20} color={colors.accent} />
+           style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.4)', backgroundColor: 'rgba(248, 251, 248, 0.11)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+            <MaterialCommunityIcons name="bank-outline" size={19} color={colors.accentSurface} />
          </Pressable>
          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>{greeting}, {firstName}</Text>
-            <Text style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 12, lineHeight: 16, fontWeight: '500', marginTop: 1 }}>{timeGreeting}</Text>
+           <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 14, fontWeight: '700' }}>{greeting}, {firstName}</Text>
+           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 11, marginTop: 2 }}>{timeGreeting}</Text>
          </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
               accessibilityHint="View account and investment updates"
               hitSlop={8} onPress={() => router.push('/account/notifications')}
-              style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.28)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-               <View style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
-                 <Feather name="bell" size={18} color={colors.balanceCardText} />
+             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+              <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+                <Feather name="bell" size={17} color={colors.balanceCardText} />
                 {unreadNotificationCount > 0 ? <View
                   testID="home-notification-count"
-                   style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1.5, borderColor: colors.balanceCardStart, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.accentSurface, alignItems: 'center', justifyContent: 'center' }}
                 >
-                   <Text numberOfLines={1} style={{ color: colors.accentForeground, fontSize: 8, lineHeight: 11, fontWeight: '700' }}>
+                  <Text numberOfLines={1} style={{ color: colors.accentForeground, fontSize: 8, lineHeight: 11, fontWeight: '700' }}>
                     {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
                   </Text>
                 </View> : null}
               </View>
            </Pressable>
-           <Pressable testID="home-support" accessibilityRole="button" accessibilityLabel="Open support" hitSlop={8} onPress={() => router.push('/account/messages')}
-              style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.28)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-               <Feather name="headphones" size={18} color={colors.balanceCardText} />
+           <Pressable testID="home-settings" accessibilityRole="button" accessibilityLabel="Open settings" hitSlop={8} onPress={() => router.push('/account/settings')}
+             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+             <Feather name="settings" size={17} color={colors.balanceCardText} />
            </Pressable>
          </View>
        </View>
 
        <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel="Open investor account menu" onPress={() => setAccountMenuOpen(true)}
          style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.2)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.11)', opacity: pressed ? 0.82 : 1 })}>
-         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentSurface }} />
          <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700' }}>Investor account</Text>
          <Feather name="chevron-down" size={14} color={colors.balanceCardText} />
        </Pressable>
@@ -443,7 +419,7 @@ export default function InvestorHome() {
              {dashboard.isLoading ? '…' : displayMoney(availableBalance, currency)}
          </Text>
          {dashboard.isError ? <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 10, marginTop: 4 }}>
-           {dashboardErrorDetails.kind === 'unauthorized' ? 'Sign in again to load your balance.' : 'Balance details unavailable right now'}
+           Balance details unavailable right now
          </Text> : null}
        </View>
     </LinearGradient>
@@ -495,10 +471,8 @@ export default function InvestorHome() {
     </MotionReveal>
     </View>
     {dashboard.isError ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4, paddingVertical: 5 }}>
-      <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>{dashboardErrorDetails.message}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={dashboardErrorDetails.actionLabel} onPress={() => void handleDashboardErrorAction()}>
-        <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>{dashboardErrorDetails.actionLabel}</Text>
-      </Pressable>
+      <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 11 }}>Portfolio data is unavailable.</Text>
+      <Pressable accessibilityRole="button" onPress={() => void dashboard.refetch()}><Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Try again</Text></Pressable>
     </View> : null}
 
     <HomeSection title="Account Overview" />
@@ -720,7 +694,7 @@ export default function InvestorHome() {
     {payouts.length ? payouts.map((item, index) => {
       const payoutCurrency = first(item, ['currency'], currency);
       return <Card key={first(item, ['id', 'reference'], String(index))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: colors.statusPendingBackground, alignItems: 'center', justifyContent: 'center' }}><Feather name="calendar" size={16} color={colors.statusPendingText} /></View>
+        <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: colors.statusPendingBackground, alignItems: 'center', justifyContent: 'center' }}><Feather name="calendar" size={16} color={colors.statusPending} /></View>
         <View style={{ flex: 1 }}><Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 13 }}>{first(item, ['project_name', 'title', 'description'], 'Investment payout')}</Text><Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 4 }}>{first(item, ['payout_date', 'date', 'due_date'], '—')}</Text></View>
         <Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 13 }}>{displayMoney(amount(item, ['amount', 'payout_amount']), payoutCurrency || 'USD')}</Text>
       </Card>;

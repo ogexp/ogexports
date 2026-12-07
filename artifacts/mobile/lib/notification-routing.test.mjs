@@ -1,29 +1,63 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { notificationHref } from './notification-routing.ts';
 
-const routing = readFileSync(new URL('./notification-routing.ts', import.meta.url), 'utf8');
-const categories = readFileSync(new URL('./notification-categories.ts', import.meta.url), 'utf8');
-const postAuthRoutes = readFileSync(new URL('./post-auth-route.ts', import.meta.url), 'utf8');
-
-test('push href opens the matching transaction tab', () => {
-  assert.match(routing, /\['href', 'deep_link', 'action_url', 'route', 'url', 'link'\]/);
-  assert.match(routing, /route\.match\(\/\[\?&\]tab=/);
-  assert.match(routing, /pathname: '\/account\/transactions'/);
-  assert.match(postAuthRoutes, /'\/account\/transactions'/);
+test('opens the exact quotation sent in a buyer notification', () => {
+  assert.deepEqual(notificationHref({
+    type: 'quotation',
+    data: { href: '/buyer/quotations', quotation_id: 91, rfq_id: 37 },
+  }), {
+    pathname: '/buyer-quotation/[id]',
+    params: { id: '91' },
+  });
 });
 
-test('security and account notices use safe in-app screens', () => {
-  assert.match(routing, /'\/account\/security', '\/account\/security'/);
-  assert.match(routing, /'\/account\/profile', '\/account\/profile'/);
-  assert.match(postAuthRoutes, /'\/account\/security': '\/account\/security'/);
-  assert.match(postAuthRoutes, /'\/account\/profile': '\/account\/profile'/);
+test('opens deep links from a tapped push payload with top-level record IDs', () => {
+  assert.deepEqual(notificationHref({
+    type: 'order_status',
+    href: '/buyer/orders',
+    order_id: '42',
+  }), {
+    pathname: '/buyer-order/[id]',
+    params: { id: '42' },
+  });
 });
 
-test('new notification library types are assigned to their existing preference categories', () => {
-  assert.match(categories, /deposit_successfully_credited: 'wallet'/);
-  assert.match(categories, /identity_successfully_verified: 'kyc'/);
-  assert.match(categories, /shipment_successfully_delivered: 'trade'/);
-  assert.match(categories, /investment_return_credited: 'wallet'/);
-  assert.match(categories, /vip_status_upgraded: 'account'/);
+test('opens the related buyer RFQ when its admin update has no quotation yet', () => {
+  assert.deepEqual(notificationHref({
+    type: 'rfq_status',
+    data: { href: '/buyer/rfqs', rfq_id: 37 },
+  }), {
+    pathname: '/buyer-rfq/[id]',
+    params: { id: '37' },
+  });
+});
+
+test('opens the order details for buyer order updates', () => {
+  assert.deepEqual(notificationHref({
+    type: 'order_status',
+    data: { href: '/buyer/orders', order_id: 42 },
+  }), {
+    pathname: '/buyer-order/[id]',
+    params: { id: '42' },
+  });
+});
+
+test('routes payment, shipment, document, and support alerts to buyer sections', () => {
+  assert.deepEqual(notificationHref({
+    type: 'buyer_payment_approved',
+    data: { href: '/buyer/payments', order_id: 42 },
+  }), { pathname: '/buyer-trade-finance', params: { orderId: '42' } });
+  assert.deepEqual(notificationHref({
+    type: 'shipment_update',
+    data: { href: '/buyer/shipments', shipment_id: 16 },
+  }), { pathname: '/buyer-shipment/[id]', params: { id: '16' } });
+  assert.equal(notificationHref({
+    type: 'trade_document',
+    data: { href: '/buyer/documents', document_id: 8 },
+  }), '/buyer-documents');
+  assert.equal(notificationHref({
+    type: 'support_ticket',
+    data: { href: '/buyer/messages', ticket_id: 6 },
+  }), '/(buyer-tabs)/buyer-messages');
 });

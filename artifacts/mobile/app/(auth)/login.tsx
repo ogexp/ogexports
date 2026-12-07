@@ -11,15 +11,16 @@ import { first, messageOf, record } from '@/lib/data';
 import { useInvestorMobileLogin } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { resolvePostAuthHref } from '@/lib/post-auth-route';
 import { authenticateWithBiometrics, getBiometricInfo, type BiometricInfo } from '@/lib/biometrics';
 import { MotionReveal, motionHaptic } from '@/lib/motion';
 import { normalizeAuthResponse, readEmailVerificationChallenge, readTwoFactorLoginChallenge } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
+import { hasBuyerAccount, postAuthRouteForAccount } from '@/lib/account-role';
 
 export default function Login() {
-  const { apiOrigin, token, biometricEnabled, acceptSession, setChallenge, unlockApp } = useAuth();
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const { apiOrigin, token, user, biometricEnabled, acceptSession, setChallenge, unlockApp } = useAuth();
+  const { returnTo, reason } = useLocalSearchParams<{ returnTo?: string | string[]; reason?: string | string[] }>();
+  const loginReason = Array.isArray(reason) ? reason[0] : reason;
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const login = useInvestorMobileLogin({ request: { timeoutMs: 20000, responseType: 'json' } });
@@ -54,7 +55,7 @@ export default function Login() {
   async function submit() {
     setError('');
     if (!apiOrigin) {
-      setError('The investor service is not configured for this app. Contact OG Exports support.');
+      setError('The OG Exports service is not configured for this app. Contact support.');
       return;
     }
     try {
@@ -75,10 +76,18 @@ export default function Login() {
         return;
       }
       const user = record(result.user);
+      if (Object.keys(user).length > 0 && !hasBuyerAccount(user)) {
+        setError('This app is for buyer accounts only. Sign in or register with a buyer account.');
+        return;
+      }
       if (openEmailVerification(response)) return;
+      if (!hasBuyerAccount(user)) {
+        setError('This app is for buyer accounts only. Sign in or register with a buyer account.');
+        return;
+      }
       if (typeof result.token !== 'string') throw new Error('The server response did not include a session token.');
       await acceptSession(result.token, user);
-      router.replace(resolvePostAuthHref(returnTo));
+      router.replace(postAuthRouteForAccount(user, returnTo));
     } catch (err) {
       if (openEmailVerification(record(err).data)) return;
       motionHaptic('error');
@@ -103,7 +112,7 @@ export default function Login() {
       const result = await authenticateWithBiometrics('Verify your identity to sign in to OG Exports');
       if (result.success) {
         unlockApp();
-        router.replace(resolvePostAuthHref(returnTo));
+        router.replace(postAuthRouteForAccount(user, returnTo));
       } else if (!['user_cancel', 'app_cancel', 'system_cancel'].includes(result.error)) {
         setError(result.error === 'lockout'
           ? `${info.name} is temporarily locked. Sign in with your account password.`
@@ -121,9 +130,16 @@ export default function Login() {
       <MotionReveal>
       <View style={{ alignItems: 'center', marginBottom: 22 }}>
         <AuthBrandHeader />
-        <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 19, marginTop: 12, textAlign: 'center' }}>Sign in to your investor account.</Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 19, marginTop: 12, textAlign: 'center' }}>Sign in to your OG Exports buyer account.</Text>
       </View>
       <Card>
+        {loginReason === 'buyer-only' ? (
+          <View style={{ backgroundColor: colors.secondary, borderRadius: 12, padding: 12, marginBottom: 14 }}>
+            <Text style={{ color: colors.foreground, fontSize: 12, lineHeight: 18 }}>
+              This app is for buyers. Sign in or create a buyer account to continue.
+            </Text>
+          </View>
+        ) : null}
         <Field label="Email address" value={email} onChangeText={value => { setEmail(value); setError(''); }} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" />
         <Field label="Password" value={password} onChangeText={value => { setPassword(value); setError(''); }} placeholder="Enter your password" secureTextEntry autoCapitalize="none" />
         {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, marginBottom: 14, lineHeight: 20 }}>{error}</Text> : null}
@@ -158,16 +174,27 @@ export default function Login() {
                 color={biometricInfo?.available ? colors.primary : colors.mutedForeground}
               />}
         </Pressable> : null}
-        <Pressable onPress={() => router.push('/forgot-password')} style={{ alignSelf: 'center', padding: 14 }}><Text style={{ color: colors.primary, fontWeight: '600' }}>Forgot password?</Text></Pressable>
+        <Pressable
+          onPress={() => router.push({
+            pathname: '/forgot-password',
+            ...(typeof returnTo === 'string' ? { params: { returnTo } } : {}),
+          })}
+          style={{ alignSelf: 'center', padding: 14 }}
+        >
+          <Text style={{ color: colors.primary, fontWeight: '600' }}>Forgot password?</Text>
+        </Pressable>
       </Card>
       </MotionReveal>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5 }}>
         <Text style={{ color: colors.mutedForeground }}>New to OG Exports?</Text>
-        <Pressable onPress={() => router.push('/(auth)/register')}><Text style={{ color: colors.primary, fontWeight: '700' }}>Create account</Text></Pressable>
+        <Pressable onPress={() => router.push(postAuthPath
+          ? { pathname: '/(auth)/register', params: { returnTo: postAuthPath } }
+          : '/(auth)/register'
+        )}><Text style={{ color: colors.primary, fontWeight: '700' }}>Create buyer account</Text></Pressable>
       </View>
       <View style={{ alignItems: 'center', marginTop: 22 }}>
         <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
-          {apiOrigin ? 'Protected by secure, token-based sign-in' : 'The app connection is not ready. Contact OG Exports support.'}
+          {apiOrigin ? 'Protected by secure, token-based sign-in' : 'The OG Exports service is not configured. Contact support.'}
         </Text>
       </View>
     </KeyboardAwareScrollViewCompat></View>

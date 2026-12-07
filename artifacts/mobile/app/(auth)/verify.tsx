@@ -11,15 +11,15 @@ import {
   useInvestorVerifyEmail,
   useInvestorVerifyTwoFactor,
 } from '@workspace/api-client-react';
-import { resolvePostAuthHref } from '@/lib/post-auth-route';
 import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotionReveal, motionHaptic } from '@/lib/motion';
 import { buildTwoFactorVerifyPayload, normalizeAuthResponse } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
+import { hasBuyerAccount, postAuthRouteForAccount } from '@/lib/account-role';
 
 export default function Verify() {
-  const { challenge, acceptSession } = useAuth();
+  const { challenge, acceptSession, setChallenge } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const emailVerify = useInvestorVerifyEmail({ request: { timeoutMs: 20000, responseType: 'json' } });
@@ -50,9 +50,22 @@ export default function Verify() {
       if (typeof response.token !== 'string') {
         throw new Error('The verification response did not include a session token.');
       }
-      const destination = resolvePostAuthHref(challenge.returnTo);
+      const user = record(response.user);
+      if (!hasBuyerAccount(user)) {
+        postAuthRedirect.current = true;
+        setChallenge(null);
+        router.replace({
+          pathname: '/(auth)/login',
+          params: {
+            reason: 'buyer-only',
+            ...(challenge.returnTo ? { returnTo: challenge.returnTo } : {}),
+          },
+        });
+        return;
+      }
+      const destination = postAuthRouteForAccount(user, challenge.returnTo);
       postAuthRedirect.current = true;
-      await acceptSession(response.token, record(response.user));
+      await acceptSession(response.token, user);
       router.replace(destination);
     } catch (err) {
       postAuthRedirect.current = false;

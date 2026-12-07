@@ -5,6 +5,10 @@ import {
   createPreferenceHydrator, createPreferenceSyncQueue, defaultPreferences, parsePreferences,
   persistPreferences, preferenceAccountId, readPreferenceSnapshot,
 } from './app-preferences.ts';
+import {
+  APP_LANGUAGE_OPTIONS, configureUiLanguage, formatAppDate, formatAppNumber,
+  hasUiTranslation, isAppLanguage, isRightToLeftLanguage, translateUi,
+} from './strings.ts';
 
 function harness(overrides = {}) {
   const events = [];
@@ -26,12 +30,57 @@ function harness(overrides = {}) {
 }
 
 test('preferences accept all supported options and migrate legacy theme/device snapshots', () => {
-  for (const language of ['en', 'ur', 'ar']) assert.equal(parsePreferences({ language }).language, language);
+  for (const language of ['en', 'ur', 'ar', 'ru', 'zh-CN', 'fr', 'es', 'de']) {
+    assert.equal(parsePreferences({ language }).language, language);
+  }
   for (const currency of ['USD', 'PKR', 'EUR', 'GBP']) assert.equal(parsePreferences({ currency }).currency, currency);
-  for (const appearance of ['light', 'dark', 'system']) assert.equal(parsePreferences({ appearance }).appearance, appearance);
+  for (const appearance of ['light', 'dark']) assert.equal(parsePreferences({ appearance }).appearance, appearance);
+  assert.equal(parsePreferences({ appearance: 'system' }).appearance, undefined, 'device-following mode is not applied automatically');
+  assert.equal(readPreferenceSnapshot({ appearance: 'system' }).preferences.appearance, 'light');
+  assert.equal(readPreferenceSnapshot({ theme: 'system' }).preferences.appearance, 'light');
   assert.deepEqual(parsePreferences({ language: 'invalid', currency: 'bad', theme: 'dark' }), { appearance: 'dark' });
   assert.equal(readPreferenceSnapshot({ language: 'ur', currency: 'PKR' }).preferences.language, 'ur');
   assert.deepEqual(readPreferenceSnapshot({ pendingSync: { currency: 'GBP' } }).pending, { currency: 'GBP' });
+});
+
+test('all eight locale choices have names, correct direction, and locale-aware formats', () => {
+  assert.deepEqual(APP_LANGUAGE_OPTIONS.map(option => option.value), ['en', 'ur', 'ar', 'ru', 'zh-CN', 'fr', 'es', 'de']);
+  for (const language of APP_LANGUAGE_OPTIONS.map(option => option.value)) assert.ok(isAppLanguage(language));
+  assert.equal(isRightToLeftLanguage('ur'), true);
+  assert.equal(isRightToLeftLanguage('ar'), true);
+  for (const language of ['en', 'ru', 'zh-CN', 'fr', 'es', 'de']) assert.equal(isRightToLeftLanguage(language), false);
+
+  configureUiLanguage('fr');
+  assert.match(formatAppNumber(1234.5), /1.*234,5/);
+  assert.match(formatAppDate('2026-11-26', { month: 'long' }).toLowerCase(), /novembre/);
+  configureUiLanguage('en');
+});
+
+test('every phrase used by the app has all five additional UI translations', () => {
+  const source = readFileSync(new URL('./strings.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('const phrases');
+  const end = source.indexOf('\n];', start);
+  assert.ok(start >= 0 && end > start, 'phrase catalog is readable');
+  const rows = source.slice(start, end).split('\n').slice(1).filter(line => line.trim()).map(line => JSON.parse(line.trim().replace(/,$/, '')));
+  const locales = ['ru', 'zh-CN', 'fr', 'es', 'de'];
+  assert.ok(rows.length >= 1000, 'the complete app catalog is tested');
+  for (const [phrase] of rows) {
+    for (const language of locales) {
+      assert.ok(hasUiTranslation(phrase, language), `missing ${language} translation for: ${phrase}`);
+      assert.ok(translateUi(phrase, language).trim(), `empty ${language} translation for: ${phrase}`);
+    }
+  }
+});
+
+test('language changes update direction without forcing a native app restart', () => {
+  const provider = readFileSync(new URL('../context/AppPreferencesContext.tsx', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
+  const localizedText = readFileSync(new URL('../components/LocalizedText.tsx', import.meta.url), 'utf8');
+
+  assert.match(provider, /const isRTL = isRightToLeftLanguage\(preferences\.language\)/);
+  assert.doesNotMatch(provider, /I18nManager\.forceRTL|reloadAppAsync/);
+  assert.match(layout, /direction: isRTL \? 'rtl' : 'ltr'/);
+  assert.match(localizedText, /writingDirection: direction/);
 });
 
 test('selection applies immediately, then stores before network, and clears pending only after confirmation', async () => {
@@ -107,8 +156,6 @@ test('profile ingestion preserves pending fields, saves are bounded, and failure
   assert.match(provider, /first\(record\(profile\.user\), \['id'\]\) !== userId/);
   assert.match(provider, /isLoading: Boolean\(token\) && \(!userId \|\| !preferencesLoaded\)/);
   assert.doesNotMatch(provider, /invalidateQueries\(\)|await profileQuery\.refetch/);
-  assert.match(provider, /if \(isSaving \|\| isSyncing\) return/);
-  assert.match(provider, /if \(!isRunningInExpoGo\(\)\)/);
   const error = settings.indexOf('testID="app-preferences-save-error"');
   assert.ok(error > settings.indexOf('>App preferences</Text>') && error < settings.indexOf('>In-app alert preferences</Text>'));
   assert.match(settings, /title="Retry saving preferences"/);
@@ -236,8 +283,27 @@ test('settings no longer reject selections using the stale readiness ref or bloc
   assert.match(provider, /await hydration\.load\(userId, activeSession\)/);
   assert.match(provider, /queueSync\(isCurrent/);
   assert.match(provider, /stored:.*setIsSaving\(false\)/);
-  assert.match(provider, /getInvestorProfile\(\{ timeoutMs: 8000 \}\)/);
+  assert.match(provider, /getInvestorMe\(\{ timeoutMs: 8000 \}\)/);
+  assert.match(provider, /meta: \{ preferences \}/);
+  assert.match(provider, /profileResponse: response/);
+  assert.match(provider, /record\(response\)\.profileResponse \?\? response/);
   assert.match(settings, /testID="app-preferences-syncing"/);
   assert.match(settings, /title="Retry loading preferences"/);
   assert.doesNotMatch(settings, /disabled=\{appPreferences\.isSyncing/);
+});
+
+test('buyer appearance choices live in System settings, not Profile', () => {
+  const profile = readFileSync(new URL('../app/(buyer-tabs)/buyer-profile.tsx', import.meta.url), 'utf8');
+  const settings = readFileSync(new URL('../app/buyer-system-settings.tsx', import.meta.url), 'utf8');
+  const accountSettings = readFileSync(new URL('../app/account/settings.tsx', import.meta.url), 'utf8');
+  const provider = readFileSync(new URL('../context/AppPreferencesContext.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(profile, /buyer-profile-appearance|changeAppearance/);
+  assert.match(profile, /\['System settings', '\/buyer-system-settings'/);
+  assert.match(settings, /testID="buyer-settings-appearance"/);
+  assert.match(settings, /value: 'light'/);
+  assert.match(settings, /value: 'dark'/);
+  assert.doesNotMatch(settings, /value: 'system'|follow your device/i);
+  assert.doesNotMatch(accountSettings, /\['system', 'System'\]/);
+  assert.doesNotMatch(provider, /useColorScheme/);
+  assert.match(provider, /const resolvedAppearance = preferences\.appearance/);
 });

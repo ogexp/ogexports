@@ -1,29 +1,28 @@
 {
   "expo": {
-    "name": "OG Exports",
-    "slug": "og-exports-50",
-    "owner": "ogexp55",
-    "version": "3.3.10",
+    "name": "OG Buyer",
+    "slug": "og-buyer",
+    "owner": "og-exports-buyer",
+    "version": "4.4.11",
     "orientation": "portrait",
-    "icon": "./assets/images/og-app-icon.png",
+    "icon": "./assets/images/og-buyer-launcher-icon.png",
     "scheme": "mobile",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.ogexports.app",
-      "version": "3.3.10",
+      "bundleIdentifier": "com.ogexports.buyer",
+      "version": "1.0.2",
       "buildNumber": "5",
       "supportsTablet": false,
-      "icon": "./assets/images/og-app-icon.png"
+      "icon": "./assets/images/og-buyer-launcher-icon.png"
     },
     "android": {
-      "package": "com.ogexports.app",
+      "package": "com.ogexports.buyer",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 10,
-      "icon": "./assets/images/og-app-icon.png",
+      "versionCode": 11,
+      "icon": "./assets/images/og-buyer-launcher-icon.png",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/og-adaptive-foreground.png",
-        "backgroundImage": "./assets/images/og-icon-background.png",
         "backgroundColor": "#0A3335"
       }
     },
@@ -34,6 +33,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "light"
+        }
+      ],
+      [
         "expo-notifications",
         {
           "defaultChannel": "investor-updates-v2"
@@ -41,6 +47,22 @@
       ],
       "expo-secure-store",
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "OG Exports accesses selected photos and videos so you can share them with buyer support.",
+          "cameraPermission": "OG Exports uses your camera to record videos for buyer support.",
+          "microphonePermission": "OG Exports uses your microphone to record audio with support videos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "OG Exports accesses your photos so you can save transaction receipts to your gallery.",
+          "savePhotosPermission": "OG Exports saves receipt images to your gallery when you choose Save to Gallery.",
+          "granularPermissions": ["photo"]
+        }
+      ],
       [
         "expo-local-authentication",
         {
@@ -61,7 +83,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "1178e32b-a81d-4a9e-a36e-df5090f3c8ba"
+        "projectId": "16a782bf-0883-4162-b058-b4ade0cb6d0e"
       }
     },
     "experiments": {

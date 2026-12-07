@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandMark } from '@/components/BrandMark';
 import { useAuth } from '@/context/AuthContext';
+import { hasBuyerAccount, homeRouteForAccount } from '@/lib/account-role';
+import { buyerEntryDestination } from '@/lib/post-auth-route';
+import { OFFICIAL_MARK_ASPECT } from '@/lib/official-mark-svg';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, useMotion } from '@/lib/motion';
 import * as SplashScreen from 'expo-splash-screen';
+import { getUiLanguage, translateUi } from '@/lib/strings';
 
-const INTRO_MIN_DURATION = 7000;
-const MARK_ASPECT = 490 / 560;
+const INTRO_MIN_DURATION = 5000;
+const MARK_ASPECT = 1 / OFFICIAL_MARK_ASPECT;
 
 export default function Entry() {
-  const { ready, token, onboardingComplete, appUnlocked } = useAuth();
+  const { ready, token, user, appUnlocked, onboardingComplete } = useAuth();
   const colors = useColors();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -66,11 +71,11 @@ export default function Entry() {
   useEffect(() => {
     if (!ready || !motionSettingsReady) return;
     if (!introDurationElapsed) return;
-    const destination = token
-      ? appUnlocked ? '/(tabs)' : '/lock'
-      : onboardingComplete ? '/(auth)/login' : '/onboarding';
+    const destination = token && hasBuyerAccount(user)
+      ? appUnlocked ? homeRouteForAccount(user) : '/lock'
+      : buyerEntryDestination(onboardingComplete);
     router.replace(destination);
-  }, [ready, motionSettingsReady, introDurationElapsed, token, onboardingComplete, appUnlocked]);
+  }, [ready, motionSettingsReady, introDurationElapsed, token, user, appUnlocked, onboardingComplete]);
 
   const animate = motionSettingsReady && !reduceMotion;
   const staticShown = !motionSettingsReady || reduceMotion;
@@ -96,12 +101,7 @@ export default function Entry() {
       />
       <View style={styles.center}>
         <Animated.View style={{ opacity: markOpacity, transform: [{ scale: animate ? markScale : 1 }] }}>
-          <Image
-            accessible={false}
-            source={require('../assets/images/og-splash-mark.png')}
-            resizeMode="contain"
-            style={{ width: markWidth, height: markWidth * MARK_ASPECT }}
-          />
+          <BrandMark width={markWidth} onBackground="dark" />
         </Animated.View>
         <Animated.View style={[styles.textBlock, { width: textBlockWidth, opacity: textOpacity, transform: [{ translateY: animate ? textLift : 0 }] }]}>
           <Animated.Text
@@ -113,7 +113,7 @@ export default function Entry() {
           >
             OG EXPORTS
           </Animated.Text>
-          <View style={[styles.rule, { backgroundColor: colors.accent }]} />
+          <View style={[styles.rule, { backgroundColor: colors.accentSurface }]} />
           <Animated.Text
             allowFontScaling={false}
             adjustsFontSizeToFit
@@ -128,10 +128,10 @@ export default function Entry() {
       <Animated.View style={[styles.footer, { bottom: footerBottom, opacity: textOpacity }]}>
         <View
           accessibilityRole="progressbar"
-          accessibilityLabel="Loading OG Exports"
+          accessibilityLabel={translateUi('Loading OG Exports', getUiLanguage())}
           style={[styles.track, { width: barWidth, backgroundColor: colors.splashTrack }]}
         >
-          <Animated.View style={[styles.fill, { width: barWidth, backgroundColor: colors.accent, transform: [{ translateX: -barWidth / 2 }, { scaleX: barScale }, { translateX: barWidth / 2 }] }]} />
+          <Animated.View style={[styles.fill, { width: barWidth, backgroundColor: colors.accentSurface, transform: [{ translateX: -barWidth / 2 }, { scaleX: barScale }, { translateX: barWidth / 2 }] }]} />
         </View>
         <Animated.Text
           adjustsFontSizeToFit
@@ -139,7 +139,7 @@ export default function Entry() {
           numberOfLines={1}
           style={[styles.welcome, { color: colors.splashMuted }]}
         >
-          Welcome to OG Exports
+          {translateUi('Welcome to OG Exports', getUiLanguage())}
         </Animated.Text>
       </Animated.View>
     </View>

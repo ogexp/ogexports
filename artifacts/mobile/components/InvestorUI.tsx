@@ -40,20 +40,23 @@ function actionFeedback() {
   motionHaptic('action');
 }
 
-export function Screen({ title, subtitle, children, action, showHeader = true, scrollable = true, refreshable = false }: {
+export function Screen({ title, subtitle, children, action, headerLeading, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, safeAreaTop = false }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
-  showHeader?: boolean;
+  headerLeading?: React.ReactNode;
   scrollable?: boolean;
   refreshable?: boolean;
+  hideHeader?: boolean;
+  edgeToEdgeContent?: boolean;
+  safeAreaTop?: boolean;
 }) {
   const colors = useColors();
   const tabBarBehavior = useTabBarBehavior();
   const insets = useSafeAreaInsets();
   const segments = useSegments();
-  const isHeaderlessTabRoute = segments[0] === '(tabs)';
+  const isHeaderlessTabRoute = segments[0] === '(tabs)' || segments[0] === '(buyer-tabs)';
   const [screenFocused, setScreenFocused] = React.useState(false);
   useFocusEffect(React.useCallback(() => {
     setScreenFocused(true);
@@ -63,7 +66,9 @@ export function Screen({ title, subtitle, children, action, showHeader = true, s
     ? 67
     : Platform.OS === 'android'
       ? insets.top
-      : isHeaderlessTabRoute ? Math.max(20, insets.top - 4) : 0;
+      : isHeaderlessTabRoute
+        ? Math.max(20, insets.top - 4)
+        : safeAreaTop ? insets.top + 8 : 0;
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = React.useState(false);
   const refresh = React.useCallback(async () => {
@@ -78,12 +83,22 @@ export function Screen({ title, subtitle, children, action, showHeader = true, s
   }, [queryClient, refreshable, refreshing]);
   const header = (
     <MotionReveal testID="screen-header-reveal">
-    <View style={[s.header, Platform.OS === 'ios' ? { marginBottom: 16 } : undefined]}>
+    <View style={[
+      s.header,
+      Platform.OS === 'ios' ? { marginBottom: 16 } : undefined,
+      headerLeading ? { flexDirection: 'column', alignItems: 'stretch' } : undefined,
+    ]}>
+      {headerLeading ? (
+        <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+          {headerLeading}
+          {action}
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
         <Text style={[s.title, { color: colors.foreground }]}>{title}</Text>
         {subtitle ? <Text style={[s.subtitle, { color: colors.mutedForeground }]}>{subtitle}</Text> : null}
       </View>
-      {action}
+      {!headerLeading ? action : null}
     </View>
     </MotionReveal>
   );
@@ -94,10 +109,10 @@ export function Screen({ title, subtitle, children, action, showHeader = true, s
         backgroundColor: 'transparent',
         paddingTop: topPadding,
         paddingBottom: Platform.OS === 'web' ? 34 : 0,
-        paddingHorizontal: 20,
+        paddingHorizontal: edgeToEdgeContent ? 0 : 20,
       }} onTouchStart={tabBarBehavior.reveal}>
         <BrandBackdrop active={screenFocused} />
-        {showHeader ? header : null}
+        {!hideHeader ? header : null}
         <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
       </View>
     );
@@ -121,7 +136,7 @@ export function Screen({ title, subtitle, children, action, showHeader = true, s
         progressBackgroundColor={colors.card}
       /> : undefined}
       contentContainerStyle={{ paddingTop: topPadding, paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 104, paddingHorizontal: 20 }}>
-       {showHeader ? header : null}
+      {!hideHeader ? header : null}
       <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
     </KeyboardAwareScrollViewCompat>
     </View>
@@ -263,7 +278,7 @@ export function Status({ value }: { value: string }) {
       : errorStatuses.has(normalized) ? 'error'
         : 'neutral';
   const foreground = tone === 'success' ? colors.statusSuccess
-    : tone === 'pending' ? colors.statusPendingText
+    : tone === 'pending' ? colors.statusPending
       : tone === 'error' ? colors.destructive
         : colors.mutedForeground;
   const background = tone === 'success' ? colors.statusSuccessBackground
@@ -358,7 +373,7 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
   const isAcknowledgement = feedback === 'ack';
   const isAttention = feedback === 'attention';
   const isPendingTone = isAcknowledgement || feedback === 'approved';
-  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPendingText : colors.statusSuccess;
+  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPending : colors.statusSuccess;
   const markBackground = isAttention ? `${colors.destructive}1A` : isPendingTone ? colors.statusPendingBackground : colors.statusSuccessBackground;
   React.useEffect(() => {
     if (!feedbackFired.current) {
@@ -541,7 +556,10 @@ export function SuccessFeedback({
           alignItems: 'center',
         }}>
         <SuccessMark feedback={feedback} />
-        <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 15 }}>
+        <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, textAlign: 'center', marginTop: 14 }}>
+          OG EXPORTS · ACCOUNT UPDATE
+        </Text>
+        <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 8 }}>
           {title}
         </Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 7 }}>
@@ -567,7 +585,7 @@ export function SuccessFeedback({
           }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Status</Text>
             <Text style={{
-              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPendingText,
+              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPending,
               fontSize: 14,
               fontWeight: '700',
               textAlign: 'right',
@@ -670,6 +688,9 @@ export function ConfirmationSheet({
         paddingBottom: Math.max(insets.bottom, 18) + 12,
       }}>
         <View style={{ width: 38, height: 4, borderRadius: 3, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 20 }} />
+        <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, marginBottom: 5 }}>
+          OG EXPORTS · CONFIRMATION
+        </Text>
         <Text style={{ color: colors.foreground, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>
         <Text style={{ color: colors.mutedForeground, marginTop: 8, marginBottom: 20, fontSize: 14, lineHeight: 21 }}>{body}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -694,7 +715,7 @@ export function SwipeAction({ children, label, onAction, disabled = false }: {
   const colors = useColors();
   const { preferences } = useAppPreferences();
   const { reduceMotion } = useMotion();
-  const rtl = preferences.language !== 'en';
+  const rtl = preferences.language === 'ur' || preferences.language === 'ar';
   const actionWidth = 92;
   const translateX = React.useRef(new Animated.Value(0)).current;
   const isOpen = React.useRef(false);

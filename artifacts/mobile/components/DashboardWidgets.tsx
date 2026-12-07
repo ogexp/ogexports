@@ -7,6 +7,7 @@ import { LocalizedText as Text } from '@/components/LocalizedText';
 import { Card, EmptyState, ErrorState, LoadingCard, Status } from '@/components/InvestorUI';
 import { amount, first, list, money, record } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
+import { formatAppDate } from '@/lib/strings';
 
 export type DashboardMetricItem = {
   label: string;
@@ -120,11 +121,11 @@ export function RecentAlertsPreview({ records, loading, error, onRetry }: {
   onRetry: () => void;
 }) {
   const colors = useColors();
+  if (!loading && !error && records.length === 0) return null;
   return <>
     <SectionHeading title="Recent Alerts" route="/account/notifications" />
     {loading ? <LoadingCard label="Loading alerts…" /> : null}
     {error ? <ErrorState message="Recent alerts could not be loaded." onRetry={onRetry} /> : null}
-    {!loading && !error && records.length === 0 ? <EmptyState title="No recent alerts" body="Investor notifications from OG Exports will appear here." icon="bell" /> : null}
     {records.length > 0 ? <Card style={{ paddingHorizontal: 14, paddingVertical: 3 }}>
       {records.map((raw, index) => {
         const item = record(raw);
@@ -195,7 +196,7 @@ export function PortfolioBenchmarkCard({ points, available, loading, hideValues 
         <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>My Portfolio</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <View style={{ width: 12, height: 3, borderRadius: 2, backgroundColor: colors.accent }} />
+        <View style={{ width: 12, height: 3, borderRadius: 2, backgroundColor: colors.accentSurface }} />
         <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>Market Avg</Text>
       </View>
     </View>
@@ -205,10 +206,10 @@ export function PortfolioBenchmarkCard({ points, available, loading, hideValues 
           <Svg width="100%" height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`} accessibilityLabel="Portfolio and market benchmark return comparison">
             <Path d={`M 8 ${zeroY.toFixed(2)} L ${chartWidth - 8} ${zeroY.toFixed(2)}`} stroke={colors.border} strokeWidth={1} strokeDasharray="4 5" />
             <Path d={makePath('portfolio')} fill="none" stroke={colors.primary} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round" />
-            <Path d={makePath('market')} fill="none" stroke={colors.accent} strokeWidth={2.2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+            <Path d={makePath('market')} fill="none" stroke={colors.accentSurface} strokeWidth={2.2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
             {lastPoint ? <>
               <Circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastPoint.portfolio)} r={4} fill={colors.primary} stroke={colors.card} strokeWidth={2} />
-              <Circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastPoint.market)} r={4} fill={colors.accent} stroke={colors.card} strokeWidth={2} />
+              <Circle cx={xFor(chartPoints.length - 1)} cy={yFor(lastPoint.market)} r={4} fill={colors.accentSurface} stroke={colors.card} strokeWidth={2} />
             </> : null}
           </Svg>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -269,8 +270,8 @@ export function ProfitAnalyticsCard({ points, currency, loading, hideValues }: {
 function transactionDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value || 'Date unavailable';
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  const time = formatAppDate(date, { hour: 'numeric', minute: '2-digit' });
   return date.toDateString() === new Date().toDateString()
     ? time
-    : `${new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(date)} · ${time}`;
+    : `${formatAppDate(date, { day: 'numeric', month: 'short' })} · ${time}`;
 }
