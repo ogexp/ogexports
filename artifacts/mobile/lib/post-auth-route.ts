@@ -20,6 +20,7 @@ export type PostAuthHref =
   | '/account/security'
   | '/account/settings'
   | '/buyer-notifications'
+  | '/buyer-live-chat'
   | '/(tabs)/opportunities'
   | '/(tabs)/portfolio'
   | '/(tabs)/wallet'
@@ -38,6 +39,7 @@ export type BuyerPostAuthHref =
   | '/(buyer-tabs)/buyer-messages'
   | '/(buyer-tabs)/buyer-profile'
   | '/buyer-notifications'
+  | '/buyer-live-chat'
   | '/buyer-activity'
   | '/buyer-system-settings'
   | '/buyer-profile-details'
@@ -144,6 +146,7 @@ export function resolveBuyerPostAuthHref(returnTo?: string | string[]): BuyerPos
     '/buyer-profile': '/(buyer-tabs)/buyer-profile',
     '/(buyer-tabs)/buyer-profile': '/(buyer-tabs)/buyer-profile',
     '/buyer-notifications': '/buyer-notifications',
+    '/buyer-live-chat': '/buyer-live-chat',
     '/buyer-activity': '/buyer-activity',
     '/buyer-system-settings': '/buyer-system-settings',
     '/buyer-profile-details': '/buyer-profile-details',

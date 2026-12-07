@@ -17,7 +17,13 @@ import { hasBuyerAccount } from '@/lib/account-role';
 import { BuyerSupportChatExperience } from '@/components/BuyerSupportChatExperience';
 import { formatAppDate } from '@/lib/strings';
 
-type SupportMode = 'help' | 'chat' | 'tickets';
+type SupportMode = 'options' | 'help' | 'chat' | 'tickets';
+
+const buyerSupportModes = [
+  { value: 'chat', label: 'Live chat', description: 'Message our support team', icon: 'message-circle' },
+  { value: 'help', label: 'Help Center', description: 'Guides and account help', icon: 'help-circle' },
+  { value: 'tickets', label: 'Tickets', description: 'Requests and status updates', icon: 'file-text' },
+] as const;
 
 const helpTopics = [
   {
@@ -176,10 +182,14 @@ export default function Messages() {
 
 export function SupportMessages({
   buyerMode = false,
+  initialMode,
   onBack,
+  onOpenChat,
 }: {
   buyerMode?: boolean;
+  initialMode?: SupportMode;
   onBack?: () => void;
+  onOpenChat?: () => void;
 }) {
   const params = useLocalSearchParams<{ mode?: string; subject?: string; body?: string }>();
   const { token, user } = useAuth();
@@ -189,7 +199,7 @@ export function SupportMessages({
   const chatBottomClearance = !buyerMode && Platform.OS === 'android'
     ? Math.max(70 + Math.max(insets.bottom - 4, 8) + 12 - insets.bottom, 0)
     : 0;
-  const [mode, setMode] = useState<SupportMode>(buyerMode ? 'chat' : 'help');
+  const [mode, setMode] = useState<SupportMode>(buyerMode ? initialMode ?? 'chat' : 'help');
   const [supportMenuOpen, setSupportMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [subject, setSubject] = useState('');
@@ -209,8 +219,8 @@ export function SupportMessages({
   }, [params.mode, params.subject, params.body]);
 
   useEffect(() => {
-    if (buyerMode && params.mode !== 'tickets') setMode('chat');
-  }, [buyerMode, params.mode]);
+    if (buyerMode && params.mode !== 'tickets') setMode(initialMode ?? 'chat');
+  }, [buyerMode, initialMode, params.mode]);
 
   const settingsQuery = useGetPublicInvestorAppSettings({
     query: { queryKey: getGetPublicInvestorAppSettingsQueryKey(), staleTime: 300_000 },
@@ -308,6 +318,11 @@ export function SupportMessages({
 
   function selectSupportMode(nextMode: SupportMode) {
     motionHaptic('micro');
+    if (buyerMode && nextMode === 'chat' && onOpenChat) {
+      setSupportMenuOpen(false);
+      onOpenChat();
+      return;
+    }
     setMode(nextMode);
     setError('');
     setNotice('');
@@ -345,10 +360,16 @@ export function SupportMessages({
       <View style={{ flex: 1 }}>
         <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: '700' }}>Buyer support</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 2 }}>
-          {mode === 'chat' ? 'Messages with OG Exports support' : mode === 'help' ? 'Help Center' : 'Support tickets'}
+          {mode === 'options'
+            ? 'Help Center, live chat, and support tickets'
+            : mode === 'chat'
+              ? 'Messages with OG Exports support'
+              : mode === 'help'
+                ? 'Help Center'
+                : 'Support tickets'}
         </Text>
       </View>
-      <Pressable
+      {mode !== 'options' ? <Pressable
         testID="buyer-support-mode-menu"
         accessibilityRole="button"
         accessibilityLabel="More support options"
@@ -368,7 +389,7 @@ export function SupportMessages({
         })}
       >
         <Feather name="more-vertical" size={19} color={colors.primary} />
-      </Pressable>
+      </Pressable> : null}
     </View> : null}
     {!buyerMode ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
       {([
@@ -391,6 +412,48 @@ export function SupportMessages({
 
     {error ? <ErrorState message={error} /> : null}
     {notice ? <Card><Text style={{ color: colors.primary, lineHeight: 20 }}>{notice}</Text></Card> : null}
+
+    {mode === 'options' ? <>
+      <Card style={{ marginBottom: 12 }}>
+        <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: '800' }}>How can we help?</Text>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
+          Choose the support option that best fits your needs.
+        </Text>
+      </Card>
+      {buyerSupportModes.map((option, index) => (
+        <MotionReveal key={option.value} delay={Math.min(index * MOTION.revealStagger, MOTION.staggerCap)}>
+          <Pressable
+            testID={`buyer-support-option-${option.value}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${option.label}. ${option.description}`}
+            onPress={() => selectSupportMode(option.value)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 13,
+              padding: 15,
+              marginBottom: 10,
+              borderRadius: 19,
+              backgroundColor: colors.glassFill,
+              borderWidth: 1,
+              borderColor: colors.glassBorder,
+              overflow: 'hidden',
+              opacity: pressed ? 0.78 : 1,
+            })}
+          >
+            <GlassLayers />
+            <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name={option.icon} size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '800' }}>{option.label}</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginTop: 3 }}>{option.description}</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+          </Pressable>
+        </MotionReveal>
+      ))}
+    </> : null}
 
     {mode === 'help' ? <>
       <Card>
@@ -610,11 +673,7 @@ export function SupportMessages({
               <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, paddingHorizontal: 9, paddingTop: 4, paddingBottom: 8 }}>
                 OG EXPORTS · SUPPORT
               </Text>
-              {([
-                ['chat', 'Live chat', 'Message our support team', 'message-circle'],
-                ['help', 'Help Center', 'Guides and account help', 'help-circle'],
-                ['tickets', 'Tickets', 'Requests and status updates', 'file-text'],
-              ] as const).map(([value, label, description, icon]) => {
+              {buyerSupportModes.map(({ value, label, description, icon }) => {
                 const active = mode === value;
                 return (
                   <Pressable

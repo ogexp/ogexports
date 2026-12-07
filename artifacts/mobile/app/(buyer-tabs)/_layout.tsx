@@ -92,8 +92,6 @@ function NativeLayout() {
   const colors = useColors();
   const { visible } = useTabBarBehavior();
   const { preferences } = useAppPreferences();
-  const pathname = usePathname();
-  const hideForBuyerMessages = pathname.split('/').includes('buyer-messages');
   const t = (value: string) => translateUi(value, preferences.language);
   return (
     <NativeTabs
@@ -102,7 +100,7 @@ function NativeLayout() {
       indicatorColor={colors.accentSurface}
       labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.accentText, fontWeight: '600' } }}
       backgroundColor={colors.card}
-      hidden={!visible || hideForBuyerMessages}
+      hidden={!visible}
       minimizeBehavior="never"
     >
       <NativeTabs.Trigger name="buyer-home"><NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} /><NativeTabs.Trigger.Label>{t('Home')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
@@ -119,8 +117,6 @@ function ClassicLayout() {
   const { preferences, resolvedAppearance } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { visible } = useTabBarBehavior();
-  const pathname = usePathname();
-  const hideForBuyerMessages = pathname.split('/').includes('buyer-messages');
   const { reduceMotion } = useMotion();
   const isWeb = Platform.OS === 'web';
   const isAndroid = Platform.OS === 'android';
@@ -145,7 +141,7 @@ function ClassicLayout() {
       tabBarActiveTintColor: isAndroid ? colors.navigationAccent : colors.accentText,
       tabBarInactiveTintColor: colors.mutedForeground,
       tabBarStyle: {
-        display: hideForBuyerMessages ? 'none' : 'flex',
+        display: 'flex',
         position: 'absolute', left: 14, right: 14,
         bottom: isWeb ? 0 : isAndroid ? Math.max(insets.bottom - 4, 8) : Math.max(insets.bottom, 10),
         height: isWeb ? 84 : 70,
@@ -206,8 +202,11 @@ function ClassicLayout() {
 }
 
 export default function BuyerTabLayout() {
+  const pathname = usePathname();
+  const keepNavigationVisible = pathname.split('/').includes('buyer-messages');
+
   return (
-    <TabBarBehaviorProvider>
+    <TabBarBehaviorProvider alwaysVisible={keepNavigationVisible}>
       {isLiquidGlassAvailable() ? <NativeLayout /> : <ClassicLayout />}
     </TabBarBehaviorProvider>
   );

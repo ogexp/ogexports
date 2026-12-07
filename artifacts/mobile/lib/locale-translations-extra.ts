@@ -6966,6 +6966,27 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Soporte por WhatsApp",
     "de": "WhatsApp-Support"
   },
+  "Live chat": {
+    "ru": "Онлайн-чат",
+    "zh-CN": "在线聊天",
+    "fr": "Chat en direct",
+    "es": "Chat en vivo",
+    "de": "Live-Chat"
+  },
+  "Choose the support option that best fits your needs.": {
+    "ru": "Выберите наиболее подходящий для вас вариант поддержки.",
+    "zh-CN": "请选择最适合您需求的支持方式。",
+    "fr": "Choisissez l'option d'assistance la mieux adaptée à vos besoins.",
+    "es": "Elige la opción de asistencia que mejor se adapte a tus necesidades.",
+    "de": "Wählen Sie die Support-Option, die am besten zu Ihrem Anliegen passt."
+  },
+  "Sign in to message OG Exports support and follow replies.": {
+    "ru": "Войдите, чтобы написать в службу поддержки OG Exports и получать ответы.",
+    "zh-CN": "登录后即可联系 OG Exports 支持团队并查看回复。",
+    "fr": "Connectez-vous pour écrire au support OG Exports et suivre les réponses.",
+    "es": "Inicia sesión para escribir al equipo de soporte de OG Exports y consultar las respuestas.",
+    "de": "Melden Sie sich an, um den OG Exports-Support zu kontaktieren und Antworten zu verfolgen."
+  },
   "Chat with OG Exports Support": {
     "ru": "Чат с поддержкой OG Exports",
     "zh-CN": "联系OG Exports客服",

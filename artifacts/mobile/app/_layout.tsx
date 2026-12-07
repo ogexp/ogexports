@@ -231,6 +231,7 @@ function RootLayoutNav() {
           sheetExpandsWhenScrolledToEdge: true,
         }} />
         <Stack.Screen name="(buyer-tabs)" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="buyer-live-chat" options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="buyer-product/[id]" options={{ title: t('Product details') }} />
         <Stack.Screen name="buyer-cart" options={{ headerShown: false }} />
         <Stack.Screen name="buyer-checkout" options={{ title: t('Checkout') }} />
