@@ -20,7 +20,7 @@ import {
   useGetProducts,
 } from '@workspace/api-client-react';
 import { amount, first, messageOf, record } from '@/lib/data';
-import { categoryName, productMinimumQuantity, rowsFromResponse } from '@/lib/buyer-data';
+import { productMinimumQuantity, rowsFromResponse } from '@/lib/buyer-data';
 import { buyerProductGalleryImages, buyerProductHasPdfReport, buyerProductReportDownloadPath, buyerProductSpecs, buyerProductValues } from '@/lib/buyer-product-data';
 import { downloadAndSharePublicPdf } from '@/lib/file-download';
 import { motionHaptic } from '@/lib/motion';
@@ -334,46 +334,6 @@ export default function BuyerProductDetails() {
                 <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 8 }}>OG Exports product</Text>
               </View>
             )}
-            <View
-              testID="buyer-product-trust-badges"
-              style={{
-                position: 'absolute',
-                top: insets.top + 60,
-                left: 14,
-                right: 64,
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 7,
-              }}
-            >
-              <View style={{
-                maxWidth: '65%',
-                borderRadius: 18,
-                borderWidth: 1,
-                borderColor: colors.glassBorder,
-                backgroundColor: colors.glassFill,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-              }}>
-                <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 10, fontWeight: '800' }}>{categoryName(product)}</Text>
-              </View>
-              {first(product, ['status']).toLowerCase() === 'approved' ? (
-                <View style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  borderRadius: 18,
-                  borderWidth: 1,
-                  borderColor: colors.glassBorder,
-                  backgroundColor: colors.statusSuccessBackground,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                }}>
-                  <Feather name="check-circle" size={11} color={colors.statusSuccess} />
-                  <Text style={{ color: colors.statusSuccess, fontSize: 10, fontWeight: '800' }}>OG approved</Text>
-                </View>
-              ) : null}
-            </View>
             <Pressable
               testID="buyer-product-gallery-fullscreen"
               accessibilityRole="button"

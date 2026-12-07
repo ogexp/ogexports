@@ -280,7 +280,7 @@ test('product detail photos are full-bleed and open in a swipeable full-screen v
   assert.match(imageComponent, /contentFit = 'cover'/);
 });
 
-test('product photo reaches the top with only a glass back control', () => {
+test('product photo reaches the top without category or approval badges', () => {
   const detail = readFileSync(new URL('../app/buyer-product/[id].tsx', import.meta.url), 'utf8');
   const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
   const screen = readFileSync(new URL('../components/InvestorUI.tsx', import.meta.url), 'utf8');
@@ -288,8 +288,7 @@ test('product photo reaches the top with only a glass back control', () => {
   assert.match(detail, /hideHeader\s+refreshable\s+edgeToEdgeTop/);
   assert.match(detail, /overlay=\{\(/);
   assert.match(detail, /testID="buyer-product-header-back"/);
-  assert.match(detail, /testID="buyer-product-trust-badges"/);
-  assert.match(detail, /top: insets\.top \+ 60/);
+  assert.doesNotMatch(detail, /buyer-product-trust-badges|OG approved|categoryName\(product\)/);
   assert.match(detail, /top: insets\.top \+ 8/);
   assert.match(detail, /goBackOrReplace\('\/\(buyer-tabs\)\/buyer-products'\)/);
   assert.doesNotMatch(detail, /buyer-product-header-title|Product details<\/Text>/);
