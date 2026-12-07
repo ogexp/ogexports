@@ -63,9 +63,9 @@ export function BuyerRfqPicker({
           gap: 11,
           paddingHorizontal: 13,
           borderWidth: 1,
-          borderColor: colors.border,
+          borderColor: visible ? colors.primary : colors.border,
           borderRadius: colors.radius,
-          backgroundColor: colors.card,
+          backgroundColor: visible ? colors.lightGreen : colors.card,
           opacity: disabled ? 0.55 : pressed ? 0.84 : 1,
         })}
       >
@@ -80,15 +80,19 @@ export function BuyerRfqPicker({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Close ${label} list`} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: colors.shadowColor, opacity: 0.45 }]} />
         <KeyboardAvoidingView behavior="padding" style={{ width: '100%', maxHeight: '92%' }}>
-          <GlassPopupSurface style={{
-            height: Math.min(height * 0.88, 700),
+          <GlassPopupSurface
+            testID={`${testID}-sheet`}
+            accessibilityViewIsModal
+            style={{
+            height: Math.min(height * 0.86, 700),
             paddingTop: 10,
             paddingBottom: Math.max(insets.bottom, 14),
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             borderTopWidth: 1,
             borderColor: colors.border,
-          }}>
+          }}
+          >
             <View style={{ alignItems: 'center', paddingBottom: 12 }}>
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.accentSurface }} />
             </View>
@@ -98,7 +102,7 @@ export function BuyerRfqPicker({
                 <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: '700', marginTop: 3 }}>{label}</Text>
                 <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 3 }}>Search and select one option.</Text>
               </View>
-              <Pressable testID={`${testID}-close`} accessibilityRole="button" accessibilityLabel={`Close ${label} list`} onPress={close} hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+             <Pressable testID={`${testID}-close`} accessibilityRole="button" accessibilityLabel={`Close ${label} list`} onPress={close} hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.secondary }}>
                 <Feather name="x" size={20} color={colors.mutedForeground} />
               </Pressable>
             </View>

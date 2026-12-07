@@ -393,8 +393,9 @@ export function BuyerProductFilterSheet({ visible, products, apiCategories, sear
         />
         <GlassPopupSurface
           testID="buyer-product-filter-sheet"
+          accessibilityViewIsModal
           style={{
-            height: Math.min(height * 0.92, 850),
+            height: Math.min(height * 0.88, 760),
             paddingTop: 8,
             paddingBottom: Math.max(insets.bottom, 12),
             borderTopLeftRadius: 28,

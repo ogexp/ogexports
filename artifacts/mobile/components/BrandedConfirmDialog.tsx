@@ -73,7 +73,7 @@ export function BrandedConfirmDialog({
       >
         <View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.primary, opacity: 0.48 }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.shadowColor, opacity: 0.48 }]}
         />
         <Pressable
           accessibilityRole="button"

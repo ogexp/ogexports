@@ -70,3 +70,34 @@ test('custom app modals share the branded glass surface', () => {
     }
   }
 });
+
+test('popup surfaces follow the app theme and keep Android blur target-safe', () => {
+  const surface = source('components/GlassPopupSurface.tsx');
+  const alert = source('components/BrandedAlertDialog.tsx');
+  const confirm = source('components/BrandedConfirmDialog.tsx');
+
+  assert.match(surface, /tint=\{popupBlurTint\(colors\.background\)\}/);
+  assert.match(surface, /blurMethod=\{Platform\.OS === 'android' \? 'none' : undefined\}/);
+  assert.match(surface, /borderColor: colors\.glassBorder/);
+  assert.match(alert, /backgroundColor: colors\.shadowColor, opacity: 0\.48/);
+  assert.match(confirm, /backgroundColor: colors\.shadowColor, opacity: 0\.48/);
+  assert.doesNotMatch(alert, /backgroundColor: colors\.primary, opacity: 0\.48/);
+  assert.doesNotMatch(confirm, /backgroundColor: colors\.primary, opacity: 0\.48/);
+});
+
+test('mobile selectors use safe-area-aware sheets with clear open states', () => {
+  const rfqPicker = source('components/BuyerRfqPicker.tsx');
+  const countryPicker = source('components/CountryPicker.tsx');
+  const datePicker = source('components/BuyerDeliveryDatePicker.tsx');
+  const productFilters = source('components/BuyerProductFilterSheet.tsx');
+
+  assert.match(rfqPicker, /borderColor: visible \? colors\.primary : colors\.border/);
+  assert.match(rfqPicker, /height: Math\.min\(height \* 0\.86, 700\)/);
+  assert.match(countryPicker, /height: Math\.min\(height \* 0\.86, 740\)/);
+  assert.match(datePicker, /height: Math\.min\(height \* 0\.88, 700\)/);
+  assert.match(productFilters, /height: Math\.min\(height \* 0\.88, 760\)/);
+  for (const picker of [rfqPicker, countryPicker, datePicker, productFilters]) {
+    assert.match(picker, /Math\.max\(insets\.bottom/);
+    assert.match(picker, /accessibilityViewIsModal/);
+  }
+});

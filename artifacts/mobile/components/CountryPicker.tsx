@@ -76,9 +76,9 @@ export function CountryPicker({
           gap: 12,
           paddingHorizontal: 12,
           borderWidth: 1,
-          borderColor: colors.border,
+          borderColor: visible ? colors.primary : colors.border,
           borderRadius: colors.radius,
-          backgroundColor: colors.card,
+          backgroundColor: visible ? colors.lightGreen : colors.card,
           opacity: pressed ? 0.84 : 1,
         })}
       >
@@ -111,8 +111,8 @@ export function CountryPicker({
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.shadowColor, opacity: 0.44 }]}
         />
         <KeyboardAvoidingView behavior="padding" style={{ width: '100%', maxHeight: '92%' }}>
-          <GlassPopupSurface style={{
-            height: Math.min(height * 0.9, 740),
+          <GlassPopupSurface accessibilityViewIsModal style={{
+            height: Math.min(height * 0.86, 740),
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             paddingTop: 10,

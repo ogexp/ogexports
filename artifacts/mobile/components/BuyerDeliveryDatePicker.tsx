@@ -118,7 +118,7 @@ export function BuyerDeliveryDatePicker({
             testID={`${testID}-calendar`}
             accessibilityViewIsModal
             style={{
-              height: Math.min(height * 0.92, 700),
+              height: Math.min(height * 0.88, 700),
               paddingTop: 10,
               paddingBottom: Math.max(insets.bottom, 14),
               paddingHorizontal: 18,
