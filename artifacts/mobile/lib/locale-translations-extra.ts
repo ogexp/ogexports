@@ -12461,6 +12461,13 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Seleccionar condiciones de pago",
     "de": "Zahlungsbedingungen auswählen"
   },
+  "Not configured": {
+    "ru": "Не настроено администратором",
+    "zh-CN": "管理员尚未设置",
+    "fr": "Non configuré",
+    "es": "No configurado",
+    "de": "Nicht konfiguriert"
+  },
   "selected": {
     "ru": "выбрано",
     "zh-CN": "已选",

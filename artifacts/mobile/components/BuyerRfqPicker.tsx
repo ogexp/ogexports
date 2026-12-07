@@ -72,7 +72,7 @@ export function BuyerRfqPicker({
         <Text numberOfLines={1} style={{ flex: 1, color: selected ? colors.foreground : colors.mutedForeground, fontSize: 13, fontWeight: selected ? '600' : '400' }}>
           {selected?.label ?? placeholder}
         </Text>
-        <Feather name="chevron-down" size={17} color={colors.mutedForeground} />
+        <Feather name={disabled ? 'lock' : 'chevron-down'} size={disabled ? 15 : 17} color={colors.mutedForeground} />
       </Pressable>
     </View>
 

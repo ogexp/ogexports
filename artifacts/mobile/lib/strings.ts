@@ -1368,6 +1368,7 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Trade preferences","تجارتی ترجیحات","تفضيلات التجارة"],
   ["Required document upload progress","درکار دستاویزات اپ لوڈ کرنے کی پیش رفت","تقدم رفع المستندات المطلوبة"],
   ["Shipment progress","شپمنٹ کی پیش رفت","تقدم الشحنة"],
+  ["Not configured","ایڈمن نے مقرر نہیں کیں","غير محددة"],
 ];
 
 const translations = new Map<string, Readonly<Partial<Record<Exclude<AppLanguage, 'en'>, string>>>>(

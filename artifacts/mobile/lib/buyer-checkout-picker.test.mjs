@@ -44,3 +44,17 @@ test('checkout uses branded searchable pickers for ports and delivery terms', ()
   assert.match(checkoutScreen, /<BuyerDeliveryDatePicker/);
   assert.doesNotMatch(checkoutScreen, /label="Search port"/);
 });
+
+test('delivery term is labelled once and payment terms stay in admin-backed dropdowns', () => {
+  const deliveryStart = checkoutScreen.indexOf('{incotermsQuery.isLoading');
+  const paymentStart = checkoutScreen.indexOf('{productPaymentTerms.map(product => (', deliveryStart);
+  const deliverySection = checkoutScreen.slice(deliveryStart, paymentStart);
+
+  assert.equal((deliverySection.match(/label="Delivery term"/g) ?? []).length, 1);
+  assert.doesNotMatch(deliverySection, />Delivery term<\/Text>/);
+  assert.doesNotMatch(deliverySection, />Payment terms by product<\/Text>/);
+  assert.match(checkoutScreen, /label="Payment term"/);
+  assert.match(checkoutScreen, /options=\{product\.terms\.map\(value => \(\{ value, label: value \}\)\)\}/);
+  assert.match(checkoutScreen, /disabled=\{!product\.terms\.length\}/);
+  assert.match(checkoutScreen, /placeholder=\{product\.terms\.length \? 'Select payment terms' : 'Not configured'\}/);
+});
