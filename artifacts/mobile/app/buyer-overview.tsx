@@ -65,7 +65,7 @@ function navigateTo(route: string) {
 }
 
 export default function BuyerOverview() {
-  const segments = useSegments();
+  const segments = useSegments() as readonly string[];
   const isDashboardTab = segments[0] === '(buyer-tabs)' && segments[1] === 'dashboard';
   if (!isDashboardTab) return <Redirect href="/(buyer-tabs)/dashboard" />;
   return <BuyerOverviewContent />;
