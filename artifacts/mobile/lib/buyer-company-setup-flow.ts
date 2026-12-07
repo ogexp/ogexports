@@ -3,13 +3,15 @@ export type BuyerCompanySetupTab = 'company' | 'verification' | 'contacts' | 'pr
 export const BUYER_COMPANY_SETUP_STEPS: {
   id: BuyerCompanySetupTab;
   title: string;
+  tabLabel: string;
   description: string;
   icon: 'briefcase' | 'shield' | 'users' | 'sliders';
+  importance: 'setup' | 'required' | 'optional';
 }[] = [
-  { id: 'company', title: 'Company', description: 'Confirm your registered business details.', icon: 'briefcase' },
-  { id: 'verification', title: 'Verification', description: 'Upload the requested company records.', icon: 'shield' },
-  { id: 'contacts', title: 'Contacts', description: 'Add a person OG Exports can reach.', icon: 'users' },
-  { id: 'preferences', title: 'Trade preferences', description: 'Set your preferred terms for future requests.', icon: 'sliders' },
+  { id: 'company', title: 'Company details', tabLabel: 'Company', description: 'Add your registered business information.', icon: 'briefcase', importance: 'setup' },
+  { id: 'verification', title: 'Required documents', tabLabel: 'Documents', description: 'Submit the five records required for company verification.', icon: 'shield', importance: 'required' },
+  { id: 'contacts', title: 'Company contacts', tabLabel: 'Contacts', description: 'Optional: add people OG Exports can reach.', icon: 'users', importance: 'optional' },
+  { id: 'preferences', title: 'Trade preferences', tabLabel: 'Trade', description: 'Optional: save terms for future requests.', icon: 'sliders', importance: 'optional' },
 ];
 
 export function nextBuyerCompanySetupTab(tab: BuyerCompanySetupTab): BuyerCompanySetupTab | null {

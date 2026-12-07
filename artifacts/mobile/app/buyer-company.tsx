@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as ExpoFile } from 'expo-file-system';
 import { Feather } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetBuyerCompanyContactsQueryKey,
@@ -32,6 +33,7 @@ import {
   nextBuyerCompanySetupTab,
   type BuyerCompanySetupTab,
 } from '@/lib/buyer-company-setup-flow';
+import { summarizeBuyerVerificationSteps } from '@/lib/buyer-verification-summary';
 
 type CompanyTab = BuyerCompanySetupTab;
 type CompanyFields = {
@@ -70,8 +72,9 @@ function joinNames(value: unknown) {
 export default function BuyerCompany() {
   const colors = useColors();
   const { token, apiOrigin } = useAuth();
+  const routeParams = useLocalSearchParams<{ tab?: string }>();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<CompanyTab>('company');
+  const [tab, setTab] = useState<CompanyTab>(() => routeParams.tab === 'verification' ? 'verification' : 'company');
   const [companyFields, setCompanyFields] = useState<CompanyFields>(emptyCompany);
   const [preferences, setPreferences] = useState({ payment_terms: '', incoterm: '', shipping: '', ports: '', commodities: '' });
   const [contactFields, setContactFields] = useState<ContactFields>(emptyContact);
@@ -100,7 +103,7 @@ export default function BuyerCompany() {
   const kyc = record(companyPayload.kyc);
   const steps = list(kyc.steps);
   const isComplete = areBuyerCompanyVerificationDocumentsComplete(steps);
-  const uploadedDocumentCount = steps.filter(step => Boolean(first(record(step.document), ['path']))).length;
+  const verificationSummary = summarizeBuyerVerificationSteps(steps);
 
   useEffect(() => {
     if (!companyQuery.isSuccess) return;
@@ -152,7 +155,7 @@ export default function BuyerCompany() {
       }
       await refreshCompany();
       setTab(nextBuyerCompanySetupTab('company') ?? 'verification');
-      setNotice('Company details saved. Next, upload your verification documents.');
+      setNotice('Company details saved. Next, upload the five required verification documents.');
     } catch (err) {
       setError(messageOf(err));
     }
@@ -270,7 +273,7 @@ export default function BuyerCompany() {
       const hasCompletedVerification = areBuyerCompanyVerificationDocumentsComplete(updatedSteps);
       if (!isComplete && hasCompletedVerification) {
         setTab(nextBuyerCompanySetupTab('verification') ?? 'contacts');
-        setNotice('All verification documents are uploaded. Next, review company contacts.');
+        setNotice('All required documents are submitted. Company contacts and trade preferences are optional.');
       } else {
         setNotice(first(response, ['message'], 'File submitted for verification review.'));
       }
@@ -285,7 +288,7 @@ export default function BuyerCompany() {
     return <BuyerAuthGate title="Company profile" body="Sign in to manage company details, verification documents, contacts, and trade preferences." returnTo="/buyer-company" />;
   }
 
-  const tabs: [CompanyTab, string][] = BUYER_COMPANY_SETUP_STEPS.map(step => [step.id, step.title]);
+  const tabs: [CompanyTab, string][] = BUYER_COMPANY_SETUP_STEPS.map(step => [step.id, step.tabLabel]);
   const currentStepIndex = BUYER_COMPANY_SETUP_STEPS.findIndex(step => step.id === tab);
   const currentStep = BUYER_COMPANY_SETUP_STEPS[currentStepIndex];
 
@@ -316,14 +319,23 @@ export default function BuyerCompany() {
                 <Feather name={currentStep.icon} size={17} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>STEP {currentStepIndex + 1} OF {BUYER_COMPANY_SETUP_STEPS.length}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>STEP</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>{currentStepIndex + 1}/{BUYER_COMPANY_SETUP_STEPS.length}</Text>
+                  <Text style={{ color: currentStep.importance === 'required' ? colors.primary : colors.mutedForeground, fontSize: 9, fontWeight: '800', letterSpacing: 0.7 }}>
+                    {currentStep.importance === 'required' ? 'Required' : currentStep.importance === 'optional' ? 'Optional' : 'Start here'}
+                  </Text>
+                </View>
                 <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '800', marginTop: 2 }}>{currentStep.title}</Text>
                 <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15, marginTop: 2 }}>{currentStep.description}</Text>
               </View>
             </View>
             {tab === 'verification' ? (
               <View style={{ marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: colors.border }}>
-                <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700' }}>{uploadedDocumentCount} of {steps.length} documents uploaded</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700' }}>Required documents uploaded</Text>
+                  <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>{verificationSummary.uploadedCount}/{verificationSummary.requiredCount}</Text>
+                </View>
               </View>
             ) : null}
             <View accessibilityLabel={`Setup progress ${currentStepIndex + 1} of ${BUYER_COMPANY_SETUP_STEPS.length}`} style={{ flexDirection: 'row', gap: 4, marginTop: 10 }}>
@@ -382,12 +394,26 @@ export default function BuyerCompany() {
               <Card style={{ padding: 15, marginBottom: 11 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '800' }}>Verification status</Text>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginTop: 5 }}>Your uploaded records are reviewed by OG Exports compliance.</Text>
+                    <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '800' }}>Required company documents</Text>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginTop: 5 }}>
+                      Upload the listed records. OG Exports compliance will review each submission.
+                    </Text>
                   </View>
                   <Status value={verificationStatus} />
                 </View>
-                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800', marginTop: 12 }}>{first(companyPayload, ['verification_pct'], '0')}% complete</Text>
+                <View style={{ marginTop: 12, gap: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>Required documents uploaded</Text>
+                    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>{verificationSummary.uploadedCount}/{verificationSummary.requiredCount}</Text>
+                  </View>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15 }}>
+                    {verificationSummary.verifiedCount} <Text>verified</Text> · {verificationSummary.underReviewCount} <Text>in review</Text> · {verificationSummary.remainingCount} <Text>need action</Text>
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15 }}>Compliance verification</Text>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 15 }}>{first(companyPayload, ['verification_pct'], '0')}%</Text>
+                  </View>
+                </View>
               </Card>
               {steps.map((step, index) => {
                 const docType = first(step, ['doc_type'], kycSteps[index] ?? '');
@@ -398,7 +424,12 @@ export default function BuyerCompany() {
                   <Card key={docType || String(index)} style={{ padding: 14, marginBottom: 9 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <Text style={{ color: colors.foreground, fontWeight: '700', flex: 1 }}>{first(step, ['label'], 'Verification document')}</Text>
-                      <Status value={first(step, ['status'], 'Pending')} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: colors.secondary }}>
+                          <Text style={{ color: colors.primary, fontSize: 8, fontWeight: '800', letterSpacing: 0.4 }}>Required</Text>
+                        </View>
+                        <Status value={first(step, ['status'], 'Pending')} />
+                      </View>
                     </View>
                     <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 6 }}>{first(step, ['desc'])}</Text>
                     {fileName ? (
