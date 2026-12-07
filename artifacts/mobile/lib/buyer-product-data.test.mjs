@@ -250,3 +250,19 @@ test('product detail photos are full-bleed and open in a swipeable full-screen v
   assert.match(detail, /testID="buyer-product-gallery-close"/);
   assert.match(imageComponent, /contentFit = 'cover'/);
 });
+
+test('product photo reaches behind a glass title and back header', () => {
+  const detail = readFileSync(new URL('../app/buyer-product/[id].tsx', import.meta.url), 'utf8');
+  const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
+  const screen = readFileSync(new URL('../components/InvestorUI.tsx', import.meta.url), 'utf8');
+
+  assert.match(detail, /hideHeader refreshable edgeToEdgeTop/);
+  assert.match(screen, /edgeToEdgeTop\s*\?\s*0/);
+  assert.match(rootLayout, /headerTransparent: true/);
+  assert.match(rootLayout, /headerTitleAlign: 'center'/);
+  assert.match(rootLayout, /headerBackground: \(\) => \(/);
+  assert.match(rootLayout, /backgroundColor: colors\.glassFill/);
+  assert.match(rootLayout, /marginLeft: 12/);
+  assert.match(rootLayout, /product-details-header-back', true/);
+  assert.match(rootLayout, /Platform\.OS === 'android' && !isBuyerProductDetails/);
+});

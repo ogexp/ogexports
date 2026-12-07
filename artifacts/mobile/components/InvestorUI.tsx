@@ -41,7 +41,7 @@ function actionFeedback() {
   motionHaptic('action');
 }
 
-export function Screen({ title, subtitle, children, action, headerLeading, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, safeAreaTop = false }: {
+export function Screen({ title, subtitle, children, action, headerLeading, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, edgeToEdgeTop = false, safeAreaTop = false }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
@@ -51,6 +51,7 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
   refreshable?: boolean;
   hideHeader?: boolean;
   edgeToEdgeContent?: boolean;
+  edgeToEdgeTop?: boolean;
   safeAreaTop?: boolean;
 }) {
   const colors = useColors();
@@ -99,13 +100,15 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
       },
     ],
   };
-  const topPadding = Platform.OS === 'web'
-    ? 67
-    : Platform.OS === 'android'
-      ? insets.top
-      : isHeaderlessTabRoute
-        ? Math.max(20, insets.top - 4)
-        : safeAreaTop ? insets.top + 8 : 0;
+  const topPadding = edgeToEdgeTop
+    ? 0
+    : Platform.OS === 'web'
+      ? 67
+      : Platform.OS === 'android'
+        ? insets.top
+        : isHeaderlessTabRoute
+          ? Math.max(20, insets.top - 4)
+          : safeAreaTop ? insets.top + 8 : 0;
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = React.useState(false);
   const refresh = React.useCallback(async () => {
@@ -159,7 +162,7 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <BrandBackdrop active={screenFocused} />
-    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'never' : 'automatic'}
+    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' || edgeToEdgeTop ? 'never' : 'automatic'}
       keyboardShouldPersistTaps="handled" bottomOffset={24}
       onTouchStart={tabBarBehavior.reveal}
       onScroll={tabBarBehavior.onScroll}

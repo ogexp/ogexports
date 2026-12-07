@@ -231,7 +231,7 @@ export default function BuyerProductDetails() {
   }
 
   return (
-    <Screen title="Product details" hideHeader refreshable>
+    <Screen title="Product details" hideHeader refreshable edgeToEdgeTop>
       {!ready ? <LoadingCard label="Connecting to the OG Exports catalogue…" lines={2} /> : null}
       {ready && !apiOrigin ? <ErrorState message="The product catalogue is not connected. Please try again later." /> : null}
       {ready && !!apiOrigin && productsQuery.isLoading ? <LoadingCard label="Loading product details…" lines={3} /> : null}
