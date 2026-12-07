@@ -14694,12 +14694,12 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Añade los datos de tu empresa registrada.",
     "de": "Fügen Sie die Angaben zu Ihrem eingetragenen Unternehmen hinzu."
   },
-  "Submit the five records required for company verification.": {
-    "ru": "Предоставьте пять документов, необходимых для проверки компании.",
-    "zh-CN": "提交公司验证所需的五份文件。",
-    "fr": "Fournissez les cinq documents requis pour vérifier l’entreprise.",
-    "es": "Presenta los cinco documentos necesarios para verificar la empresa.",
-    "de": "Reichen Sie die fünf für die Unternehmensprüfung erforderlichen Unterlagen ein."
+  "Submit the four records required for company verification.": {
+    "ru": "Предоставьте четыре документа, необходимых для проверки компании.",
+    "zh-CN": "提交公司验证所需的四份文件。",
+    "fr": "Fournissez les quatre documents requis pour vérifier l’entreprise.",
+    "es": "Presenta los cuatro documentos necesarios para verificar la empresa.",
+    "de": "Reichen Sie die vier für die Unternehmensprüfung erforderlichen Unterlagen ein."
   },
   "Company contacts": {
     "ru": "Контакты компании",
@@ -14792,12 +14792,12 @@ export const additionalLocaleTranslations: Readonly<Record<string, Readonly<Reco
     "es": "Añade los datos de tu empresa para empezar",
     "de": "Fügen Sie Ihre Unternehmensdaten hinzu, um zu beginnen"
   },
-  "Company details saved. Next, upload the five required verification documents.": {
-    "ru": "Данные компании сохранены. Теперь загрузите пять документов, необходимых для проверки.",
-    "zh-CN": "公司信息已保存。接下来请上传验证所需的五份文件。",
-    "fr": "Les informations de l’entreprise sont enregistrées. Téléversez ensuite les cinq documents requis pour la vérification.",
-    "es": "Se guardaron los datos de la empresa. Ahora sube los cinco documentos necesarios para la verificación.",
-    "de": "Die Unternehmensdaten wurden gespeichert. Laden Sie als Nächstes die fünf erforderlichen Prüfungsunterlagen hoch."
+  "Company details saved. Next, upload the four required verification documents.": {
+    "ru": "Данные компании сохранены. Теперь загрузите четыре документа, необходимых для проверки.",
+    "zh-CN": "公司信息已保存。接下来请上传验证所需的四份文件。",
+    "fr": "Les informations de l’entreprise sont enregistrées. Téléversez ensuite les quatre documents requis pour la vérification.",
+    "es": "Se guardaron los datos de la empresa. Ahora sube los cuatro documentos necesarios para la verificación.",
+    "de": "Die Unternehmensdaten wurden gespeichert. Laden Sie als Nächstes die vier erforderlichen Prüfungsunterlagen hoch."
   },
   "All required documents are submitted. Company contacts and trade preferences are optional.": {
     "ru": "Все обязательные документы отправлены. Контакты компании и торговые предпочтения необязательны.",

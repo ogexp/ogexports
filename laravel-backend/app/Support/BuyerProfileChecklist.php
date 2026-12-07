@@ -17,7 +17,6 @@ class BuyerProfileChecklist
         'import_license',
         'tax_registration',
         'kyc_documents',
-        'banking_details',
     ];
 
     private const LABELS = [
@@ -25,7 +24,6 @@ class BuyerProfileChecklist
         'import_license' => 'Import License',
         'tax_registration' => 'Tax Registration',
         'kyc_documents' => 'KYC Documents',
-        'banking_details' => 'Banking Details',
     ];
 
     /**
@@ -77,7 +75,6 @@ class BuyerProfileChecklist
                 'import_license' => $hasDoc || (bool) ($meta['import_license'] ?? $meta['importLicense'] ?? false),
                 'tax_registration' => $hasDoc || (bool) ($meta['tax_registration'] ?? $meta['taxRegistration'] ?? filled($profile?->address)),
                 'kyc_documents' => true,
-                'banking_details' => $hasDoc || (bool) ($meta['banking'] ?? $meta['banking_details'] ?? $meta['bankingDetails'] ?? false),
                 default => $hasDoc,
             };
         }
@@ -88,7 +85,6 @@ class BuyerProfileChecklist
             'import_license' => $hasDoc || (bool) ($meta['import_license'] ?? $meta['importLicense'] ?? false),
             'tax_registration' => $hasDoc || (bool) ($meta['tax_registration'] ?? $meta['taxRegistration'] ?? filled($profile?->address)),
             'kyc_documents' => $hasDoc || (bool) ($meta['kyc'] ?? $meta['kyc_complete'] ?? $meta['kycComplete'] ?? false),
-            'banking_details' => $hasDoc || (bool) ($meta['banking'] ?? $meta['banking_details'] ?? $meta['bankingDetails'] ?? false),
             default => $hasDoc,
         };
     }

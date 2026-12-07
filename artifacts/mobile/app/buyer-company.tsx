@@ -56,7 +56,7 @@ const emptyCompany: CompanyFields = {
   business_type: '', annual_volume: '', website: '', country: '', city: '', address: '',
 };
 const emptyContact: ContactFields = { name: '', title: '', email: '', phone: '', is_primary: false };
-const kycSteps = ['company_registration', 'import_license', 'tax_registration', 'kyc_documents', 'banking_details'];
+const kycSteps = ['company_registration', 'import_license', 'tax_registration', 'kyc_documents'];
 
 function csvValues(value: string) {
   return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))];
@@ -102,7 +102,11 @@ export default function BuyerCompany() {
   const prefs = record(companyPayload.trade_preferences);
   const contacts = contactsQuery.data ? list(record(contactsQuery.data).data) : list(companyPayload.contacts);
   const kyc = record(companyPayload.kyc);
-  const steps = list(kyc.steps);
+  const steps = list(kyc.steps).filter(step => {
+    const row = record(step);
+    return first(row, ['doc_type']) !== 'banking_details'
+      && first(row, ['label']) !== 'Banking Details';
+  });
   const isComplete = areBuyerCompanyVerificationDocumentsComplete(steps);
   const verificationSummary = summarizeBuyerVerificationSteps(steps);
   const uploadedProgress = verificationSummary.requiredCount > 0
@@ -159,7 +163,7 @@ export default function BuyerCompany() {
       }
       await refreshCompany();
       setTab(nextBuyerCompanySetupTab('company') ?? 'verification');
-      setNotice('Company details saved. Next, upload the five required verification documents.');
+      setNotice('Company details saved. Next, upload the four required verification documents.');
     } catch (err) {
       setError(messageOf(err));
     }

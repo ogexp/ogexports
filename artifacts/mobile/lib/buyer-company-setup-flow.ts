@@ -9,7 +9,7 @@ export const BUYER_COMPANY_SETUP_STEPS: {
   importance: 'setup' | 'required' | 'optional';
 }[] = [
   { id: 'company', title: 'Company details', tabLabel: 'Company', description: 'Add your registered business information.', icon: 'briefcase', importance: 'setup' },
-  { id: 'verification', title: 'Required documents', tabLabel: 'Documents', description: 'Submit the five records required for company verification.', icon: 'shield', importance: 'required' },
+  { id: 'verification', title: 'Required documents', tabLabel: 'Documents', description: 'Submit the four records required for company verification.', icon: 'shield', importance: 'required' },
   { id: 'contacts', title: 'Company contacts', tabLabel: 'Contacts', description: 'Optional: add people OG Exports can reach.', icon: 'users', importance: 'optional' },
   { id: 'preferences', title: 'Trade preferences', tabLabel: 'Trade', description: 'Optional: save terms for future requests.', icon: 'sliders', importance: 'optional' },
 ];

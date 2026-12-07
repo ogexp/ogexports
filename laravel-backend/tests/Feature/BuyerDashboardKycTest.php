@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\KycApplication;
+use App\Models\KycDocument;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Support\BuyerProfileChecklist;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -96,15 +98,22 @@ it('marks company registration done on profile checklist when approved kyc has r
         'import_license',
         'tax_registration',
         'kyc_documents',
-        'banking_details',
     ] as $docType) {
-        \App\Models\KycDocument::query()->create([
+        KycDocument::query()->create([
             'kyc_application_id' => $kyc->id,
             'doc_type' => $docType,
             'path' => "kyc/{$docType}.pdf",
             'original_name' => "{$docType}.pdf",
         ]);
     }
+
+    // Legacy uploads remain stored but are no longer required checklist items.
+    KycDocument::query()->create([
+        'kyc_application_id' => $kyc->id,
+        'doc_type' => 'banking_details',
+        'path' => 'kyc/banking_details.pdf',
+        'original_name' => 'banking_details.pdf',
+    ]);
 
     $this->buyer->profile->update([
         'meta' => [
@@ -125,11 +134,34 @@ it('marks company registration done on profile checklist when approved kyc has r
 
     $checklist = $response->json('data.profile_checklist');
     expect($checklist)->toBeArray();
+    expect($checklist)->toHaveCount(4);
 
     $byLabel = collect($checklist)->keyBy('label');
     expect($byLabel->get('Company Registration')['done'] ?? false)->toBeTrue()
         ->and($byLabel->get('Import License')['done'] ?? false)->toBeTrue()
         ->and($byLabel->get('Tax Registration')['done'] ?? false)->toBeTrue()
         ->and($byLabel->get('KYC Documents')['done'] ?? false)->toBeTrue()
-        ->and($byLabel->get('Banking Details')['done'] ?? false)->toBeTrue();
+        ->and($byLabel->has('Banking Details'))->toBeFalse();
+});
+
+it('does not require banking details in the buyer profile checklist when legacy data exists', function () {
+    $kyc = KycApplication::query()->create([
+        'user_id' => $this->buyer->id,
+        'type' => 'company',
+        'status' => 'pending',
+        'submitted_at' => now(),
+    ]);
+    KycDocument::query()->create([
+        'kyc_application_id' => $kyc->id,
+        'doc_type' => 'banking_details',
+        'path' => 'kyc/banking_details.pdf',
+        'original_name' => 'banking_details.pdf',
+    ]);
+    $this->buyer->profile->update(['meta' => ['banking_details' => true]]);
+
+    $checklist = BuyerProfileChecklist::build($this->buyer->fresh());
+    $labels = collect($checklist)->pluck('label')->all();
+
+    expect($checklist)->toHaveCount(4)
+        ->and($labels)->not->toContain('Banking Details');
 });

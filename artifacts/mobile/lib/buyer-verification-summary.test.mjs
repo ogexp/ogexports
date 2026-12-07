@@ -8,15 +8,14 @@ test('summarizes required uploads, compliance review, and the next outstanding i
     { label: 'Import License', status: 'pending', document: null },
     { label: 'Tax Registration', status: 'review', document: { path: 'tax.pdf' } },
     { label: 'KYC Documents', status: 'pending', document: null },
-    { label: 'Banking Details', status: 'pending', document: null },
   ]);
 
   assert.deepEqual(result, {
-    requiredCount: 5,
+    requiredCount: 4,
     uploadedCount: 2,
     verifiedCount: 1,
     underReviewCount: 1,
-    remainingCount: 3,
+    remainingCount: 2,
     nextRequiredLabel: 'Import License',
   });
 });

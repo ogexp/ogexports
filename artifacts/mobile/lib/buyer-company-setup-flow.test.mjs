@@ -49,7 +49,7 @@ test('company verification setup copy has translations in every supported langua
     'Submitted documents are in compliance review.',
     'Review your company verification status.',
     'Add your business details to get started',
-    'Company details saved. Next, upload the five required verification documents.',
+    'Company details saved. Next, upload the four required verification documents.',
     'All required documents are submitted. Company contacts and trade preferences are optional.',
   ];
 
@@ -84,5 +84,6 @@ test('the profile page wires automatic step changes to confirmed saves and compa
   assert.match(app, /title="Save & add another"/);
   assert.match(app, /Required company documents/);
   assert.match(app, /Required documents uploaded/);
+  assert.match(app, /'banking_details'[\s\S]*?first\(row, \['label'\]\) !== 'Banking Details'/);
   assert.match(app, /Required<\/Text>/);
 });

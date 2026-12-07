@@ -31,6 +31,29 @@ it('returns buyer company profile data', function () {
                 'verification_pct',
             ],
         ]);
+
+    $steps = $response->json('data.kyc.steps');
+    expect($steps)->toHaveCount(4)
+        ->and(collect($steps)->pluck('doc_type')->all())->toBe([
+            'company_registration',
+            'import_license',
+            'tax_registration',
+            'kyc_documents',
+        ]);
+});
+
+it('rejects banking details as a buyer company verification upload', function () {
+    $user = User::factory()->create();
+    $user->assignRole('buyer');
+
+    $this->actingAs($user)
+        ->withHeader('Origin', 'http://localhost:5000')
+        ->postJson('/api/buyer/company/kyc/upload', [
+            'doc_type' => 'banking_details',
+            'path' => 'kyc/banking_details.pdf',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('doc_type');
 });
 
 it('allows buyer to update company preferences with country ports', function () {
