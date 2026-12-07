@@ -20,10 +20,11 @@ test('page and component motion supports reduced motion, fades, slides, and scal
   assert.match(navigation, /slide_from_right/);
 });
 
-test('tab screen re-entry crossfades and scales without delaying taps', () => {
+test('tab screen re-entry visibly slides, crossfades, and scales without delaying taps', () => {
   assert.match(controls, /if \(reduceMotion \|\| !isHeaderlessTabRoute\)/);
   assert.match(controls, /Animated\.timing\(pageTransition/);
-  assert.match(controls, /outputRange: \[0\.994, 1\]/);
+  assert.match(controls, /outputRange: \[18, 0\]/);
+  assert.match(controls, /outputRange: \[0\.97, 1\]/);
   assert.match(controls, /isInteraction: false/);
   assert.match(controls, /transition\.stop\(\)/);
 });

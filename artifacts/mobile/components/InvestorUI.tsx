@@ -84,12 +84,20 @@ export function Screen({ title, subtitle, children, action, headerLeading, scrol
   }, [isHeaderlessTabRoute, pageTransition, reduceMotion]));
   const pageTransitionStyle = {
     opacity: pageTransition,
-    transform: [{
-      scale: pageTransition.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0.994, 1],
-      }),
-    }],
+    transform: [
+      {
+        translateX: pageTransition.interpolate({
+          inputRange: [0, 1],
+          outputRange: [18, 0],
+        }),
+      },
+      {
+        scale: pageTransition.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.97, 1],
+        }),
+      },
+    ],
   };
   const topPadding = Platform.OS === 'web'
     ? 67
