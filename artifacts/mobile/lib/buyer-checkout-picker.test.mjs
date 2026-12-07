@@ -57,4 +57,7 @@ test('delivery term is labelled once and payment terms stay in admin-backed drop
   assert.match(checkoutScreen, /options=\{product\.terms\.map\(value => \(\{ value, label: value \}\)\)\}/);
   assert.match(checkoutScreen, /disabled=\{!product\.terms\.length\}/);
   assert.match(checkoutScreen, /placeholder=\{product\.terms\.length \? 'Select payment terms' : 'Not configured'\}/);
+  const paymentEntryStart = checkoutScreen.indexOf('{productPaymentTerms.map(product => (', deliveryStart);
+  const paymentEntryEnd = checkoutScreen.indexOf('Required delivery date', paymentEntryStart);
+  assert.doesNotMatch(checkoutScreen.slice(paymentEntryStart, paymentEntryEnd), /product\.productName/);
 });

@@ -740,9 +740,6 @@ export function BuyerCheckoutFlow({ cartMode = false }: { cartMode?: boolean }) 
 
                 {productPaymentTerms.map(product => (
                   <View key={product.key} style={{ marginBottom: 2 }}>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 11, fontWeight: '700', marginBottom: 2 }}>
-                      {product.productName}
-                    </Text>
                     <BuyerRfqPicker
                       label="Payment term"
                       value={paymentTermsByItem[product.key] ?? ''}
