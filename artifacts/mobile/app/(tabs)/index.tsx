@@ -38,6 +38,7 @@ import {
 } from '@/components/DashboardWidgets';
 import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
+import { describeDashboardError } from '@/lib/dashboard-error';
 import { getLocalTimeGreeting } from '@/lib/time-greeting';
 import {
   estimateDistributionDateFromInvestment,
@@ -150,7 +151,7 @@ function HomeSection({ title, right }: { title: string; right?: React.ReactNode 
 
 export default function InvestorHome() {
   const tabBarBehavior = useTabBarScrollBehavior();
-  const { token, user } = useAuth();
+  const { token, user, signOut } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -225,6 +226,7 @@ export default function InvestorHome() {
   const unreadNotificationCount = Number.isFinite(unreadCountFromApi) && unreadCountFromApi >= 0
     ? unreadCountFromApi
     : notificationSource.filter(isInvestorNotificationUnread).length;
+  const dashboardErrorDetails = describeDashboardError(dashboard.error);
   const recentAlerts = (dashboardAlerts.length ? dashboardAlerts : notificationFeed).slice(0, 3);
   const monthlyProfitHistory = list(data.profit_monthly);
   const allocation: AllocationSlice[] = [
@@ -264,6 +266,18 @@ export default function InvestorHome() {
       pathname: '/account/transactions',
       params: dashboardHistoryParams(scope),
     });
+  };
+  const handleDashboardErrorAction = async () => {
+    if (dashboardErrorDetails.action === 'reauthenticate') {
+      await signOut();
+      router.replace('/(auth)/login');
+      return;
+    }
+    if (dashboardErrorDetails.action === 'support') {
+      router.push('/account/messages');
+      return;
+    }
+    await dashboard.refetch();
   };
   const alertsLoading = notificationsQuery.isLoading && dashboardAlerts.length === 0;
   const alertsError = notificationsQuery.isError && dashboardAlerts.length === 0;
@@ -429,7 +443,7 @@ export default function InvestorHome() {
              {dashboard.isLoading ? '…' : displayMoney(availableBalance, currency)}
          </Text>
          {dashboard.isError ? <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 10, marginTop: 4 }}>
-           Balance details unavailable right now
+           {dashboardErrorDetails.kind === 'unauthorized' ? 'Sign in again to load your balance.' : 'Balance details unavailable right now'}
          </Text> : null}
        </View>
     </LinearGradient>
@@ -481,8 +495,10 @@ export default function InvestorHome() {
     </MotionReveal>
     </View>
     {dashboard.isError ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4, paddingVertical: 5 }}>
-      <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 11 }}>Portfolio data is unavailable.</Text>
-      <Pressable accessibilityRole="button" onPress={() => void dashboard.refetch()}><Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Try again</Text></Pressable>
+      <Text style={{ flex: 1, color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>{dashboardErrorDetails.message}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={dashboardErrorDetails.actionLabel} onPress={() => void handleDashboardErrorAction()}>
+        <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>{dashboardErrorDetails.actionLabel}</Text>
+      </Pressable>
     </View> : null}
 
     <HomeSection title="Account Overview" />
