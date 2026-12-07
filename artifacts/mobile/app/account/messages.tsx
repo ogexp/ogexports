@@ -15,15 +15,10 @@ import { GlassLayers } from '@/components/GlassSurface';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { hasBuyerAccount } from '@/lib/account-role';
 import { BuyerSupportChatExperience } from '@/components/BuyerSupportChatExperience';
+import { BuyerSupportOptions, buyerSupportModes, type BuyerSupportMode } from '@/components/BuyerSupportOptions';
 import { formatAppDate } from '@/lib/strings';
 
-type SupportMode = 'options' | 'help' | 'chat' | 'tickets';
-
-const buyerSupportModes = [
-  { value: 'chat', label: 'Live chat', description: 'Message our support team', icon: 'message-circle' },
-  { value: 'help', label: 'Help Center', description: 'Guides and account help', icon: 'help-circle' },
-  { value: 'tickets', label: 'Tickets', description: 'Requests and status updates', icon: 'file-text' },
-] as const;
+type SupportMode = 'options' | BuyerSupportMode;
 
 const helpTopics = [
   {
@@ -414,45 +409,7 @@ export function SupportMessages({
     {notice ? <Card><Text style={{ color: colors.primary, lineHeight: 20 }}>{notice}</Text></Card> : null}
 
     {mode === 'options' ? <>
-      <Card style={{ marginBottom: 12 }}>
-        <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: '800' }}>How can we help?</Text>
-        <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
-          Choose the support option that best fits your needs.
-        </Text>
-      </Card>
-      {buyerSupportModes.map((option, index) => (
-        <MotionReveal key={option.value} delay={Math.min(index * MOTION.revealStagger, MOTION.staggerCap)}>
-          <Pressable
-            testID={`buyer-support-option-${option.value}`}
-            accessibilityRole="button"
-            accessibilityLabel={`${option.label}. ${option.description}`}
-            onPress={() => selectSupportMode(option.value)}
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 13,
-              padding: 15,
-              marginBottom: 10,
-              borderRadius: 19,
-              backgroundColor: colors.glassFill,
-              borderWidth: 1,
-              borderColor: colors.glassBorder,
-              overflow: 'hidden',
-              opacity: pressed ? 0.78 : 1,
-            })}
-          >
-            <GlassLayers />
-            <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
-              <Feather name={option.icon} size={20} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '800' }}>{option.label}</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16, marginTop: 3 }}>{option.description}</Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-          </Pressable>
-        </MotionReveal>
-      ))}
+      <BuyerSupportOptions onSelect={selectSupportMode} />
     </> : null}
 
     {mode === 'help' ? <>
