@@ -9,6 +9,7 @@ import { BuyerProductImage } from '@/components/BuyerProductImage';
 import { useColors } from '@/hooks/useColors';
 import { first, record } from '@/lib/data';
 import { categoryName, displayPrice, rowsFromResponse } from '@/lib/buyer-data';
+import { buyerProductMinimumOrderLabel } from '@/lib/buyer-product-data';
 import {
   buyerHomeCategories,
   buyerHomeCategoryLabel,
@@ -486,7 +487,7 @@ function HomeProductCard({ product, index, width, layout = 'grid', testID, onBro
   const image = first(product, ['image_url', 'imageUrl']);
   const name = first(product, ['name'], 'Export product');
   const origin = first(product, ['origin'], 'Origin not specified');
-  const minimumOrder = first(product, ['moq', 'min_order']);
+  const minimumOrder = buyerProductMinimumOrderLabel(product);
   const imageHeight = Math.min(190, Math.round(width * 1.02));
   const imageWidth = Math.min(138, Math.max(102, Math.round(width * 0.33)));
 

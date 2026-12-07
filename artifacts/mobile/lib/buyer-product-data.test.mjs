@@ -5,6 +5,7 @@ import {
   buyerCartPaymentTerms,
   buyerProductGalleryImages,
   buyerProductHasPdfReport,
+  buyerProductMinimumOrderLabel,
   buyerProductReportDownloadPath,
   buyerProductSpecs,
   buyerProductValues,
@@ -80,6 +81,9 @@ test('buyer product price surfaces consistently show the FOB basis', () => {
   const quotation = readFileSync(new URL('../app/buyer-quotation/[id].tsx', import.meta.url), 'utf8');
 
   assert.match(homeCatalog, /displayPrice\(product\)/);
+  assert.match(homeCatalog, /buyerProductMinimumOrderLabel\(product\)/);
+  assert.match(productCard, /buyerProductMinimumOrderLabel\(product\)/);
+  assert.match(productDetails, /buyerProductMinimumOrderLabel\(product\)/);
   assert.match(productCard, /PRODUCT PRICE/);
   assert.match(productCard, /BuyerProductPrice product=\{product\}/);
   assert.match(productDetails, /BuyerProductPrice product=\{product\}/);
@@ -90,6 +94,22 @@ test('buyer product price surfaces consistently show the FOB basis', () => {
   assert.match(checkout, /formatFobPrice\(/);
   assert.match(checkout, /buyerProductUnitOfMeasure\(item\)/);
   assert.match(quotation, /FOB unit price:/);
+});
+
+test('container MOQ labels show the container size without the metric-ton estimate', () => {
+  assert.equal(
+    buyerProductMinimumOrderLabel({ moq: '1 × 20ft Container (~27 MT)' }),
+    '1 × 20ft container',
+  );
+  assert.equal(
+    buyerProductMinimumOrderLabel({ min_order: '1*20ft container (~25 MT)' }),
+    '1 × 20ft container',
+  );
+  assert.equal(
+    buyerProductMinimumOrderLabel({ moq: '1 × 40ft Container (~27 MT)' }),
+    '1 × 40ft container',
+  );
+  assert.equal(buyerProductMinimumOrderLabel({ moq: '20 MT' }), '20 MT');
 });
 
 test('buyer homepage product sections use consistent premium spacing', () => {

@@ -25,6 +25,19 @@ function firstText(row: Record<string, unknown>, keys: string[]): string {
   return '';
 }
 
+export function buyerProductMinimumOrderLabel(product: Json): string {
+  const minimumOrder = firstText(objectValue(product), ['moq', 'min_order']);
+  const container = /^(\d+)\s*[x×*]\s*(20|40)\s*ft\s*container\b([\s\S]*)$/i.exec(minimumOrder);
+  if (!container) return minimumOrder;
+
+  const suffix = container[3]
+    .replace(/\s*\([^)]*\bMT\b[^)]*\)/gi, '')
+    .replace(/\s*(?:~|approx\.?\s*)?\d+(?:[.,]\d+)?\s*MT\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${container[1]} × ${container[2]}ft container${suffix ? ` ${suffix}` : ''}`;
+}
+
 export function resolveBuyerProductImageUrl(imagePath: string, apiOrigin: string): string {
   const candidate = imagePath.trim();
   if (!candidate) return '';

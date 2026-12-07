@@ -21,7 +21,7 @@ import {
 } from '@workspace/api-client-react';
 import { amount, first, messageOf, record } from '@/lib/data';
 import { productMinimumQuantity, rowsFromResponse } from '@/lib/buyer-data';
-import { buyerProductGalleryImages, buyerProductHasPdfReport, buyerProductReportDownloadPath, buyerProductSpecs, buyerProductValues } from '@/lib/buyer-product-data';
+import { buyerProductGalleryImages, buyerProductHasPdfReport, buyerProductMinimumOrderLabel, buyerProductReportDownloadPath, buyerProductSpecs, buyerProductValues } from '@/lib/buyer-product-data';
 import { downloadAndSharePublicPdf } from '@/lib/file-download';
 import { motionHaptic } from '@/lib/motion';
 import { useBuyerGuestFlow } from '@/context/BuyerGuestFlowContext';
@@ -558,7 +558,7 @@ export default function BuyerProductDetails() {
             <Card style={{ flex: 1, marginBottom: 0, padding: 14, borderRadius: 18 }}>
               <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '800', letterSpacing: 0.8 }}>MINIMUM ORDER</Text>
               <Text style={{ color: colors.foreground, fontSize: 13, lineHeight: 19, fontWeight: '700', marginTop: 5 }}>
-                {first(product, ['moq', 'min_order'], 'Confirm with our trade desk')}
+                {buyerProductMinimumOrderLabel(product) || 'Confirm with our trade desk'}
               </Text>
             </Card>
           </View>

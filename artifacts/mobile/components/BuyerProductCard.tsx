@@ -8,7 +8,7 @@ import { BuyerProductPrice } from '@/components/BuyerProductPrice';
 import { useColors } from '@/hooks/useColors';
 import { amount, first, type Json } from '@/lib/data';
 import { categoryName } from '@/lib/buyer-data';
-import { buyerProductSpecs, buyerProductValues } from '@/lib/buyer-product-data';
+import { buyerProductMinimumOrderLabel, buyerProductSpecs, buyerProductValues } from '@/lib/buyer-product-data';
 import { MOTION, motionHaptic, useMotion } from '@/lib/motion';
 
 type BuyerProductCardProps = {
@@ -75,7 +75,7 @@ export function BuyerProductCard({
   const paymentTerms = buyerProductValues(product, 'payment_terms');
   const deliveryTerms = buyerProductValues(product, 'delivery_terms');
   const packaging = buyerProductValues(product, 'packaging_options');
-  const minimumOrder = first(product, ['moq', 'min_order']);
+  const minimumOrder = buyerProductMinimumOrderLabel(product);
   const status = first(product, ['status']).toLowerCase();
   const approved = status === 'approved';
   const stock = amount(product, ['stock']);
