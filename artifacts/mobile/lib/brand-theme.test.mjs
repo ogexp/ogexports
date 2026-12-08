@@ -103,8 +103,8 @@ function pngDimensions(relativePath) {
 test('buyer launcher scales the OG logo and cart while keeping Android artwork safely transparent', () => {
   const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
   assert.equal(config.name, 'OG Buyer');
-  assert.equal(config.version, '4.4.11');
-  assert.equal(config.android.versionCode, 11);
+  assert.equal(config.version, '5.5.12');
+  assert.equal(config.android.versionCode, 12);
   assert.equal(config.icon, './assets/images/og-buyer-launcher-icon.png');
   assert.equal(config.ios.icon, config.icon);
   assert.equal(config.android.icon, config.icon);
