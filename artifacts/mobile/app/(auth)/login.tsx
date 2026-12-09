@@ -16,7 +16,7 @@ import { authenticateWithBiometrics, getBiometricInfo, type BiometricInfo } from
 import { MotionReveal, motionHaptic } from '@/lib/motion';
 import { normalizeAuthResponse, readEmailVerificationChallenge, readTwoFactorLoginChallenge } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
-import { AUTO_SIGN_IN_DELAY_MS, getLoginAttemptKey, isAutoSignInEligible } from '@/lib/login-auto-submit';
+import { AUTO_SIGN_IN_DELAY_MS, AUTO_SIGN_IN_IDLE_MS, getLoginAttemptKey, isAutoSignInEligible } from '@/lib/login-auto-submit';
 
 export default function Login() {
   const { apiOrigin, token, biometricEnabled, acceptSession, setChallenge, unlockApp } = useAuth();
@@ -66,17 +66,21 @@ export default function Login() {
     setAutoSignInScheduled(false);
   }
 
-  function scheduleAutoSignIn() {
+  function scheduleAutoSignIn(
+    nextEmail = email,
+    nextPassword = password,
+    delay = AUTO_SIGN_IN_IDLE_MS,
+  ) {
     clearAutoSignInTimer();
-    if (submitInFlight.current || !isAutoSignInEligible(email, password, apiOrigin)) return;
-    const attemptKey = getLoginAttemptKey(email, password);
+    if (submitInFlight.current || !isAutoSignInEligible(nextEmail, nextPassword, apiOrigin)) return;
+    const attemptKey = getLoginAttemptKey(nextEmail, nextPassword);
     if (lastAttemptedCredentials.current === attemptKey) return;
     setAutoSignInScheduled(true);
     autoSignInTimer.current = setTimeout(() => {
       autoSignInTimer.current = null;
       setAutoSignInScheduled(false);
-      void submit(email, password);
-    }, AUTO_SIGN_IN_DELAY_MS);
+      void submit(nextEmail, nextPassword);
+    }, delay);
   }
 
   async function submit(emailInput = email, passwordInput = password) {
@@ -128,12 +132,14 @@ export default function Login() {
     clearAutoSignInTimer();
     setEmail(value);
     setError('');
+    scheduleAutoSignIn(value, password);
   }
 
   function updatePassword(value: string) {
     clearAutoSignInTimer();
     setPassword(value);
     setError('');
+    scheduleAutoSignIn(email, value);
   }
 
   async function signInWithBiometrics() {
@@ -175,9 +181,9 @@ export default function Login() {
       </View>
       <Card>
         <Field label="Email address" value={email} onChangeText={updateEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" editable={!login.isPending} />
-        <Field label="Password" value={password} onChangeText={updatePassword} placeholder="Enter your password" secureTextEntry autoCapitalize="none" editable={!login.isPending} returnKeyType="go" blurOnSubmit onSubmitEditing={scheduleAutoSignIn} />
+        <Field label="Password" value={password} onChangeText={updatePassword} placeholder="Enter your password" secureTextEntry autoCapitalize="none" editable={!login.isPending} returnKeyType="go" blurOnSubmit onSubmitEditing={() => scheduleAutoSignIn(email, password, AUTO_SIGN_IN_DELAY_MS)} />
         <Text accessibilityRole={autoSignInScheduled ? 'alert' : 'text'} style={{ color: autoSignInScheduled ? colors.primary : colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: -5, marginBottom: 12 }}>
-          {autoSignInScheduled ? 'Signing in…' : 'When your password is complete, press Go. Sign-in starts one second later.'}
+          {autoSignInScheduled ? 'Sign-in starts shortly…' : 'Sign-in starts automatically after you finish typing.'}
         </Text>
         {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, marginBottom: 14, lineHeight: 20 }}>{error}</Text> : null}
         <Action title={login.isPending ? 'Signing in…' : 'Sign in securely'} icon="lock" loading={login.isPending} disabled={!email.trim() || !password} onPress={() => void submit()} />
