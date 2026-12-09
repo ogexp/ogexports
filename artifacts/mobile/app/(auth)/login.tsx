@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { LocalizedText as Text } from '@/components/LocalizedText';
@@ -16,6 +16,7 @@ import { authenticateWithBiometrics, getBiometricInfo, type BiometricInfo } from
 import { MotionReveal, motionHaptic } from '@/lib/motion';
 import { normalizeAuthResponse, readEmailVerificationChallenge, readTwoFactorLoginChallenge } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
+import { AUTO_SIGN_IN_IDLE_MS, getLoginAttemptKey, isAutoSignInEligible } from '@/lib/login-auto-submit';
 
 export default function Login() {
   const { apiOrigin, token, biometricEnabled, acceptSession, setChallenge, unlockApp } = useAuth();
@@ -27,9 +28,17 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [autoSignInScheduled, setAutoSignInScheduled] = useState(false);
   const [biometricInfo, setBiometricInfo] = useState<BiometricInfo | null>(null);
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const autoSignInTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAttemptedCredentials = useRef<string | null>(null);
+  const submitInFlight = useRef(false);
   const hasSavedBiometricSession = Platform.OS !== 'web' && !!token && biometricEnabled;
+
+  useEffect(() => () => {
+    if (autoSignInTimer.current) clearTimeout(autoSignInTimer.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -51,15 +60,41 @@ export default function Login() {
     return true;
   }
 
-  async function submit() {
-    setError('');
+  function clearAutoSignInTimer() {
+    if (autoSignInTimer.current) clearTimeout(autoSignInTimer.current);
+    autoSignInTimer.current = null;
+    setAutoSignInScheduled(false);
+  }
+
+  function scheduleAutoSignIn(nextEmail: string, nextPassword: string) {
+    clearAutoSignInTimer();
+    if (submitInFlight.current || !isAutoSignInEligible(nextEmail, nextPassword, apiOrigin)) return;
+    const attemptKey = getLoginAttemptKey(nextEmail, nextPassword);
+    if (lastAttemptedCredentials.current === attemptKey) return;
+    setAutoSignInScheduled(true);
+    autoSignInTimer.current = setTimeout(() => {
+      autoSignInTimer.current = null;
+      setAutoSignInScheduled(false);
+      void submit(nextEmail, nextPassword);
+    }, AUTO_SIGN_IN_IDLE_MS);
+  }
+
+  async function submit(emailInput = email, passwordInput = password) {
+    clearAutoSignInTimer();
+    if (submitInFlight.current) return;
     if (!apiOrigin) {
       setError('The investor service is not configured for this app. Contact OG Exports support.');
       return;
     }
+    const normalizedEmail = emailInput.trim();
+    const attemptKey = getLoginAttemptKey(normalizedEmail, passwordInput);
+    if (lastAttemptedCredentials.current === attemptKey) return;
+    submitInFlight.current = true;
+    lastAttemptedCredentials.current = attemptKey;
+    setError('');
     try {
       const response = await login.mutateAsync({
-        data: { email: email.trim(), password, device_name: 'OG Exports mobile' },
+        data: { email: normalizedEmail, password: passwordInput, device_name: 'OG Exports mobile' },
       });
       const result = normalizeAuthResponse(response);
       const twoFactorChallenge = readTwoFactorLoginChallenge(response);
@@ -81,9 +116,24 @@ export default function Login() {
       router.replace(resolvePostAuthHref(returnTo));
     } catch (err) {
       if (openEmailVerification(record(err).data)) return;
+      lastAttemptedCredentials.current = null;
       motionHaptic('error');
       setError(messageOf(err));
+    } finally {
+      submitInFlight.current = false;
     }
+  }
+
+  function updateEmail(value: string) {
+    setEmail(value);
+    setError('');
+    scheduleAutoSignIn(value, password);
+  }
+
+  function updatePassword(value: string) {
+    setPassword(value);
+    setError('');
+    scheduleAutoSignIn(email, value);
   }
 
   async function signInWithBiometrics() {
@@ -124,10 +174,13 @@ export default function Login() {
         <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 19, marginTop: 12, textAlign: 'center' }}>Sign in to your investor account.</Text>
       </View>
       <Card>
-        <Field label="Email address" value={email} onChangeText={value => { setEmail(value); setError(''); }} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" />
-        <Field label="Password" value={password} onChangeText={value => { setPassword(value); setError(''); }} placeholder="Enter your password" secureTextEntry autoCapitalize="none" />
+        <Field label="Email address" value={email} onChangeText={updateEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" editable={!login.isPending} />
+        <Field label="Password" value={password} onChangeText={updatePassword} placeholder="Enter your password" secureTextEntry autoCapitalize="none" editable={!login.isPending} />
+        {autoSignInScheduled ? <Text accessibilityRole="text" style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: -5, marginBottom: 12 }}>
+          Sign-in will start automatically after you finish typing.
+        </Text> : null}
         {error ? <Text accessibilityRole="alert" style={{ color: colors.destructive, marginBottom: 14, lineHeight: 20 }}>{error}</Text> : null}
-        <Action title="Sign in securely" icon="lock" loading={login.isPending} disabled={!email.trim() || !password} onPress={() => void submit()} />
+        <Action title={login.isPending ? 'Signing in…' : 'Sign in securely'} icon="lock" loading={login.isPending} disabled={!email.trim() || !password} onPress={() => void submit()} />
         {hasSavedBiometricSession ? <Pressable
           testID="biometric-sign-in"
           accessibilityRole="button"
