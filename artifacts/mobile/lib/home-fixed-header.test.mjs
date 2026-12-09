@@ -88,6 +88,13 @@ test('hero, quick actions and controls all move with the page', () => {
   assert.doesNotMatch(text, /testID="home-settings"/);
 });
 
+test('home account menu button shows the official OG Exports logo instead of a bank icon', () => {
+  const accountMenu = byId('home-account-menu');
+  assert.match(attrText(accountMenu, 'accessibilityLabel'), /OG Exports/);
+  assert.match(accountMenu.getText(source), /<BrandMark width=\{34\}/);
+  assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons/);
+});
+
 test('refresh and bottom clearance remain on the shared scroll plane', () => {
   const scroll = byId('home-scroll-content');
   const refresh = byId('home-pull-to-refresh');

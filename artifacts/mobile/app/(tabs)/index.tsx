@@ -4,7 +4,7 @@ import { Modal, Platform, Pressable, RefreshControl, ScrollView, StatusBar, Styl
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -375,9 +375,9 @@ export default function InvestorHome() {
        <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-         <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
+         <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open OG Exports account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
             style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.42)', backgroundColor: 'rgba(248, 251, 248, 0.15)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-            <MaterialCommunityIcons name="bank-outline" size={20} color={colors.accent} />
+            <BrandMark width={34} />
          </Pressable>
          <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>{greeting}, {firstName}</Text>
