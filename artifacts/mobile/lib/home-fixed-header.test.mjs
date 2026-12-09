@@ -95,6 +95,15 @@ test('home account menu button shows the official OG Exports logo instead of a b
   assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons/);
 });
 
+test('home logo, notifications, and support controls have no circular backgrounds', () => {
+  for (const id of ['home-account-menu', 'home-notifications', 'home-support']) {
+    const style = attrText(byId(id), 'style');
+    assert.match(style, /width: 42, height: 42/);
+    assert.match(style, /alignItems: 'center', justifyContent: 'center'/);
+    assert.doesNotMatch(style, /borderRadius|borderWidth|borderColor|backgroundColor/);
+  }
+});
+
 test('refresh and bottom clearance remain on the shared scroll plane', () => {
   const scroll = byId('home-scroll-content');
   const refresh = byId('home-pull-to-refresh');
