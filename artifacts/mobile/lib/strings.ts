@@ -332,7 +332,7 @@ const phrases: ReadonlyArray<readonly [string, string, string]> = [
   ["Settings","ترتیبات","الإعدادات"],
   ["Sign in","سائن ان کریں","تسجيل الدخول"],
   ["Sign in securely","محفوظ طریقے سے سائن ان کریں","تسجيل الدخول بشكل آمن"],
-  ["Sign-in will start automatically after you finish typing.","آپ کے ٹائپ کرنے کے بعد سائن اِن خودکار طور پر شروع ہو جائے گا۔","سيبدأ تسجيل الدخول تلقائياً بعد الانتهاء من الكتابة."],
+  ["When your password is complete, press Go. Sign-in starts one second later.","پاس ورڈ مکمل ہو جائے تو Go دبائیں۔ ایک سیکنڈ بعد سائن اِن شروع ہو جائے گا۔","بعد إكمال كلمة المرور، اضغط على Go. يبدأ تسجيل الدخول بعد ثانية واحدة."],
   ["Sign in with password","پاس ورڈ کے ساتھ سائن ان کریں","تسجيل الدخول بكلمة المرور"],
   ["Signing in…","سائن اِن ہو رہا ہے…","جارٍ تسجيل الدخول…"],
   ["Sign out","سائن آؤٹ کریں","تسجيل الخروج"],

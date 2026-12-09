@@ -8,6 +8,7 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  type TextInputProps,
   View,
 } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
@@ -178,8 +179,8 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
   );
 }
 
-export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize = 'sentences', multiline, autoFocus, maxLength, editable = true }: {
-  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad' | 'phone-pad'; autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; multiline?: boolean; autoFocus?: boolean; maxLength?: number; editable?: boolean;
+export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize = 'sentences', multiline, autoFocus, maxLength, editable = true, returnKeyType, blurOnSubmit, onSubmitEditing }: {
+  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad' | 'phone-pad'; autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; multiline?: boolean; autoFocus?: boolean; maxLength?: number; editable?: boolean; returnKeyType?: TextInputProps['returnKeyType']; blurOnSubmit?: TextInputProps['blurOnSubmit']; onSubmitEditing?: TextInputProps['onSubmitEditing'];
 }) {
   const colors = useColors();
   const [focused, setFocused] = React.useState(false);
@@ -203,7 +204,7 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
       <Text style={[s.label, { color: colors.foreground }]}>{label}</Text>
       <View>
         <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.mutedForeground}
-          editable={editable}
+          editable={editable} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} onSubmitEditing={onSubmitEditing}
           autoFocus={autoFocus} maxLength={maxLength}
           secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize={autoCapitalize} multiline={multiline}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
