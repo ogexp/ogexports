@@ -189,7 +189,7 @@ function RootLayoutNav() {
         gestureEnabled: true,
         headerBackTitle: t('Back'),
         headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.canvasWashTeal },
         headerShadowVisible: false,
         headerTitleStyle: { color: colors.foreground },
         headerLeft: safeBackButton('/(tabs)', 'stack-header-back'),
