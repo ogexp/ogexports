@@ -43,6 +43,13 @@ test('premium card surfaces remain translucent in both appearances', () => {
   }
 });
 
+test('light appearance uses a clean white app background without colour washes', () => {
+  assert.equal(colors.light.background, '#FFFFFF');
+  for (const wash of ['canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
+    assert.equal(rgba(colors.light[wash])[3], 0, `${wash} stays invisible on the white canvas`);
+  }
+});
+
 test('body and secondary labels remain readable over static and animated glass layers', () => {
   const minimumRatios = new Map();
   for (const appearance of ['light', 'dark']) {
