@@ -88,7 +88,8 @@ test('hero, quick actions and controls all move with the page', () => {
   assert.doesNotMatch(text, /testID="home-settings"/);
 });
 
-test('home header uses a left hamburger menu and right-side official OG branding', () => {
+test('home header centers official OG branding between the left menu and right actions', () => {
+  const header = byId('home-header-controls');
   const accountMenu = byId('home-account-menu');
   assert.match(attrText(accountMenu, 'accessibilityLabel'), /account menu/i);
   assert.match(accountMenu.getText(source), /Feather name="menu"/);
@@ -96,6 +97,11 @@ test('home header uses a left hamburger menu and right-side official OG branding
   const brand = byId('home-brand-identity');
   assert.match(brand.getText(source), /<BrandMark width=\{27\}/);
   assert.match(brand.getText(source), /OG Exports/);
+  assert.ok(ancestors(accountMenu).includes(header));
+  assert.ok(ancestors(brand).includes(header));
+  assert.match(attrText(brand, 'style'), /position: 'absolute', left: 0, right: 0/);
+  assert.match(attrText(brand, 'style'), /justifyContent: 'center'/);
+  for (const id of ['home-notifications', 'home-support']) assert.ok(ancestors(byId(id)).includes(header));
 });
 
 test('home logo, notifications, and support controls have no circular backgrounds', () => {

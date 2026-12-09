@@ -365,12 +365,17 @@ export default function InvestorHome() {
        <BalanceGlass radius={30} bottomOnly />
        <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
-       <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+       <View testID="home-header-controls" style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
          <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
             style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
             <Feather name="menu" size={22} color={colors.balanceCardText} />
          </Pressable>
-         <View style={{ flex: 1 }} />
+         <View testID="home-brand-identity" pointerEvents="box-none" accessibilityLabel="OG Exports" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+           <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+             <BrandMark width={27} />
+             <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700', letterSpacing: -0.1 }}>OG Exports</Text>
+           </View>
+         </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
@@ -393,10 +398,6 @@ export default function InvestorHome() {
               style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
                <Feather name="headphones" size={18} color={colors.balanceCardText} />
            </Pressable>
-           <View testID="home-brand-identity" accessibilityLabel="OG Exports" style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 4 }}>
-             <BrandMark width={27} />
-             <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700', letterSpacing: -0.1 }}>OG Exports</Text>
-         </View>
          </View>
        </View>
 
