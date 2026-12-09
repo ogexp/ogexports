@@ -88,34 +88,33 @@ test('hero, quick actions and controls all move with the page', () => {
   assert.doesNotMatch(text, /testID="home-settings"/);
 });
 
-test('home account menu button shows the official OG Exports logo instead of a bank icon', () => {
+test('home header uses a left hamburger menu and right-side official OG branding', () => {
   const accountMenu = byId('home-account-menu');
-  assert.match(attrText(accountMenu, 'accessibilityLabel'), /OG Exports/);
-  assert.match(accountMenu.getText(source), /<BrandMark width=\{27\}/);
-  assert.match(accountMenu.getText(source), /OG Exports/);
-  assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons/);
+  assert.match(attrText(accountMenu, 'accessibilityLabel'), /account menu/i);
+  assert.match(accountMenu.getText(source), /Feather name="menu"/);
+  assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons|BrandMark/);
+  const brand = byId('home-brand-identity');
+  assert.match(brand.getText(source), /<BrandMark width=\{27\}/);
+  assert.match(brand.getText(source), /OG Exports/);
 });
 
 test('home logo, notifications, and support controls have no circular backgrounds', () => {
   for (const id of ['home-account-menu', 'home-notifications', 'home-support']) {
     const style = attrText(byId(id), 'style');
-    assert.match(style, /(?:width: 42, height: 42|minHeight: 42)/);
+    assert.match(style, /width: 42, height: 42/);
     assert.match(style, /alignItems: 'center'/);
     assert.doesNotMatch(style, /borderRadius|borderWidth|borderColor|backgroundColor/);
   }
 });
 
-test('home hero uses three identity lines and a non-dropdown official account name', () => {
+test('home hero shows the official user name without an account dropdown', () => {
   const identity = byId('home-account-selector');
   assert.equal(tag(identity), 'View');
   assert.match(attrText(identity, 'accessibilityLabel'), /officialName/);
   assert.match(identity.getText(source), /officialName/);
   assert.doesNotMatch(identity.getText(source), /Investor account|chevron-down|onPress/);
-  for (const line of ['Investor Dashboard', 'Portfolio, wallet and trade activity', 'Secure account overview']) {
-    assert.ok(text.includes(line), `home identity includes ${line}`);
-  }
-  assert.doesNotMatch(text, /timeGreeting|getLocalTimeGreeting|Hi, \{firstName\}/);
   assert.match(text, /official_name', 'full_name', 'name'/);
+  assert.doesNotMatch(text, /Investor Dashboard|Portfolio, wallet and trade activity|Secure account overview|timeGreeting|getLocalTimeGreeting/);
 });
 
 test('refresh and bottom clearance remain on the shared scroll plane', () => {
