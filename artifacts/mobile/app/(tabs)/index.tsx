@@ -1,5 +1,5 @@
 import { BalanceGlass } from '@/components/BalanceGlass';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Modal, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
@@ -38,7 +38,6 @@ import {
 } from '@/components/DashboardWidgets';
 import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
-import { getLocalTimeGreeting } from '@/lib/time-greeting';
 import {
   estimateDistributionDateFromInvestment,
   formatContainerStatus,
@@ -154,15 +153,9 @@ export default function InvestorHome() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [timeGreeting, setTimeGreeting] = useState(() => getLocalTimeGreeting());
   const [balanceHidden, setBalanceHidden] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    const refreshGreeting = () => setTimeGreeting(getLocalTimeGreeting());
-    const interval = setInterval(refreshGreeting, 60_000);
-    return () => clearInterval(interval);
-  }, []);
   const dashboard = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: !!token, staleTime: 30_000 } });
   const investments = useGetInvestorInvestments({ per_page: 50 }, { query: { queryKey: ['investor-positions', 50], enabled: !!token, staleTime: 30_000 } });
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
@@ -205,8 +198,6 @@ export default function InvestorHome() {
   const roi = amount(summary, ['lifetime_roi', 'roi_percentage', 'roi']);
   const availableBalance = liveBalance;
   const officialName = first(record(user), ['official_name', 'full_name', 'name', 'first_name'], 'Investor');
-  const firstName = officialName.split(/\s+/)[0] || 'Investor';
-  const greeting = 'Hi';
   const opportunities = list(projects.data);
   const featuredOpportunities = opportunities.slice(0, 3);
   const dashboardActivity = list(data.recent_activity ?? data.recent_transactions ?? data.activity);
@@ -376,9 +367,9 @@ export default function InvestorHome() {
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>{greeting}, {firstName}</Text>
-            <Text numberOfLines={1} style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 12, lineHeight: 16, fontWeight: '500', marginTop: 1 }}>{timeGreeting}</Text>
-            <Text numberOfLines={1} style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 9, lineHeight: 13, fontWeight: '700', letterSpacing: 0.9, marginTop: 1 }}>Investor portal</Text>
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>Investor Dashboard</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 10, lineHeight: 14, fontWeight: '500', marginTop: 1 }}>Portfolio, wallet and trade activity</Text>
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 9, lineHeight: 13, fontWeight: '700', letterSpacing: 0.9, marginTop: 1 }}>Secure account overview</Text>
          </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
            <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open OG Exports account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}

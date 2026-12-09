@@ -111,7 +111,10 @@ test('home hero uses three identity lines and a non-dropdown official account na
   assert.match(attrText(identity, 'accessibilityLabel'), /officialName/);
   assert.match(identity.getText(source), /officialName/);
   assert.doesNotMatch(identity.getText(source), /Investor account|chevron-down|onPress/);
-  assert.match(text, /Investor portal/);
+  for (const line of ['Investor Dashboard', 'Portfolio, wallet and trade activity', 'Secure account overview']) {
+    assert.ok(text.includes(line), `home identity includes ${line}`);
+  }
+  assert.doesNotMatch(text, /timeGreeting|getLocalTimeGreeting|Hi, \{firstName\}/);
   assert.match(text, /official_name', 'full_name', 'name'/);
 });
 
