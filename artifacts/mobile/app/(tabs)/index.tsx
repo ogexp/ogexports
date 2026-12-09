@@ -370,10 +370,10 @@ export default function InvestorHome() {
             style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
             <Feather name="menu" size={22} color={colors.balanceCardText} />
          </Pressable>
-         <View testID="home-brand-identity" pointerEvents="box-none" accessibilityLabel="OG Exports" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-           <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-             <BrandMark width={27} />
-             <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700', letterSpacing: -0.1 }}>OG Exports</Text>
+          <View testID="home-brand-identity" pointerEvents="box-none" accessibilityLabel="OG Exports" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+            <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <BrandMark width={38} />
+              <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 14, fontWeight: '700', letterSpacing: -0.1 }}>OG Exports</Text>
            </View>
          </View>
          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>

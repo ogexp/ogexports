@@ -95,7 +95,8 @@ test('home header centers official OG branding between the left menu and right a
   assert.match(accountMenu.getText(source), /Feather name="menu"/);
   assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons|BrandMark/);
   const brand = byId('home-brand-identity');
-  assert.match(brand.getText(source), /<BrandMark width=\{27\}/);
+  assert.match(brand.getText(source), /<BrandMark width=\{38\}/);
+  assert.match(brand.getText(source), /fontSize: 14/);
   assert.match(brand.getText(source), /OG Exports/);
   assert.ok(ancestors(accountMenu).includes(header));
   assert.ok(ancestors(brand).includes(header));

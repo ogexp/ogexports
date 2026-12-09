@@ -16,7 +16,8 @@ test('home hero shows the hamburger and OG brand instead of a time greeting', ()
   const localAfternoon = new Date(2026, 10, 17, 13, 0, 0);
   assert.equal(getLocalTimeGreeting(localAfternoon), 'Good afternoon');
   assert.match(homeSource, /Feather name="menu"/);
-  assert.match(homeSource, /<BrandMark width=\{27\}/);
+  assert.match(homeSource, /<BrandMark width=\{38\}/);
+  assert.match(homeSource, /fontSize: 14/);
   assert.match(homeSource, /OG Exports/);
   assert.doesNotMatch(homeSource, /getLocalTimeGreeting|timeGreeting|Good morning|Investor Dashboard/);
 });
