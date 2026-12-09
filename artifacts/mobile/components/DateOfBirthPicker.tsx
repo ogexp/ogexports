@@ -13,7 +13,7 @@ import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useOptionalAppPreferences } from '@/context/AppPreferencesContext';
 import { useColors } from '@/hooks/useColors';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
-import { getAppLocale, translateUi, type AppLanguage } from '@/lib/strings';
+import { translateUi, type AppLanguage } from '@/lib/strings';
 import {
   formatDateOnly,
   formatDateOnlyForLocale,
@@ -31,8 +31,13 @@ type DateOfBirthPickerProps = {
   value: string;
   onChange: (value: string) => void;
   testID?: string;
-  futureOnly?: boolean;
 };
+
+function localeForLanguage(language: AppLanguage): string {
+  if (language === 'ur') return 'ur-PK';
+  if (language === 'ar') return 'ar';
+  return 'en-US';
+}
 
 function calendarDate(year: number, month: number, day: number): Date {
   const date = new Date(2000, month - 1, day, 12);
@@ -45,7 +50,6 @@ export function DateOfBirthPicker({
   value,
   onChange,
   testID = 'date-of-birth',
-  futureOnly = false,
 }: DateOfBirthPickerProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -53,11 +57,10 @@ export function DateOfBirthPicker({
   const preferences = useOptionalAppPreferences();
   const language = preferences?.preferences.language ?? 'en';
   const isRTL = preferences?.isRTL ?? (language === 'ur' || language === 'ar');
-  const locale = getAppLocale(language);
+  const locale = localeForLanguage(language);
   const today = getTodayParts();
   const selectedValue = parseDateOnly(value);
-  const minimumYear = futureOnly ? today.year : Math.min(MIN_BIRTH_YEAR, selectedValue?.year ?? MIN_BIRTH_YEAR);
-  const maximumYear = futureOnly ? today.year + 5 : today.year;
+  const minimumYear = Math.min(MIN_BIRTH_YEAR, selectedValue?.year ?? MIN_BIRTH_YEAR);
   const [visible, setVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => ({
     year: today.year,
@@ -85,18 +88,13 @@ export function DateOfBirthPicker({
     return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(sunday);
   }), [locale]);
   const years = useMemo(
-    () => futureOnly
-      ? Array.from({ length: Math.max(0, maximumYear - today.year + 1) }, (_, index) => today.year + index)
-      : Array.from({ length: Math.max(0, today.year - minimumYear + 1) }, (_, index) => today.year - index),
-    [futureOnly, maximumYear, minimumYear, today.year],
+    () => Array.from({ length: Math.max(0, today.year - minimumYear + 1) }, (_, index) => today.year - index),
+    [minimumYear, today.year],
   );
   const initialYearIndex = Math.max(0, years.indexOf(calendarMonth.year));
-  const canGoToPreviousMonth = futureOnly
-    ? calendarMonth.year > today.year || calendarMonth.month > today.month
-    : calendarMonth.year > minimumYear || calendarMonth.month > 1;
-  const canGoToNextMonth = futureOnly
-    ? calendarMonth.year < maximumYear || (calendarMonth.year === maximumYear && calendarMonth.month < 12)
-    : calendarMonth.year < today.year || (calendarMonth.year === today.year && calendarMonth.month < today.month);
+  const canGoToPreviousMonth = calendarMonth.year > minimumYear || calendarMonth.month > 1;
+  const canGoToNextMonth = calendarMonth.year < today.year
+    || (calendarMonth.year === today.year && calendarMonth.month < today.month);
   const previousMonthIcon = isRTL ? 'chevron-right' : 'chevron-left';
   const nextMonthIcon = isRTL ? 'chevron-left' : 'chevron-right';
 
@@ -106,12 +104,7 @@ export function DateOfBirthPicker({
 
   function openPicker() {
     const date = parseDateOnly(value);
-    const tomorrow = new Date();
-    tomorrow.setHours(12, 0, 0, 0);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const initialDate = date ?? (futureOnly
-      ? { year: tomorrow.getFullYear(), month: tomorrow.getMonth() + 1, day: tomorrow.getDate() }
-      : today);
+    const initialDate = date ?? today;
     setCalendarMonth({ year: initialDate.year, month: initialDate.month });
     setDraftDate(date);
     setShowYears(false);
@@ -125,21 +118,18 @@ export function DateOfBirthPicker({
 
   function moveMonth(offset: number) {
     const next = shiftCalendarMonth(calendarMonth, offset);
-    if (futureOnly) {
-      if (next.year < today.year || (next.year === today.year && next.month < today.month) || next.year > maximumYear) return;
-    } else if (next.year < minimumYear || isDateAfter({ ...next, day: 1 }, today)) return;
+    if (next.year < minimumYear || isDateAfter({ ...next, day: 1 }, today)) return;
     setCalendarMonth({ year: next.year, month: next.month });
   }
 
   function selectYear(year: number) {
-    if (year < minimumYear || year > maximumYear) return;
     setCalendarMonth(current => ({ ...current, year }));
     setShowYears(false);
   }
 
   function selectDay(day: number) {
     const date = { year: calendarMonth.year, month: calendarMonth.month, day };
-    if (futureOnly ? !isDateAfter(date, today) : date.year < minimumYear || isDateAfter(date, today)) return;
+    if (date.year < minimumYear || isDateAfter(date, today)) return;
     setDraftDate(date);
   }
 
@@ -183,7 +173,7 @@ export function DateOfBirthPicker({
           fontSize: 14,
           fontWeight: displayedValue ? '600' : '400',
         }}>
-                {displayedValue || (futureOnly ? 'Select required delivery date' : 'Select date of birth')}
+          {displayedValue || 'Select date of birth'}
         </Text>
         <Feather name="chevron-down" size={17} color={colors.mutedForeground} />
       </Pressable>
@@ -227,7 +217,7 @@ export function DateOfBirthPicker({
           elevation: 16,
         }}>
           <View style={{ alignItems: 'center', paddingBottom: 12 }}>
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.accentSurface }} />
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.accent }} />
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 14 }}>
@@ -239,10 +229,10 @@ export function DateOfBirthPicker({
                 OG EXPORTS
               </Text>
               <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: '700' }}>
-                {futureOnly ? 'Select delivery date' : 'Select date of birth'}
+                Select date of birth
               </Text>
               <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
-                {futureOnly ? 'Choose a future date for your shipment.' : 'Choose a day from the calendar.'}
+                Choose a day from the calendar.
               </Text>
             </View>
             <Pressable
@@ -286,7 +276,7 @@ export function DateOfBirthPicker({
           {showYears ? <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingVertical: 8 }}>
               <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>
-                {futureOnly ? 'Select year' : 'Select birth year'}
+                Select birth year
               </Text>
               <Pressable
                 testID={`${testID}-back-to-calendar`}
@@ -399,9 +389,7 @@ export function DateOfBirthPicker({
                 const isSelected = draftDate?.year === date.year
                   && draftDate.month === date.month
                   && draftDate.day === date.day;
-                const disabled = futureOnly
-                  ? !isDateAfter(date, today)
-                  : date.year < minimumYear || isDateAfter(date, today);
+                const disabled = date.year < minimumYear || isDateAfter(date, today);
                 const dateValue = formatDateOnly(date);
                 return <Pressable
                   key={dateValue}

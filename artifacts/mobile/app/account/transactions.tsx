@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -19,14 +18,12 @@ import {
   matchesHistoryDateRange,
   matchesHistoryStatus,
 } from '@/lib/dashboard-history';
-import { formatAppDate, formatAppNumber } from '@/lib/strings';
 import {
   savedUsdEquivalentForRecordedAmount,
   withdrawalPaymentMethod,
 } from '@/lib/withdrawal-history';
 import { resolveTransactionDisplayId } from '@/lib/transaction-id';
-import { createTransactionReceipt, type TransactionReceipt } from '@/lib/transaction-receipt';
-import { TransactionReceiptPreview } from '@/components/TransactionReceiptPreview';
+import { createTransactionReceipt, saveTransactionReceipt, type TransactionReceipt } from '@/lib/transaction-receipt';
 import { investmentTransactionTarget } from '@/lib/transaction-detail-route';
 import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
 import { resolveTransactionPaymentMethod } from '@/lib/transaction-payment-method';
@@ -105,10 +102,10 @@ function formatDateTime(value: string) {
   if (!value) return unavailable;
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return value;
-  return formatAppDate(new Date(timestamp), {
+  return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
-  });
+  }).format(new Date(timestamp));
 }
 
 function formatLabel(value: string) {
@@ -223,7 +220,8 @@ export default function Transactions() {
   const [depositDateTo, setDepositDateTo] = useState('');
   const [historyDateFrom, setHistoryDateFrom] = useState(typeof params.date_from === 'string' ? params.date_from : '');
   const [historyDateTo, setHistoryDateTo] = useState(typeof params.date_to === 'string' ? params.date_to : '');
-  const [receiptPreview, setReceiptPreview] = useState<TransactionReceipt | null>(null);
+  const [busyReceiptKey, setBusyReceiptKey] = useState('');
+  const [receiptError, setReceiptError] = useState('');
 
   useEffect(() => {
     const nextFilter = filterFromRoute(typeof params.tab === 'string' ? params.tab : undefined) ?? 'All';
@@ -237,6 +235,7 @@ export default function Transactions() {
     setHistoryDateFrom(typeof params.date_from === 'string' ? params.date_from : '');
     setHistoryDateTo(typeof params.date_to === 'string' ? params.date_to : '');
     setPage(1);
+    setReceiptError('');
   }, [params.tab, params.search, params.selected, params.status, params.date_from, params.date_to]);
   const invalidWithdrawalDate = filter === 'Withdrawals'
     && (!isValidDateFilter(withdrawalDateFrom) || !isValidDateFilter(withdrawalDateTo));
@@ -520,7 +519,7 @@ export default function Transactions() {
         currency: currency || 'Not recorded',
         exchangeRate: exchangeRate === null
           ? currency.trim().toUpperCase() === 'USD' ? 'Not applicable (USD)' : 'Not recorded'
-          : `1 USD = ${formatAppNumber(exchangeRate, { maximumFractionDigits: 8 })} ${currency || 'PKR'}`,
+          : `1 USD = ${exchangeRate.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${currency || 'PKR'}`,
       },
       occurredAt: first(withdrawal, ['created_at', 'date']),
       status: first(withdrawal, ['status', 'state']),
@@ -661,8 +660,16 @@ export default function Transactions() {
     return lastPage != null ? page < lastPage : list(source.data).length >= pageSize;
   });
 
-  function accessReceipt(row: TransactionRow) {
-    setReceiptPreview(row.receipt);
+  async function accessReceipt(row: TransactionRow) {
+    setBusyReceiptKey(row.key);
+    setReceiptError('');
+    try {
+      await saveTransactionReceipt(row.receipt);
+    } catch (error) {
+      setReceiptError(messageOf(error));
+    } finally {
+      setBusyReceiptKey('');
+    }
   }
 
   async function retryFailedSources() {
@@ -683,6 +690,7 @@ export default function Transactions() {
           setFilter(item);
           setSelectedId('');
           setPage(1);
+          setReceiptError('');
         }} style={{ borderRadius: 18, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: active ? colors.primary : colors.secondary, borderWidth: 1, borderColor: active ? colors.primary : colors.border }}>
           <Text style={{ color: active ? colors.primaryForeground : colors.mutedForeground, fontSize: 12, fontWeight: '700' }}>{item}</Text>
         </Pressable>;
@@ -947,6 +955,7 @@ export default function Transactions() {
       return <MotionReveal key={`${row.key}-${active}`} delay={Math.min(index * MOTION.revealStagger, MOTION.staggerCap)}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open details for ${row.title}`} accessibilityState={{ selected: active }} onPress={() => {
         motionHaptic('micro');
+        setReceiptError('');
         if (row.detailKind === 'investment') {
           const target = investmentTransactionTarget(row.detailId, row.transactionId);
           if (target) {
@@ -1006,12 +1015,12 @@ export default function Transactions() {
             {row.paymentReference && row.paymentReference !== row.reference
               ? <DetailLine label="Payment reference" value={row.paymentReference} />
               : null}
-            <Pressable accessibilityRole="button" testID={`transaction-receipt-${row.key}`} onPress={event => {
+            {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, lineHeight: 18, marginTop: 9 }}>{receiptError}</Text> : null}
+            <Pressable accessibilityRole="button" testID={`transaction-receipt-${row.key}`} disabled={busyReceiptKey === row.key} onPress={event => {
               event.stopPropagation();
-              accessReceipt(row);
-            }} style={{ marginTop: 12, minHeight: 44, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, backgroundColor: colors.secondary }}>
-              <Feather name="file-text" size={16} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>View receipt</Text>
+              void accessReceipt(row);
+            }} style={{ marginTop: 12, borderRadius: 12, padding: 12, alignItems: 'center', backgroundColor: colors.secondary, opacity: busyReceiptKey === row.key ? 0.5 : 1 }}>
+              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{busyReceiptKey === row.key ? 'Preparing receipt…' : 'Save / share transaction receipt PDF'}</Text>
             </Pressable>
           </View> : null}
         </Card>
@@ -1037,6 +1046,5 @@ export default function Transactions() {
         </Pressable>
       </View>
     </View>
-    <TransactionReceiptPreview receipt={receiptPreview} onClose={() => setReceiptPreview(null)} />
   </Screen>;
 }

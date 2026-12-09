@@ -9,7 +9,9 @@ import {
   useGetInvestorWalletTransactions,
 } from '@workspace/api-client-react';
 import { Card, EmptyState, ErrorState, Field, LoadingCard, Screen, Section, Status } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { amount, first, list, money, record } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionReveal } from '@/lib/motion';
@@ -48,14 +50,17 @@ export default function InvestorSearch() {
   const { token } = useAuth();
   const colors = useColors();
   const [search, setSearch] = useState('');
-  const projectsQuery = useGetInvestorProjects({ per_page: 50 }, {
-    query: { queryKey: ['investor-projects', 50], enabled: !!token, staleTime: 60_000 },
+  const [projectPage, setProjectPage] = useState(1);
+  const [investmentPage, setInvestmentPage] = useState(1);
+  const [transactionPage, setTransactionPage] = useState(1);
+  const projectsQuery = useGetInvestorProjects({ page: projectPage, per_page: 50 }, {
+    query: { queryKey: ['investor-search-projects', projectPage, 50], enabled: !!token, staleTime: 60_000 },
   });
-  const investmentsQuery = useGetInvestorInvestments({ per_page: 50 }, {
-    query: { queryKey: ['investor-positions', 50], enabled: !!token, staleTime: 30_000 },
+  const investmentsQuery = useGetInvestorInvestments({ page: investmentPage, per_page: 50 }, {
+    query: { queryKey: ['investor-search-investments', investmentPage, 50], enabled: !!token, staleTime: 30_000 },
   });
-  const transactionsQuery = useGetInvestorWalletTransactions({ page: 1, per_page: 100 }, {
-    query: { queryKey: ['investor-wallet-transactions', 1, 100], enabled: !!token, staleTime: 30_000 },
+  const transactionsQuery = useGetInvestorWalletTransactions({ page: transactionPage, per_page: 100 }, {
+    query: { queryKey: ['investor-search-wallet-transactions', transactionPage, 100], enabled: !!token, staleTime: 30_000 },
   });
   const query = search.trim().toLowerCase();
   const projects = list(projectsQuery.data);
@@ -201,10 +206,10 @@ export default function InvestorSearch() {
       value: amount(item, ['amount', 'total']),
     }));
 
-  const resultsByKind: { title: string; kind: ResultKind; results: SearchResult[]; isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown }[] = [
-    { title: 'Trade opportunities', kind: 'trade', results: tradeResults, isLoading: projectsQuery.isLoading, isError: projectsQuery.isError, error: projectsQuery.error, refetch: projectsQuery.refetch },
-    { title: 'My investments', kind: 'investment', results: investmentResults, isLoading: investmentsQuery.isLoading, isError: investmentsQuery.isError, error: investmentsQuery.error, refetch: investmentsQuery.refetch },
-    { title: 'Wallet transactions', kind: 'transaction', results: transactionResults, isLoading: transactionsQuery.isLoading, isError: transactionsQuery.isError, error: transactionsQuery.error, refetch: transactionsQuery.refetch },
+  const resultsByKind: { title: string; kind: ResultKind; results: SearchResult[]; isLoading: boolean; isFetching: boolean; isError: boolean; error: unknown; refetch: () => unknown; pageInfo: ReturnType<typeof serverPageInfo>; onPageChange: (page: number) => void; label: string }[] = [
+    { title: 'Trade opportunities', kind: 'trade', results: tradeResults, isLoading: projectsQuery.isLoading, isFetching: projectsQuery.isFetching, isError: projectsQuery.isError, error: projectsQuery.error, refetch: projectsQuery.refetch, pageInfo: serverPageInfo(projectsQuery.data), onPageChange: setProjectPage, label: 'opportunities' },
+    { title: 'My investments', kind: 'investment', results: investmentResults, isLoading: investmentsQuery.isLoading, isFetching: investmentsQuery.isFetching, isError: investmentsQuery.isError, error: investmentsQuery.error, refetch: investmentsQuery.refetch, pageInfo: serverPageInfo(investmentsQuery.data), onPageChange: setInvestmentPage, label: 'investments' },
+    { title: 'Wallet transactions', kind: 'transaction', results: transactionResults, isLoading: transactionsQuery.isLoading, isFetching: transactionsQuery.isFetching, isError: transactionsQuery.isError, error: transactionsQuery.error, refetch: transactionsQuery.refetch, pageInfo: serverPageInfo(transactionsQuery.data), onPageChange: setTransactionPage, label: 'transactions' },
   ];
   const anyLoading = resultsByKind.some(group => group.isLoading);
   const totalMatches = tradeResults.length + investmentResults.length + transactionResults.length + documentResults.length;
@@ -245,7 +250,7 @@ export default function InvestorSearch() {
     <Field
       label="Search records"
       value={search}
-      onChangeText={setSearch}
+      onChangeText={value => { setProjectPage(1); setInvestmentPage(1); setTransactionPage(1); setSearch(value); }}
       placeholder="Trade ID, commodity, reference or status"
       autoCapitalize="none"
     />
@@ -259,7 +264,7 @@ export default function InvestorSearch() {
       </Text>
     </Card> : <>
       <Text accessibilityLiveRegion="polite" style={{ color: colors.mutedForeground, fontSize: 12, marginBottom: 8 }}>
-        {anyLoading ? 'Searching your account…' : `${totalMatches} ${totalMatches === 1 ? 'match' : 'matches'}`}
+        {anyLoading ? 'Searching your account…' : `${totalMatches} ${totalMatches === 1 ? 'match' : 'matches'} in the loaded pages`}
       </Text>
       {resultsByKind.map(group => <View key={group.kind}>
         <Section title={group.title} />
@@ -302,6 +307,7 @@ export default function InvestorSearch() {
           </Pressable>
           </MotionReveal>;
         })}
+        <ServerPagination pageInfo={group.pageInfo} loading={group.isFetching} onPageChange={group.onPageChange} label={group.label} testID={`search-${group.kind}-pagination`} />
       </View>)}
       <View>
         <Section title="Documents" />

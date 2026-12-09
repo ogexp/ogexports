@@ -9,15 +9,17 @@ import {
   useGetInvestorInvestments,
 } from '@workspace/api-client-react';
 import { Card, EmptyState, ErrorState, LoadingCard, Screen, Section, Status } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { amount, availableBalanceFromDashboard, first, list, money, record, unwrap } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionProgress, MotionReveal } from '@/lib/motion';
 import { PortfolioHistoryCard } from '@/components/PortfolioHistoryCard';
-import { formatAppDate } from '@/lib/strings';
 import {
   calculateExpectedProfitFromRoi,
   calculatePortfolioValueWithEstimates,
+  ensurePortfolioValueIncludesAvailableBalance,
   estimateDistributionDateFromInvestment,
   formatTargetReturnPercentage,
   formatContainerStatus,
@@ -48,12 +50,12 @@ function reportedDate(value: string) {
   if (!value || value === '—') return 'Not reported';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return formatAppDate(parsed, {
+  return new Intl.DateTimeFormat('en', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
-  });
+  }).format(parsed);
 }
 
 function InvestmentMetric({ label, value, color }: { label: string; value: string; color: string }) {
@@ -117,9 +119,11 @@ export default function Portfolio() {
   const { token } = useAuth();
   const colors = useColors();
   const [selectedTab, setSelectedTab] = useState<PortfolioTab>('Active');
-  const positionsQuery = useGetInvestorInvestments({ per_page: 50 }, {
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const positionsQuery = useGetInvestorInvestments({ page, per_page: pageSize }, {
     query: {
-      queryKey: getGetInvestorInvestmentsQueryKey({ per_page: 50 }),
+      queryKey: getGetInvestorInvestmentsQueryKey({ page, per_page: pageSize }),
       enabled: !!token,
       staleTime: 30_000,
     },
@@ -139,6 +143,7 @@ export default function Portfolio() {
   }, [token, positionsQuery.refetch, dashboardQuery.refetch]));
 
   const rows = list(positionsQuery.data);
+  const investmentPageInfo = serverPageInfo(positionsQuery.data);
   const dashboard = unwrap(dashboardQuery.data);
   const summary = record(dashboard.summary);
   const wallet = record(dashboard.wallet);
@@ -156,13 +161,9 @@ export default function Portfolio() {
   const totalInvestmentUsd = amount(summary, ['total_investment_usd']);
   const invested = totalInvestment ?? totalInvestmentUsd ?? amount(summary, ['invested_capital']);
   const investedCurrency = totalInvestment == null && totalInvestmentUsd != null ? 'USD' : currency || 'USD';
-  const profitEarned = amount(summary, ['total_profit_earned']) ?? amount(dashboard, ['total_profit_earned']);
-  const profitEarnedUsd = amount(summary, ['total_profit_earned_usd']) ?? amount(dashboard, ['total_profit_earned_usd']);
   const distributedReturns = amount(summary, ['distributed_returns']) ?? amount(dashboard, ['distributed_returns']);
   const distributedReturnsUsd = amount(summary, ['distributed_returns_usd']) ?? amount(dashboard, ['distributed_returns_usd']);
   const { value: distributed, currency: distributedCurrency } = resolveDistributedReturns(
-    profitEarned,
-    profitEarnedUsd,
     distributedReturns,
     distributedReturnsUsd,
     currency || 'USD',
@@ -239,25 +240,30 @@ export default function Portfolio() {
     : assignedRows;
   const openRows = valuationRows.filter(row => row.category === 'Active' || row.category === 'Pending');
   const valuationCurrency = totalValueCurrency.toUpperCase();
-  const valuationCurrencyMatches = valuationCurrency === availableBalanceCurrency.toUpperCase()
-    && openRows.every(row => row.investedAmount != null && row.investmentCurrency === valuationCurrency)
-    && (pendingCredits == null || pendingDistributionCurrency.toUpperCase() === valuationCurrency);
-  const openInvestmentValue = openRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0);
+  const availableBalanceMatchesCurrency = valuationCurrency === availableBalanceCurrency.toUpperCase();
+  const pendingCreditsMatchCurrency = pendingDistributionCurrency.toUpperCase() === valuationCurrency;
+  const sameCurrencyOpenRows = openRows.filter(row => row.investmentCurrency === valuationCurrency);
+  const openInvestmentValue = sameCurrencyOpenRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0);
   const activeTradeProfit = valuationRows
     .filter(row => row.category === 'Active' && row.investmentCurrency === valuationCurrency)
     .reduce((total, row) => total + (row.estimatedProfit ?? 0), 0);
   const pendingDistribution = pendingDistributionWithEstimates(
-    pendingCredits,
+    pendingCreditsMatchCurrency ? pendingCredits : null,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    true,
   );
-  const totalValue = calculatePortfolioValueWithEstimates(
+  const calculatedTotalValue = calculatePortfolioValueWithEstimates(
     totalPortfolioValue ?? totalPortfolioValueUsd,
-    availableBalance,
+    availableBalanceMatchesCurrency ? availableBalance : null,
     openInvestmentValue,
-    pendingCredits,
+    pendingCreditsMatchCurrency ? pendingCredits : null,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    true,
+  );
+  const totalValue = ensurePortfolioValueIncludesAvailableBalance(
+    calculatedTotalValue,
+    availableBalance,
+    availableBalanceMatchesCurrency,
   );
   const visibleRows = assignedRows.filter(row => row.category === selectedTab);
   const uncategorizedRows = assignedRows.filter(row => row.category == null);
@@ -475,7 +481,7 @@ export default function Portfolio() {
         {([
           ['Total Invested', invested, investedCurrency, 'briefcase', colors.primary],
           ['Distributed Returns', distributed, distributedCurrency, 'trending-up', colors.stageSettled],
-          ['Pending Distribution', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFunding],
+          ['Pending Distribution', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFundingText],
           ['Available Balance', availableBalance, walletCurrency || 'USD', 'credit-card', colors.allocationBalance],
         ] as [string, number | null, string, keyof typeof Feather.glyphMap, string][]).map(([label, value, sourceCurrency, icon, accent]) =>
           <SummaryMetric
@@ -527,6 +533,13 @@ export default function Portfolio() {
         </Text>
         {uncategorizedRows.map(renderInvestment)}
       </> : null}
+      <ServerPagination
+        pageInfo={investmentPageInfo}
+        loading={positionsQuery.isFetching}
+        onPageChange={setPage}
+        label="investments"
+        testID="portfolio-pagination"
+      />
     </> : null}
     <PortfolioHistoryCard
       points={series.points}

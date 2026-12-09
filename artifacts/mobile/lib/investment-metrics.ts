@@ -1,5 +1,3 @@
-import { formatAppDate } from './strings.ts';
-
 export function calculateExpectedProfitFromRoi(
   investedAmount: number | null,
   roiPercent: number | null,
@@ -60,14 +58,10 @@ export function pendingDistributionWithEstimates(
 }
 
 export function resolveDistributedReturns(
-  totalProfitEarned: number | null,
-  totalProfitEarnedUsd: number | null,
   distributedReturns: number | null,
   distributedReturnsUsd: number | null,
   fallbackCurrency: string,
 ): { value: number | null; currency: string } {
-  if (totalProfitEarned != null) return { value: totalProfitEarned, currency: fallbackCurrency };
-  if (totalProfitEarnedUsd != null) return { value: totalProfitEarnedUsd, currency: 'USD' };
   if (distributedReturns != null) return { value: distributedReturns, currency: fallbackCurrency };
   if (distributedReturnsUsd != null) return { value: distributedReturnsUsd, currency: 'USD' };
   return { value: null, currency: fallbackCurrency };
@@ -167,12 +161,12 @@ export function formatReportedPayoutDate(value: string): string | null {
     if (!Number.isFinite(date.getTime())) return null;
   }
 
-  return formatAppDate(date, {
+  return new Intl.DateTimeFormat(undefined, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
-  });
+  }).format(date);
 }
 
 export function estimateDistributionDateIso(

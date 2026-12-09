@@ -31,6 +31,7 @@ test('portfolio value is never below its same-currency available wallet balance'
   assert.equal(ensurePortfolioValueIncludesAvailableBalance(0, 800, true), 800);
   assert.equal(ensurePortfolioValueIncludesAvailableBalance(1_200, 800, true), 1_200);
   assert.equal(ensurePortfolioValueIncludesAvailableBalance(null, 800, true), 800);
+  assert.equal(calculatePortfolioValueWithEstimates(0, 4_000, 1_100, 0, 0, true), 5_100);
 });
 
 test('does not compare available balance against portfolio value in a different currency', () => {
@@ -52,12 +53,11 @@ test('counts reported pending credits once and avoids estimates across currencie
   assert.equal(pendingDistributionWithEstimates(0, 125, false), 0);
 });
 
-test('portfolio distributed returns match the server profit balance, including reported zero', () => {
-  assert.deepEqual(resolveDistributedReturns(90, null, 0, null, 'USD'), { value: 90, currency: 'USD' });
-  assert.deepEqual(resolveDistributedReturns(0, 0, 25, 25, 'USD'), { value: 0, currency: 'USD' });
-  assert.deepEqual(resolveDistributedReturns(null, 90, null, 0, 'PKR'), { value: 90, currency: 'USD' });
-  assert.deepEqual(resolveDistributedReturns(null, null, 25, null, 'USD'), { value: 25, currency: 'USD' });
-  assert.deepEqual(resolveDistributedReturns(null, null, null, 0, 'USD'), { value: 0, currency: 'USD' });
+test('portfolio distributed returns use only confirmed distribution summary fields', () => {
+  assert.deepEqual(resolveDistributedReturns(0, 25, 'USD'), { value: 0, currency: 'USD' });
+  assert.deepEqual(resolveDistributedReturns(null, 25, 'PKR'), { value: 25, currency: 'USD' });
+  assert.deepEqual(resolveDistributedReturns(25, null, 'USD'), { value: 25, currency: 'USD' });
+  assert.deepEqual(resolveDistributedReturns(null, null, 'USD'), { value: null, currency: 'USD' });
 });
 
 test('extracts a single percentage from the API ROI label, not an ambiguous range', () => {

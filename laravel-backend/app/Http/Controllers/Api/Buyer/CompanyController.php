@@ -26,6 +26,7 @@ class CompanyController extends Controller
         'import_license',
         'tax_registration',
         'kyc_documents',
+        'banking_details',
     ];
 
     private const STEP_LABELS = [
@@ -33,6 +34,7 @@ class CompanyController extends Controller
         'import_license' => 'Import License',
         'tax_registration' => 'Tax Registration',
         'kyc_documents' => 'KYC Documents',
+        'banking_details' => 'Banking Details',
     ];
 
     private const STEP_DESCS = [
@@ -40,6 +42,7 @@ class CompanyController extends Controller
         'import_license' => 'Valid import license',
         'tax_registration' => 'Tax ID / VAT registration',
         'kyc_documents' => 'Identity / KYC documents',
+        'banking_details' => 'Bank confirmation letter',
     ];
 
     public function show(Request $request): JsonResponse
@@ -350,6 +353,9 @@ class CompanyController extends Controller
         $meta = $this->profileMeta($profile);
         if ($data['doc_type'] === 'kyc_documents') {
             $meta['kyc'] = false; // under review until approved
+        }
+        if ($data['doc_type'] === 'banking_details') {
+            $meta['banking_details'] = true;
         }
         if ($data['doc_type'] === 'import_license') {
             $meta['import_license'] = true;

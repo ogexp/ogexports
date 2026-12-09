@@ -44,5 +44,3 @@
 - [OG Exports app identity](og-exports-app-identity.md) — `com.ogexports.app` is a separate Play listing, not a replacement for `com.ogexports.investor`.
 - [Expo pnpm injected peers](expo-pnpm-injected-peers.md) — after an SDK bumps React, refresh pnpm injected workspaces before changing shared catalog versions or overrides.
 - [Expo store versioning](expo-store-versioning.md) — EAS reads the user-facing release version from shared `expo.version`; changing it affects both platforms.
-- [Investor and admin app separation](investor-admin-app-separation.md) — preserve the existing investor mobile app and build Admin Mobile as a separate app.
-- [Buyer reefer MOQ quantities](buyer-reefer-moq.md) — display Fresh Produce as one 40ft reefer, but don't infer a numeric weight for cart limits.

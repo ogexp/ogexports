@@ -3,9 +3,11 @@ import { Pressable, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { useGetInvestorNotifications, useMarkAllInvestorNotificationsRead, useMarkInvestorNotificationRead } from '@workspace/api-client-react';
+import { useGetInvestorNotifications, useGetInvestorUnreadNotificationCount, useMarkAllInvestorNotificationsRead, useMarkInvestorNotificationRead } from '@workspace/api-client-react';
 import { Card, EmptyState, ErrorState, LoadingCard, Screen, SwipeAction } from '@/components/InvestorUI';
-import { first, list, messageOf } from '@/lib/data';
+import { first, list, messageOf, unwrap } from '@/lib/data';
+import { ServerPagination } from '@/components/ServerPagination';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { formatNotificationTimestamp, isInvestorNotificationUnread } from '@/lib/notification-utils';
 import { notificationHref } from '@/lib/notification-routing';
 import {
@@ -28,17 +30,25 @@ export default function Notifications() {
   const colors = useColors();
   const [actionError, setActionError] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<NotificationCategoryFilter>('All');
-  const query = useGetInvestorNotifications({ query: { queryKey: ['investor-notifications'], enabled: !!token, staleTime: 20_000, refetchOnMount: 'always' } });
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const query = useGetInvestorNotifications({ page, per_page: pageSize }, { query: { queryKey: ['investor-notifications', page, pageSize], enabled: !!token, staleTime: 20_000, refetchOnMount: 'always' } });
+  const unreadQuery = useGetInvestorUnreadNotificationCount({ query: { queryKey: ['investor-notifications-unread-count'], enabled: !!token, staleTime: 20_000, refetchOnMount: 'always' } });
   const markAll = useMarkAllInvestorNotificationsRead({ mutation: {
-    onSuccess: () => { setActionError(''); void query.refetch(); },
+    onSuccess: () => { setActionError(''); void query.refetch(); void unreadQuery.refetch(); },
     onError: error => { motionHaptic('error'); setActionError(messageOf(error)); },
   } });
   const markOne = useMarkInvestorNotificationRead({ mutation: {
-    onSuccess: () => { setActionError(''); void query.refetch(); },
+    onSuccess: () => { setActionError(''); void query.refetch(); void unreadQuery.refetch(); },
     onError: error => { motionHaptic('error'); setActionError(messageOf(error)); },
   } });
   const notifications = list(query.data);
-  const unreadCount = notifications.filter(isInvestorNotificationUnread).length;
+  const pageInfo = serverPageInfo(query.data);
+  const unreadValue = first(unwrap(unreadQuery.data), ['unread_count', 'count'], '');
+  const unreadFromApi = unreadValue.trim() ? Number(unreadValue) : Number.NaN;
+  const unreadCount = Number.isFinite(unreadFromApi) && unreadFromApi >= 0
+    ? unreadFromApi
+    : notifications.filter(isInvestorNotificationUnread).length;
   const visibleNotifications = selectedCategory === 'All'
     ? notifications
     : notifications.filter(item => notificationCategoryLabel(notificationCategory(item)) === selectedCategory);
@@ -65,7 +75,7 @@ export default function Notifications() {
     {!query.isLoading && notifications.length > 0 ? <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
       <Card testID="notification-total-summary" style={{ flex: 1, padding: 13, marginBottom: 0 }}>
         <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Total updates</Text>
-        <Text style={{ color: colors.foreground, fontSize: 22, fontWeight: '700', marginTop: 4 }}>{notifications.length}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 22, fontWeight: '700', marginTop: 4 }}>{pageInfo?.total ?? notifications.length}</Text>
       </Card>
       <Card testID="notification-unread-summary" style={{ flex: 1, padding: 13, marginBottom: 0, borderColor: unreadCount ? colors.primary : colors.border }}>
         <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Unread</Text>
@@ -144,5 +154,12 @@ export default function Notifications() {
           : notificationCard}
       </MotionReveal>;
     })}
+    <ServerPagination
+      pageInfo={pageInfo}
+      loading={query.isFetching}
+      onPageChange={setPage}
+      label="updates"
+      testID="notifications-pagination"
+    />
   </Screen>;
 }

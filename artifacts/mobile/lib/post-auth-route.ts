@@ -17,238 +17,16 @@ export type PostAuthHref =
   | '/account/reports'
   | '/account/messages'
   | '/account/portfolio'
+  | '/account/profile'
   | '/account/security'
   | '/account/settings'
-  | '/buyer-notifications'
-  | '/buyer-live-chat'
   | '/(tabs)/opportunities'
   | '/(tabs)/portfolio'
   | '/(tabs)/wallet'
   | { pathname: '/project/[id]'; params: { id: string } }
   | { pathname: '/position/[id]'; params: { id: string } }
   | { pathname: '/account/transaction/[id]'; params: { id: string; kind?: 'deposit' | 'withdrawal' | 'wallet'; page?: string } }
-  | TransactionHref
-  | BuyerPostAuthHref;
-
-export type BuyerPostAuthHref =
-  | '/(buyer-tabs)/buyer-home'
-  | '/(buyer-tabs)/buyer-products'
-  | '/buyer-cart'
-  | '/(buyer-tabs)/dashboard'
-  | '/buyer-orders'
-  | '/(buyer-tabs)/buyer-messages'
-  | '/(buyer-tabs)/buyer-profile'
-  | '/buyer-notifications'
-  | '/buyer-live-chat'
-  | '/buyer-activity'
-  | '/buyer-system-settings'
-  | '/buyer-profile-details'
-  | '/buyer-company'
-  | '/buyer-security'
-  | '/buyer-overview'
-  | '/buyer-analytics'
-  | '/buyer-repeat-orders'
-  | '/buyer-rfq'
-  | '/buyer-shipments'
-  | '/buyer-documents'
-  | '/buyer-trade-finance'
-  | '/buyer-checkout'
-  | '/account/messages'
-  | '/account/notifications'
-  | { pathname: '/(buyer-tabs)/buyer-products'; params: { pendingProduct: string } }
-  | { pathname: '/buyer-orders'; params: { view: 'orders' | 'rfqs' | 'quotations' } }
-  | { pathname: '/buyer-product/[id]'; params: { id: string } }
-  | { pathname: '/buyer-rfq'; params: { mode: 'new'; resumeAfterAuth?: '1'; product_id?: string } }
-  | { pathname: '/buyer-checkout'; params: { resumeAction: 'quote' | 'order' } }
-  | { pathname: '/buyer-cart'; params: { resumeAction: 'quote' | 'order' } }
-  | { pathname: '/buyer-rfq/[id]'; params: { id: string } }
-  | { pathname: '/buyer-order/[id]'; params: { id: string } }
-  | { pathname: '/buyer-quotation/[id]'; params: { id: string } }
-  | { pathname: '/buyer-shipment/[id]'; params: { id: string } }
-  | { pathname: '/buyer-trade-finance'; params: { orderId: string } };
-
-export function buyerEntryDestination(onboardingComplete: boolean): '/(buyer-tabs)/buyer-home' | '/onboarding' {
-  return onboardingComplete ? '/(buyer-tabs)/buyer-home' : '/onboarding';
-}
-
-export function resolveBuyerPostAuthHref(returnTo?: string | string[]): BuyerPostAuthHref {
-  const value = Array.isArray(returnTo) ? returnTo[0] : returnTo;
-  const path = value?.split('?', 1)[0] ?? '';
-  const query = value?.split('?', 2)[1] ?? '';
-  if (path === '/buyer-rfq' && queryValue(query, 'mode') === 'new') {
-    const productId = queryValue(query, 'product_id');
-    return {
-      pathname: '/buyer-rfq',
-      params: {
-        mode: 'new',
-        ...(queryValue(query, 'resumeAfterAuth') === '1' ? { resumeAfterAuth: '1' as const } : {}),
-        ...(/^\d+$/.test(productId) && Number(productId) > 0 ? { product_id: productId } : {}),
-      },
-    };
-  }
-  if (path === '/buyer-checkout') {
-    const resumeAction = queryValue(query, 'resumeAction');
-    if (resumeAction === 'quote' || resumeAction === 'order') {
-      return { pathname: '/buyer-checkout', params: { resumeAction } };
-    }
-  }
-  if (path === '/buyer-cart') {
-    const resumeAction = queryValue(query, 'resumeAction');
-    if (resumeAction === 'quote' || resumeAction === 'order') {
-      return { pathname: '/buyer-cart', params: { resumeAction } };
-    }
-  }
-  if (path === '/buyer-orders' || path === '/(buyer-tabs)/buyer-orders') {
-    const view = queryValue(query, 'view');
-    if (view === 'orders' || view === 'rfqs' || view === 'quotations') {
-      return { pathname: '/buyer-orders', params: { view } };
-    }
-    return '/buyer-orders';
-  }
-  const productId = path.match(/^\/buyer-product\/(\d+)\/?$/)?.[1];
-  if (productId && Number(productId) > 0) {
-    return { pathname: '/buyer-product/[id]', params: { id: productId } };
-  }
-  const orderId = path.match(/^\/buyer-order\/(\d+)\/?$/)?.[1];
-  if (orderId && Number(orderId) > 0) {
-    return { pathname: '/buyer-order/[id]', params: { id: orderId } };
-  }
-  const rfqId = validId(path.match(/^\/buyer-rfq\/([^/]+)\/?$/)?.[1] ?? '');
-  if (rfqId) {
-    return { pathname: '/buyer-rfq/[id]', params: { id: rfqId } };
-  }
-  const quotationId = path.match(/^\/buyer-quotation\/(\d+)\/?$/)?.[1];
-  if (quotationId && Number(quotationId) > 0) {
-    return { pathname: '/buyer-quotation/[id]', params: { id: quotationId } };
-  }
-  const shipmentId = validId(path.match(/^\/buyer-shipment\/([^/]+)\/?$/)?.[1] ?? '');
-  if (shipmentId) {
-    return { pathname: '/buyer-shipment/[id]', params: { id: shipmentId } };
-  }
-  const pendingProduct = queryValue(query, 'pendingProduct');
-  if (['/buyer-products', '/(buyer-tabs)/buyer-products'].includes(path)
-    && /^\d+$/.test(pendingProduct)
-    && Number(pendingProduct) > 0) {
-    return { pathname: '/(buyer-tabs)/buyer-products', params: { pendingProduct } };
-  }
-  const buyerRoutes: Record<string, BuyerPostAuthHref> = {
-    '/buyer-home': '/(buyer-tabs)/buyer-home',
-    '/(buyer-tabs)/buyer-home': '/(buyer-tabs)/buyer-home',
-    '/buyer-products': '/(buyer-tabs)/buyer-products',
-    '/(buyer-tabs)/buyer-products': '/(buyer-tabs)/buyer-products',
-    '/buyer-cart': '/buyer-cart',
-    '/(buyer-tabs)/buyer-cart': '/buyer-cart',
-    '/dashboard': '/(buyer-tabs)/dashboard',
-    '/(buyer-tabs)/dashboard': '/(buyer-tabs)/dashboard',
-    '/buyer-orders': '/buyer-orders',
-    '/buyer-messages': '/(buyer-tabs)/buyer-messages',
-    '/(buyer-tabs)/buyer-messages': '/(buyer-tabs)/buyer-messages',
-    '/buyer-profile': '/(buyer-tabs)/buyer-profile',
-    '/(buyer-tabs)/buyer-profile': '/(buyer-tabs)/buyer-profile',
-    '/buyer-notifications': '/buyer-notifications',
-    '/buyer-live-chat': '/buyer-live-chat',
-    '/buyer-activity': '/buyer-activity',
-    '/buyer-system-settings': '/buyer-system-settings',
-    '/buyer-profile-details': '/buyer-profile-details',
-    '/buyer-company': '/buyer-company',
-    '/buyer-security': '/buyer-security',
-    '/buyer-overview': '/(buyer-tabs)/dashboard',
-    '/buyer-analytics': '/buyer-analytics',
-    '/buyer-repeat-orders': '/buyer-repeat-orders',
-    '/buyer-rfq': '/buyer-rfq',
-    '/buyer-shipments': '/buyer-shipments',
-    '/buyer-documents': '/buyer-documents',
-    '/buyer-trade-finance': '/buyer-trade-finance',
-    '/buyer-checkout': '/buyer-checkout',
-    '/account/messages': '/(buyer-tabs)/buyer-messages',
-    '/account/notifications': '/account/notifications',
-  };
-  return buyerRoutes[path] ?? '/(buyer-tabs)/buyer-home';
-}
-
-export function resolveAccountPostAuthHref(
-  roles: unknown,
-  returnTo?: string | string[],
-): BuyerPostAuthHref {
-  return hasBuyerRole(roles) ? resolveBuyerPostAuthHref(returnTo) : '/(buyer-tabs)/buyer-home';
-}
-
-export function hasBuyerAccountIdentity(user: unknown): boolean {
-  if (user === null || typeof user !== 'object' || Array.isArray(user)) return false;
-  const value = user as Record<string, unknown>;
-  const roles = Array.isArray(value.roles) ? value.roles : [];
-  if (roles.length > 0) return hasBuyerRole(roles);
-
-  const accountType = String(value.account_type ?? value.accountType ?? '').trim().toLowerCase();
-  return accountType === 'buyer';
-}
-
-export function resolveUserPostAuthHref(
-  user: unknown,
-  returnTo?: string | string[],
-): BuyerPostAuthHref {
-  return hasBuyerAccountIdentity(user) ? resolveBuyerPostAuthHref(returnTo) : '/(buyer-tabs)/buyer-home';
-}
-
-export function hasBuyerRole(roles: unknown): boolean {
-  const roleList = Array.isArray(roles) ? roles : [];
-  return roleList.some(role => {
-    if (typeof role === 'string') return role === 'buyer';
-    return String((role as { name?: unknown } | null)?.name ?? '') === 'buyer';
-  });
-}
-
-export function isBuyerAppRoute(firstSegment: string, pathname: string): boolean {
-  const buyerSegments = new Set([
-    '',
-    'index',
-    '(auth)',
-    '(buyer-tabs)',
-    'buyer-cart',
-    'buyer-checkout',
-    'buyer-orders',
-    'buyer-live-chat',
-    'buyer-product',
-    'buyer-order',
-    'buyer-quotation',
-    'buyer-rfq',
-    'buyer-shipment',
-    'buyer-notifications',
-    'buyer-activity',
-    'buyer-system-settings',
-    'buyer-profile-details',
-    'buyer-company',
-    'buyer-security',
-    'buyer-overview',
-    'buyer-analytics',
-    'buyer-repeat-orders',
-    'buyer-shipments',
-    'buyer-documents',
-    'buyer-trade-finance',
-    'onboarding',
-    'forgot-password',
-    'lock',
-  ]);
-  if (buyerSegments.has(firstSegment)) return true;
-  return firstSegment === 'account'
-    && ['/account/messages', '/account/notifications'].includes(pathname);
-}
-
-export function isBuyerRoutePublicBeforeAuth(firstSegment: string): boolean {
-  return new Set([
-    '',
-    'index',
-    '(auth)',
-    'forgot-password',
-    '(buyer-tabs)',
-    'buyer-product',
-    'buyer-cart',
-    'buyer-checkout',
-    'buyer-rfq',
-    'buyer-notifications',
-    'onboarding',
-  ]).has(firstSegment);
-}
+  | TransactionHref;
 
 function decode(value: string) {
   try {
@@ -331,6 +109,7 @@ export function resolvePostAuthHref(returnTo?: string | string[]): PostAuthHref 
     '/account/reports': '/account/reports',
     '/account/messages': '/account/messages',
     '/account/portfolio': '/account/portfolio',
+    '/account/profile': '/account/profile',
     '/account/security': '/account/security',
     '/account/settings': '/account/settings',
     '/(tabs)/opportunities': '/(tabs)/opportunities',

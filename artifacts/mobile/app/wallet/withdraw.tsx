@@ -13,8 +13,9 @@ import {
   useSendInvestorWithdrawalOtp,
 } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback, SuccessMark } from '@/components/InvestorUI';
-import { TransactionReceiptPreview } from '@/components/TransactionReceiptPreview';
+import { ServerPagination } from '@/components/ServerPagination';
 import { formatUiStatus } from '@/lib/strings';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { TransactionPasswordResetModal } from '@/components/TransactionPasswordResetModal';
 import { amount as readAmount, availableBalanceFromDashboard, first, list, messageOf, money, record, unwrap, walletCurrencyFromSources } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
@@ -22,7 +23,7 @@ import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { useColors } from '@/hooks/useColors';
 import { buildWithdrawalRequest, maximumWithdrawalPayout, parseWithdrawalAmount, resolveWithdrawalDisplayTerms, withSubmittedWithdrawalBreakdown } from '@/lib/withdrawal-flow';
 import { motionHaptic } from '@/lib/motion';
-import { createTransactionReceipt, type TransactionReceipt } from '@/lib/transaction-receipt';
+import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
 import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
 import { GlassLayers } from '@/components/GlassSurface';
 
@@ -153,10 +154,12 @@ export default function Withdraw() {
   const appPreferences = useAppPreferences();
   const colors = useColors();
   const queryClient = useQueryClient();
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyPageSize = 50;
   const dashboardQuery = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const walletQuery = useGetInvestorWallet({ query: { queryKey: ['investor-wallet'], enabled: Boolean(token), staleTime: 30_000, refetchOnMount: 'always' } });
   const profileQuery = useGetInvestorProfile({ query: { queryKey: ['investor-profile'], enabled: Boolean(token), refetchOnMount: 'always' } });
-  const historyQuery = useGetInvestorWithdrawals({}, { query: { queryKey: ['investor-withdrawals'], enabled: Boolean(token), refetchOnMount: 'always' } });
+  const historyQuery = useGetInvestorWithdrawals({ page: historyPage, per_page: historyPageSize }, { query: { queryKey: ['investor-withdrawals', historyPage, historyPageSize], enabled: Boolean(token), refetchOnMount: 'always' } });
   const create = useCreateInvestorWithdrawal();
   const sendOtp = useSendInvestorWithdrawalOtp();
   const dashboard = unwrap(dashboardQuery.data);
@@ -172,6 +175,7 @@ export default function Withdraw() {
   const pendingBalance = usdWalletReady ? readAmount(wallet, ['pending_balance']) : null;
   const savedBankDetails = useMemo(() => savedWithdrawalBank(profile), [profile]);
   const withdrawals = list(historyQuery.data);
+  const withdrawalPageInfo = serverPageInfo(historyQuery.data);
   const withdrawalTerms = resolveWithdrawalDisplayTerms({
     apiFee: usdWalletReady
       ? readAmount(dashboard, ['withdrawal_fee', 'transaction_fee', 'fee'])
@@ -227,7 +231,8 @@ export default function Withdraw() {
   const [confirmation, setConfirmation] = useState<Record<string, unknown> | null>(null);
   const [successFeedbackVisible, setSuccessFeedbackVisible] = useState(false);
   const [selectedWithdrawalId, setSelectedWithdrawalId] = useState('');
-  const [receiptPreview, setReceiptPreview] = useState<TransactionReceipt | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
   const withdrawalCurrency = 'USD';
   const maxPayout = maximumWithdrawalPayout(availableBalance, fee);
   const minimumPayoutForValidation = minimumWithdrawalAmount ?? withdrawalTerms.minimumWithdrawalUsd;
@@ -242,8 +247,16 @@ export default function Withdraw() {
   const historySelection = withdrawals.find(item => first(item, ['id', 'reference', 'withdraw_id']) === selectedWithdrawalId);
   const progressWithdrawal = confirmation ?? (historySelection ? record(historySelection) : null);
 
-  function viewReceipt(source: Record<string, unknown>) {
-    setReceiptPreview(createTransactionReceipt('withdrawal', source));
+  async function downloadReceipt(source: Record<string, unknown>) {
+    setReceiptError('');
+    setReceiptBusy(true);
+    try {
+      await saveTransactionReceipt(createTransactionReceipt('withdrawal', source));
+    } catch (err) {
+      setReceiptError(messageOf(err));
+    } finally {
+      setReceiptBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -725,11 +738,14 @@ export default function Withdraw() {
       <DetailRow label="Processing time" value={first(confirmation, ['estimated_processing_time'], processingTime || 'Not provided')} />
       <WithdrawalProgress withdrawal={confirmation} />
       {notice ? <Text style={{ color: colors.primary, lineHeight: 19, marginTop: 10 }}>{notice}</Text> : null}
+      {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 10 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 12 }}>
         <Action
-          title="View receipt"
-          icon="file-text"
-          onPress={() => viewReceipt(confirmation)}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
+          icon="download"
+          loading={receiptBusy}
+          disabled={receiptBusy}
+          onPress={() => void downloadReceipt(confirmation)}
         />
       </View>
       <View style={{ marginTop: 14 }}><Action title="Request another withdrawal" secondary onPress={() => {
@@ -782,6 +798,13 @@ export default function Withdraw() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination
+      pageInfo={withdrawalPageInfo}
+      loading={historyQuery.isFetching}
+      onPageChange={setHistoryPage}
+      label="withdrawals"
+      testID="withdrawal-history-pagination"
+    />
     {historySelection && stage !== 'submitted' ? <Card style={{ borderColor: colors.primary }}>
       <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '700' }}>Withdrawal record</Text>
       <DetailRow label="Server reference" value={first(historySelection, ['withdraw_id', 'reference'], 'Not provided')} />
@@ -805,11 +828,14 @@ export default function Withdraw() {
           ? 'Not provided'
           : money(readAmount(historySelection, ['total_debit']), first(historySelection, ['total_debit_currency', 'wallet_currency', 'currency']))}
       />
+      {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, marginTop: 8 }}>{receiptError}</Text> : null}
       <View style={{ marginTop: 10 }}>
         <Action
-          title="View receipt"
-          icon="file-text"
-          onPress={() => viewReceipt(record(historySelection))}
+          title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
+          icon="download"
+          loading={receiptBusy}
+          disabled={receiptBusy}
+          onPress={() => void downloadReceipt(record(historySelection))}
         />
       </View>
     </Card> : null}
@@ -830,6 +856,5 @@ export default function Withdraw() {
       onDismiss={() => setSuccessFeedbackVisible(false)}
       testID="withdraw-success-feedback"
     />
-    <TransactionReceiptPreview receipt={receiptPreview} onClose={() => setReceiptPreview(null)} />
   </Screen>;
 }

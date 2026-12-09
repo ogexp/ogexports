@@ -13,16 +13,6 @@ function withAlpha(hex: string, alpha: number) {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-function popupBlurTint(background: string): 'light' | 'dark' | 'default' {
-  const value = background.replace('#', '');
-  if (!/^[\da-f]{6}$/i.test(value)) return 'default';
-  const channels = [0, 2, 4].map(offset => Number.parseInt(value.slice(offset, offset + 2), 16) / 255);
-  const luminance = channels
-    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
-    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-  return luminance < 0.42 ? 'dark' : 'light';
-}
-
 export function GlassPopupSurface({
   children,
   style,
@@ -38,16 +28,11 @@ export function GlassPopupSurface({
   return <View
     testID={testID}
     accessibilityViewIsModal={accessibilityViewIsModal}
-    style={[{
-      overflow: 'hidden',
-      backgroundColor: 'transparent',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.glassBorder,
-    }, style]}
+    style={[{ overflow: 'hidden', backgroundColor: 'transparent' }, style]}
   >
     <BlurView
       intensity={42}
-      tint={popupBlurTint(colors.background)}
+      tint="default"
       blurMethod={Platform.OS === 'android' ? 'none' : undefined}
       style={StyleSheet.absoluteFill}
     />

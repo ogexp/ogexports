@@ -1,24 +1,89 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { LocalizedText as Text } from '@/components/LocalizedText';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Animated, Easing, FlatList, Image, Linking, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewInstance } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
+import { File as ExpoFile } from 'expo-file-system';
 import { useGetPublicInvestorAppSettings, getGetPublicInvestorAppSettingsQueryKey, useGetInvestorAdminConversation, useGetInvestorConversationMessages, useSendInvestorConversationMessage, useGetInvestorSupportTickets, useCreateInvestorSupportTicket } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { first, list, messageOf, record, unwrap } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
 import { GlassLayers } from '@/components/GlassSurface';
-import { GlassPopupSurface } from '@/components/GlassPopupSurface';
-import { hasBuyerAccount } from '@/lib/account-role';
-import { BuyerSupportChatExperience } from '@/components/BuyerSupportChatExperience';
-import { BuyerSupportOptions, buyerSupportModes, type BuyerSupportMode } from '@/components/BuyerSupportOptions';
-import { formatAppDate } from '@/lib/strings';
+import { uploadInvestorFile } from '@/lib/file-upload';
+import { shareInvestorFile } from '@/lib/file-download';
+import { validateInvestorUploadFileSize } from '@/lib/upload-rules';
 
-type SupportMode = 'options' | BuyerSupportMode;
+type SupportMode = 'help' | 'chat' | 'tickets';
+const supportSections: Array<{ value: SupportMode; label: string; description: string; icon: keyof typeof Feather.glyphMap }> = [
+  { value: 'chat', label: 'Live chat', description: 'Message our support team', icon: 'message-circle' },
+  { value: 'help', label: 'Help Center', description: 'Guides and account help', icon: 'help-circle' },
+  { value: 'tickets', label: 'Tickets', description: 'Requests and status updates', icon: 'file-text' },
+];
+type ChatAttachmentSource = string | ExpoFile;
+type PendingChatAttachment = {
+  id: string;
+  source: ChatAttachmentSource;
+  uri: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  uploadedPath?: string;
+};
+
+const MAX_CHAT_ATTACHMENTS = 10;
+const MAX_CHAT_IMAGE_BYTES = 8 * 1024 * 1024;
+const CHAT_ATTACHMENT_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+const CHAT_ATTACHMENT_MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+function chatAttachmentMimeType(name: string, reportedType: string | null | undefined): string {
+  const mimeType = (reportedType || '').toLowerCase().split(';')[0].trim();
+  if (CHAT_ATTACHMENT_MIME_TYPES.includes(mimeType as typeof CHAT_ATTACHMENT_MIME_TYPES[number])) return mimeType;
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension] ?? mimeType;
+}
+
+function chatAttachmentUrl(value: string, apiOrigin: string): string {
+  if (!value || !apiOrigin) return '';
+  try {
+    const configured = new URL(apiOrigin);
+    const basePath = `${apiOrigin.replace(/\/+$/, '')}/`;
+    const base = new URL(basePath, configured.origin);
+    const resolved = /^https?:\/\//i.test(value)
+      ? new URL(value)
+      : new URL(value.replace(/^\/+/, ''), base);
+    return resolved.origin === configured.origin ? resolved.href : '';
+  } catch {
+    return '';
+  }
+}
 
 const helpTopics = [
   {
@@ -56,33 +121,6 @@ const helpTopics = [
     description: 'Manage profile details, security, and account preferences.',
     icon: 'user',
     href: '/account/profile',
-  },
-] as const;
-
-const buyerHelpTopics = [
-  {
-    title: 'Products',
-    description: 'Browse the current OG Exports product catalogue.',
-    icon: 'package',
-    href: '/(buyer-tabs)/buyer-products',
-  },
-  {
-    title: 'Orders & quotes',
-    description: 'Review your order and quotation updates.',
-    icon: 'clipboard',
-    href: '/buyer-orders',
-  },
-  {
-    title: 'Cart',
-    description: 'Review products saved for your next order.',
-    icon: 'shopping-cart',
-    href: '/buyer-cart',
-  },
-  {
-    title: 'Buyer account',
-    description: 'View your buyer profile and account details.',
-    icon: 'user',
-    href: '/(buyer-tabs)/buyer-profile',
   },
 ] as const;
 
@@ -141,12 +179,17 @@ function chatTimestamp(value: string) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return formatAppDate(date, {
+  return date.toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function chatFileSize(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function TicketStatusProgress({ status }: { status: string }) {
@@ -168,35 +211,20 @@ function TicketStatusProgress({ status }: { status: string }) {
 }
 
 export default function Messages() {
-  const { user } = useAuth();
-  if (hasBuyerAccount(user)) {
-    return <Redirect href="/(buyer-tabs)/buyer-messages" />;
-  }
-  return <SupportMessages />;
-}
-
-export function SupportMessages({
-  buyerMode = false,
-  initialMode,
-  onBack,
-  onOpenChat,
-}: {
-  buyerMode?: boolean;
-  initialMode?: SupportMode;
-  onBack?: () => void;
-  onOpenChat?: () => void;
-}) {
   const params = useLocalSearchParams<{ mode?: string; subject?: string; body?: string }>();
-  const { token, user } = useAuth();
+  const { token, user, apiOrigin } = useAuth();
   const investorId = first(record(user), ['id'], '');
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const chatBottomClearance = !buyerMode && Platform.OS === 'android'
-    ? Math.max(70 + Math.max(insets.bottom - 4, 8) + 12 - insets.bottom, 0)
-    : 0;
-  const [mode, setMode] = useState<SupportMode>(buyerMode ? initialMode ?? 'chat' : 'help');
-  const [supportMenuOpen, setSupportMenuOpen] = useState(false);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [mode, setMode] = useState<SupportMode>('chat');
+  const [supportMenuVisible, setSupportMenuVisible] = useState(false);
+  const [supportMenuPosition, setSupportMenuPosition] = useState({ top: 0, left: 12, width: 320 });
   const [message, setMessage] = useState('');
+  const [selectedAttachments, setSelectedAttachments] = useState<PendingChatAttachment[]>([]);
+  const [pickingAttachments, setPickingAttachments] = useState(false);
+  const [sendingChat, setSendingChat] = useState(false);
+  const [chatAttachmentError, setChatAttachmentError] = useState('');
   const [subject, setSubject] = useState('');
   const [ticketBody, setTicketBody] = useState('');
   const [error, setError] = useState('');
@@ -204,25 +232,28 @@ export function SupportMessages({
   const [chatSentVisible, setChatSentVisible] = useState(false);
   const [chatSentCount, setChatSentCount] = useState(0);
   const [ticketFeedbackVisible, setTicketFeedbackVisible] = useState(false);
+  const [ticketPage, setTicketPage] = useState(1);
   const animatedChatMessageIds = useRef(new Set<string>());
+  const supportMenuAnchor = useRef<ViewInstance>(null);
 
   useEffect(() => {
-    if (params.mode !== 'tickets') return;
-    setMode('tickets');
-    if (typeof params.subject === 'string') setSubject(params.subject);
-    if (typeof params.body === 'string') setTicketBody(params.body);
+    if (params.mode === 'help' || params.mode === 'chat' || params.mode === 'tickets') {
+      setMode(params.mode);
+      setSupportMenuVisible(false);
+    }
+    if (params.mode === 'tickets') {
+      if (typeof params.subject === 'string') setSubject(params.subject);
+      if (typeof params.body === 'string') setTicketBody(params.body);
+    }
   }, [params.mode, params.subject, params.body]);
-
-  useEffect(() => {
-    if (buyerMode && params.mode !== 'tickets') setMode(initialMode ?? 'chat');
-  }, [buyerMode, initialMode, params.mode]);
 
   const settingsQuery = useGetPublicInvestorAppSettings({
     query: { queryKey: getGetPublicInvestorAppSettingsQueryKey(), staleTime: 300_000 },
   });
   const platformSettings = unwrap(settingsQuery.data);
-  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], 'support@ogexports.co');
-  const visibleHelpTopics = buyerMode ? buyerHelpTopics : helpTopics;
+  const contact = record(record(platformSettings.site).contact);
+  const supportEmail = first(platformSettings, ['support_email', 'supportEmail'], first(contact, ['email']));
+  const whatsappNumber = first(contact, ['whatsapp', 'whatsapp_phone']).replace(/\D/g, '');
 
   const conversationQuery = useGetInvestorAdminConversation({
     query: { queryKey: ['investor-admin-conversation'], enabled: !!token && mode === 'chat' },
@@ -243,12 +274,15 @@ export function SupportMessages({
     },
   });
   const send = useSendInvestorConversationMessage();
-  const ticketsQuery = useGetInvestorSupportTickets({
-    query: { queryKey: ['investor-support-tickets'], enabled: !!token && mode === 'tickets' },
+  const ticketPageSize = 50;
+  const ticketsQuery = useGetInvestorSupportTickets({ page: ticketPage, per_page: ticketPageSize }, {
+    query: { queryKey: ['investor-support-tickets', ticketPage, ticketPageSize], enabled: !!token && mode === 'tickets' },
   });
   const createTicket = useCreateInvestorSupportTicket();
   const messages = list(messagesQuery.data);
   const tickets = list(ticketsQuery.data);
+  const ticketPageInfo = serverPageInfo(ticketsQuery.data);
+  const currentSupportSection = supportSections.find(section => section.value === mode) ?? supportSections[0];
   const chatMessages = [...messages].sort((left, right) => {
     const leftTime = Date.parse(first(left, ['created_at', 'date'], ''));
     const rightTime = Date.parse(first(right, ['created_at', 'date'], ''));
@@ -261,18 +295,166 @@ export function SupportMessages({
     return () => clearTimeout(timeout);
   }, [chatSentVisible, chatSentCount]);
 
+  function toggleSupportMenu() {
+    if (supportMenuVisible) {
+      setSupportMenuVisible(false);
+      return;
+    }
+    supportMenuAnchor.current?.measureInWindow((x, y, anchorWidth, anchorHeight) => {
+      const menuWidth = Math.max(180, Math.min(320, windowWidth - 24));
+      const preferredLeft = x + Math.max(0, anchorWidth - menuWidth);
+      const left = Math.max(12, Math.min(preferredLeft, windowWidth - menuWidth - 12));
+      const top = Math.max(12, Math.min(y + anchorHeight + 7, windowHeight - 150));
+      setSupportMenuPosition({ top, left: Math.max(12, left), width: menuWidth });
+      setSupportMenuVisible(true);
+    });
+  }
+
+  function selectSupportSection(nextMode: SupportMode) {
+    motionHaptic('micro');
+    setMode(nextMode);
+    setSupportMenuVisible(false);
+    setError('');
+    setNotice('');
+  }
+
+  async function pickChatAttachments() {
+    if (pickingAttachments || sendingChat) return;
+    setChatAttachmentError('');
+    const slots = MAX_CHAT_ATTACHMENTS - selectedAttachments.length;
+    if (slots <= 0) {
+      setChatAttachmentError(`You can attach up to ${MAX_CHAT_ATTACHMENTS} files to a message.`);
+      return;
+    }
+
+    setPickingAttachments(true);
+    try {
+      let picked: Array<{ source: ChatAttachmentSource; uri: string; name: string; mimeType: string; size: number }>;
+      if (Platform.OS === 'web') {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: [...CHAT_ATTACHMENT_MIME_TYPES],
+          multiple: true,
+          copyToCacheDirectory: true,
+        });
+        if (result.canceled) return;
+        picked = result.assets.map(asset => ({
+          source: asset.uri,
+          uri: asset.uri,
+          name: asset.name,
+          mimeType: chatAttachmentMimeType(asset.name, asset.mimeType),
+          size: asset.size ?? 0,
+        }));
+      } else {
+        const result = await ExpoFile.pickFileAsync({
+          multipleFiles: true,
+          mimeTypes: [...CHAT_ATTACHMENT_MIME_TYPES],
+        });
+        if (result.canceled) return;
+        picked = result.result.map(file => ({
+          source: file,
+          uri: file.uri,
+          name: file.name,
+          mimeType: chatAttachmentMimeType(file.name, file.type),
+          size: file.size,
+        }));
+      }
+
+      const accepted: PendingChatAttachment[] = [];
+      const rejected: string[] = [];
+      const remainingSlots = slots;
+      for (const item of picked.slice(0, remainingSlots)) {
+        if (!CHAT_ATTACHMENT_MIME_TYPES.includes(item.mimeType as typeof CHAT_ATTACHMENT_MIME_TYPES[number])) {
+          rejected.push(`${item.name}: unsupported file type`);
+          continue;
+        }
+        try {
+          validateInvestorUploadFileSize(item.size);
+          if (item.mimeType.startsWith('image/') && item.size > MAX_CHAT_IMAGE_BYTES) {
+            throw new Error('Images must be 8 MB or smaller.');
+          }
+          accepted.push({
+            ...item,
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${accepted.length}`,
+          });
+        } catch (fileError) {
+          rejected.push(`${item.name}: ${messageOf(fileError)}`);
+        }
+      }
+      const trimmed = picked.length > remainingSlots;
+      setSelectedAttachments(current => [...current, ...accepted]);
+      if (rejected.length > 0) {
+        setChatAttachmentError(rejected[0]);
+      } else if (trimmed) {
+        setChatAttachmentError(`Only ${MAX_CHAT_ATTACHMENTS} files can be queued at once.`);
+      }
+    } catch (err) {
+      setChatAttachmentError(messageOf(err));
+    } finally {
+      setPickingAttachments(false);
+    }
+  }
+
+  function removeChatAttachment(id: string) {
+    setSelectedAttachments(current => current.filter(item => item.id !== id));
+    setChatAttachmentError('');
+  }
+
   async function sendMessage() {
     setError('');
     setNotice('');
-    if (!conversationId || !message.trim()) return;
+    setChatAttachmentError('');
+    const body = message.trim();
+    const attachmentsToSend = [...selectedAttachments];
+    if (!conversationId || (!body && attachmentsToSend.length === 0) || sendingChat) return;
+    setSendingChat(true);
     try {
-      await send.mutateAsync({ conversation: conversationId, data: { body: message.trim() } });
+      for (const attachment of attachmentsToSend) {
+        const path = attachment.uploadedPath || await uploadInvestorFile(
+          attachment.source,
+          attachment.name,
+          attachment.mimeType,
+          'messages',
+          apiOrigin,
+        );
+        if (!attachment.uploadedPath) {
+          setSelectedAttachments(current => current.map(item => item.id === attachment.id ? { ...item, uploadedPath: path } : item));
+        }
+        await send.mutateAsync({
+          conversation: conversationId,
+          data: {
+            body: '',
+            attachment_path: path,
+            attachment_name: attachment.name,
+            attachment_mime: attachment.mimeType,
+          },
+        });
+        setSelectedAttachments(current => current.filter(item => item.id !== attachment.id));
+      }
+      if (body) {
+        await send.mutateAsync({ conversation: conversationId, data: { body } });
+        setMessage('');
+      }
       motionHaptic('success');
-      setMessage('');
       setChatSentCount(count => count + 1);
       setChatSentVisible(true);
       void messagesQuery.refetch();
     } catch (err) { motionHaptic('error'); setError(messageOf(err)); }
+    finally { setSendingChat(false); }
+  }
+
+  async function openChatAttachment(item: Record<string, unknown>) {
+    setChatAttachmentError('');
+    try {
+      const rawUrl = first(item, ['attachment_url', 'attachment_path']);
+      const url = chatAttachmentUrl(rawUrl, apiOrigin);
+      if (!url) throw new Error('This file is not available from the OG Exports server.');
+      const name = first(item, ['attachment_name'], 'support-attachment');
+      const mimeType = first(item, ['attachment_mime'], 'application/octet-stream');
+      const extension = name.includes('.') ? name.split('.').pop() ?? 'bin' : 'bin';
+      await shareInvestorFile(url, name, apiOrigin, mimeType, extension);
+    } catch (err) {
+      setChatAttachmentError(messageOf(err));
+    }
   }
 
   async function openTicket() {
@@ -295,134 +477,139 @@ export function SupportMessages({
 
   async function emailSupport() {
     setError('');
+    if (!supportEmail) {
+      setError('The published support email is not available right now. Create a support ticket instead.');
+      return;
+    }
     try {
       await Linking.openURL(`mailto:${supportEmail}`);
     } catch {
-      setError(`Could not open an email app. Contact support at ${supportEmail}, or create a ticket.`);
+      setError(`Could not open an email app for ${supportEmail}. Create a support ticket instead.`);
     }
   }
 
   async function whatsappSupport() {
     setError('');
-    try {
-      await Linking.openURL('https://wa.me/923032569000');
-    } catch {
-      setError('Could not open WhatsApp. Contact support at +92 303 2569000, or create a ticket.');
-    }
-  }
-
-  function selectSupportMode(nextMode: SupportMode) {
-    motionHaptic('micro');
-    if (buyerMode && nextMode === 'chat' && onOpenChat) {
-      setSupportMenuOpen(false);
-      onOpenChat();
+    if (whatsappNumber.length < 7 || whatsappNumber.length > 15) {
+      setError('The published WhatsApp contact is not available right now. Create a support ticket instead.');
       return;
     }
-    setMode(nextMode);
-    setError('');
-    setNotice('');
-    setSupportMenuOpen(false);
+    try {
+      await Linking.openURL(`https://wa.me/${whatsappNumber}`);
+    } catch {
+      setError('Could not open WhatsApp. Create a support ticket instead.');
+    }
   }
 
-  return <Screen
-    title={buyerMode ? 'Buyer support' : 'Support'}
-    subtitle="Help Center, live chat, and support tickets"
-    scrollable={mode !== 'chat'}
-    hideHeader={buyerMode}
-    edgeToEdgeContent={buyerMode && mode === 'chat'}
-    safeAreaTop={buyerMode && mode === 'chat'}
-  >
-    {buyerMode ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, marginHorizontal: mode === 'chat' ? 20 : 0 }}>
-      {onBack ? <Pressable
-        testID="buyer-support-back"
+  const supportMenuButton = (
+    <View
+      ref={supportMenuAnchor}
+      collapsable={false}
+      style={{ zIndex: 20, elevation: 8 }}
+    >
+      <Pressable
+        testID="support-section-menu-trigger"
         accessibilityRole="button"
-        accessibilityLabel="Back to previous page"
-        onPress={onBack}
-        hitSlop={8}
+        accessibilityLabel={`Open support sections. Current section: ${currentSupportSection.label}`}
+        accessibilityState={{ expanded: supportMenuVisible }}
+        onPress={toggleSupportMenu}
         style={({ pressed }) => ({
-          width: 42,
-          height: 42,
+          width: 52,
+          height: 52,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.secondary,
-          opacity: pressed ? 0.72 : 1,
+          backgroundColor: 'transparent',
+          opacity: pressed ? 0.82 : 1,
         })}
       >
-        <Feather name="arrow-left" size={18} color={colors.primary} />
-      </Pressable> : null}
+        <Feather name="more-vertical" size={20} color={colors.primary} />
+      </Pressable>
+    </View>
+  );
+
+  return <>
+    <Stack.Screen options={{ headerRight: () => supportMenuButton }} />
+    <Screen
+      title={mode === 'chat' ? '' : mode === 'help' ? 'Help Center' : 'Tickets'}
+      subtitle={mode === 'chat' ? undefined : mode === 'help' ? 'Help for your investor account' : 'Track your support requests'}
+      showHeader={mode !== 'chat'}
+      scrollable={mode !== 'chat'}
+    >
+    <Modal
+      visible={supportMenuVisible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent={Platform.OS === 'android'}
+      onRequestClose={() => setSupportMenuVisible(false)}
+    >
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: '700' }}>Buyer support</Text>
-        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 2 }}>
-          {mode === 'options'
-            ? 'Help Center, live chat, and support tickets'
-            : mode === 'chat'
-              ? 'Messages with OG Exports support'
-              : mode === 'help'
-                ? 'Help Center'
-                : 'Support tickets'}
-        </Text>
-      </View>
-      {mode !== 'options' ? <Pressable
-        testID="buyer-support-mode-menu"
-        accessibilityRole="button"
-        accessibilityLabel="More support options"
-        accessibilityState={{ expanded: supportMenuOpen }}
-        onPress={() => setSupportMenuOpen(true)}
-        hitSlop={8}
-        style={({ pressed }) => ({
-          width: 42,
-          height: 42,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
-          backgroundColor: colors.glassFill,
-          opacity: pressed ? 0.74 : 1,
-        })}
-      >
-        <Feather name="more-vertical" size={19} color={colors.primary} />
-      </Pressable> : null}
-    </View> : null}
-    {!buyerMode ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
-      {([
-        ['help', 'Help Center'],
-        ['chat', 'Live chat'],
-        ['tickets', 'Tickets'],
-      ] as const).map(([value, label]) => (
         <Pressable
-          key={value}
-          testID={`support-tab-${value}`}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: mode === value }}
-          onPress={() => selectSupportMode(value)}
-          style={{ flex: 1, alignItems: 'center', borderRadius: 18, paddingHorizontal: 8, paddingVertical: 10, backgroundColor: mode === value ? colors.primary : colors.secondary }}
+          testID="support-section-menu-dismiss"
+          accessibilityRole="button"
+          accessibilityLabel="Close support sections"
+          onPress={() => setSupportMenuVisible(false)}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.glassShadow }}
+        />
+        <Card
+          testID="support-section-menu-popup"
+          style={{
+            position: 'absolute',
+            top: supportMenuPosition.top,
+            left: supportMenuPosition.left,
+            width: supportMenuPosition.width,
+            padding: 6,
+            marginBottom: 0,
+            elevation: 16,
+          }}
         >
-          <Text style={{ color: mode === value ? colors.primaryForeground : colors.foreground, fontWeight: '700', fontSize: 11 }}>{label}</Text>
-        </Pressable>
-      ))}
-    </View> : null}
+          <Text style={{ color: colors.mutedForeground, fontSize: 9, fontWeight: '700', letterSpacing: 1.2, paddingHorizontal: 11, paddingTop: 8, paddingBottom: 8 }}>
+            OG EXPORTS · SUPPORT
+          </Text>
+          {supportSections.map(section => {
+            const selected = section.value === mode;
+            return (
+              <Pressable
+                key={section.value}
+                testID={`support-section-option-${section.value}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => selectSupportSection(section.value)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  minHeight: 58,
+                  paddingHorizontal: 10,
+                  borderRadius: 13,
+                  backgroundColor: selected || pressed ? colors.lightGreen : 'transparent',
+                })}
+              >
+                <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.glassFill, alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name={section.icon} size={17} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700' }}>{section.label}</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 10, lineHeight: 14, marginTop: 2 }}>{section.description}</Text>
+                </View>
+                <Feather name={selected ? 'check' : 'chevron-right'} size={17} color={selected ? colors.primary : colors.mutedForeground} />
+              </Pressable>
+            );
+          })}
+        </Card>
+      </View>
+    </Modal>
 
     {error ? <ErrorState message={error} /> : null}
     {notice ? <Card><Text style={{ color: colors.primary, lineHeight: 20 }}>{notice}</Text></Card> : null}
-
-    {mode === 'options' ? <>
-      <BuyerSupportOptions onSelect={selectSupportMode} />
-    </> : null}
 
     {mode === 'help' ? <>
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: '700', fontSize: 15 }}>How can we help?</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5 }}>
-          {buyerMode
-            ? 'Choose a topic to return to the right area of your buyer account.'
-            : 'Choose a topic to open the related area in your investor account.'}
+          Choose a topic to open the related area in your investor account.
         </Text>
       </Card>
-      {visibleHelpTopics.map(topic => (
+      {helpTopics.map(topic => (
         <Pressable
           key={topic.title}
           testID={`support-topic-${topic.title.toLowerCase().replace(/\s+/g, '-')}`}
@@ -457,106 +644,183 @@ export function SupportMessages({
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>Prefer email?</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
-          {supportEmail}
-          {settingsQuery.isError ? ' · Showing the published default support address.' : ''}
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : supportEmail || 'No support email is published right now.'}
         </Text>
-        <Action title="Email support" icon="mail" onPress={() => void emailSupport()} />
+        <Action title="Email support" icon="mail" disabled={!supportEmail || settingsQuery.isLoading} onPress={() => void emailSupport()} />
       </Card>
       <Section title="WhatsApp support" />
       <Card testID="support-whatsapp-card">
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>Chat with OG Exports Support</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 12 }}>
-          +92 303 2569000
+          {settingsQuery.isLoading
+            ? 'Loading the published support contact…'
+            : settingsQuery.isError
+              ? 'The published support contact could not be loaded.'
+              : whatsappNumber
+                ? `+${whatsappNumber}`
+                : 'No WhatsApp contact is published right now.'}
         </Text>
         <Action
           title="Open WhatsApp"
           icon="message-circle"
           testID="support-whatsapp-button"
+          disabled={settingsQuery.isLoading || settingsQuery.isError || !whatsappNumber}
           onPress={() => void whatsappSupport()}
         />
       </Card>
     </> : null}
 
     {mode === 'chat' ? <>
-      <KeyboardAvoidingView
-        style={{ flex: 1, paddingBottom: chatBottomClearance }}
-        behavior="padding"
-        keyboardVerticalOffset={0}
-        automaticOffset
-        enabled={!buyerMode}
-      >
-        {buyerMode ? <>
-          {conversationQuery.isLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Opening your support conversation…</Text></Card> : null}
-          {conversationQuery.isError ? <ErrorState message="Your support conversation could not be opened." error={conversationQuery.error} onRetry={() => void conversationQuery.refetch()} /> : null}
-          {!conversationQuery.isLoading && !conversationQuery.isError && !conversationId ? <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." /> : null}
-          {conversationId ? <View style={{ flex: 1 }}>
-            <BuyerSupportChatExperience
-              conversationId={conversationId}
-              savedBuyerLanguage={first(conversation, ['buyer_language'], '')}
-              messages={messages}
-              loading={messagesQuery.isLoading}
-              error={messagesQuery.isError ? 'Messages could not be loaded.' : null}
-              onRetry={() => void messagesQuery.refetch()}
-              onSent={() => void messagesQuery.refetch()}
-            />
-          </View> : null}
-        </> : <>
-        <Card>
-          <Text style={{ color: colors.foreground, fontWeight: '700' }}>Investor support conversation</Text>
-          <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 4 }}>
-            Replies refresh automatically while this screen is open.
-          </Text>
-        </Card>
+      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior="padding" keyboardVerticalOffset={0} automaticOffset>
         {conversationQuery.isLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Opening your support conversation…</Text></Card> : null}
         {conversationQuery.isError ? <ErrorState message="Your support conversation could not be opened." error={conversationQuery.error} onRetry={() => void conversationQuery.refetch()} /> : null}
         {!conversationQuery.isLoading && !conversationQuery.isError && !conversationId ? <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." /> : null}
         {messagesQuery.isError ? <ErrorState message="Messages could not be loaded." error={messagesQuery.error} onRetry={() => void messagesQuery.refetch()} /> : null}
-        {conversationId ? <FlatList
-          testID="support-chat-messages"
-          data={chatMessages}
-          inverted={chatMessages.length > 0}
-          keyExtractor={(item, index) => first(item, ['id'], String(index))}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, paddingVertical: 6 }}
-          ListEmptyComponent={
-            messagesQuery.isLoading
-              ? <Card><Text style={{ color: colors.mutedForeground }}>Loading messages…</Text></Card>
-              : messagesQuery.isError
-                ? undefined
-                : <EmptyState title="Start a conversation" body={`Send a message to ${buyerMode ? 'buyer' : 'investor'} support. Replies will appear here.`} />
-          }
-          renderItem={({ item, index }) => {
-            const sender = record(item.sender);
-            const senderId = first(item, ['sender_id'], first(sender, ['id'], ''));
-            const senderRole = first(sender, ['role', 'type'], first(item, ['sender_type', 'role'], ''));
-            const own = (investorId !== '' && senderId === investorId) || /investor|user/i.test(senderRole);
-            const messageId = first(item, ['id'], first(item, ['created_at', 'date'], String(index)));
-            const createdAt = first(item, ['created_at', 'date'], '');
-            return <ChatBubbleReveal key={messageId} id={messageId} seenIds={animatedChatMessageIds}>
-              <Card style={{ backgroundColor: own ? colors.secondary : colors.card, alignSelf: own ? 'flex-end' : 'flex-start', width: '88%', borderRadius: 18 }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700', marginBottom: 5 }}>
-                {own ? 'You' : 'OG Exports Support'}
-              </Text>
-              <Text style={{ color: colors.foreground, lineHeight: 20 }}>{first(item, ['message', 'body', 'content'], '')}</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 7 }}>{chatTimestamp(createdAt)}</Text>
-              </Card>
-            </ChatBubbleReveal>;
-          }}
-        /> : null}
-        {conversationId ? <View style={{ paddingBottom: insets.bottom }}>
+        {conversationId ? <View style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: 18, backgroundColor: colors.lightGreen }}>
+          <FlatList
+            testID="support-chat-messages"
+            data={chatMessages}
+            inverted={chatMessages.length > 0}
+            keyExtractor={(item, index) => first(item, ['id'], String(index))}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, gap: 8, paddingHorizontal: 10, paddingVertical: 10 }}
+            ListEmptyComponent={
+              messagesQuery.isLoading
+                ? <Card><Text style={{ color: colors.mutedForeground }}>Loading messages…</Text></Card>
+                : messagesQuery.isError
+                  ? undefined
+                  : <EmptyState title="Start a conversation" body="Send a message to investor support. Replies will appear here." />
+            }
+            renderItem={({ item, index }) => {
+              const sender = record(item.sender);
+              const senderId = first(item, ['sender_id'], first(sender, ['id'], ''));
+              const senderRole = first(sender, ['role', 'type'], first(item, ['sender_type', 'role'], ''));
+              const own = (investorId !== '' && senderId === investorId) || /investor|user/i.test(senderRole);
+              const messageId = first(item, ['id'], first(item, ['created_at', 'date'], String(index)));
+              const createdAt = first(item, ['created_at', 'date'], '');
+              const body = first(item, ['message', 'body', 'content'], '');
+              const attachmentPath = first(item, ['attachment_url', 'attachment_path']);
+              const attachmentName = first(item, ['attachment_name'], 'Support attachment');
+              const attachmentMime = first(item, ['attachment_mime']);
+              const attachmentUrl = chatAttachmentUrl(attachmentPath, apiOrigin);
+              const isImage = attachmentMime.toLowerCase().startsWith('image/');
+              return <ChatBubbleReveal key={messageId} id={messageId} seenIds={animatedChatMessageIds}>
+                <Card style={{
+                  backgroundColor: own ? colors.secondary : colors.card,
+                  alignSelf: own ? 'flex-end' : 'flex-start',
+                  width: '88%',
+                  borderRadius: own ? 18 : 18,
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                }}>
+                  <Text style={{ color: own ? colors.mutedForeground : colors.primary, fontSize: 10, fontWeight: '700', marginBottom: 5 }}>
+                    {own ? 'You' : 'OG Exports Support'}
+                  </Text>
+                  {body ? <Text style={{ color: colors.foreground, fontSize: 13, lineHeight: 19 }}>{body}</Text> : null}
+                  {attachmentPath ? <Pressable
+                    testID={`support-chat-attachment-${messageId}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open attachment: ${attachmentName}`}
+                    onPress={() => void openChatAttachment(item)}
+                    style={{ marginTop: body ? 9 : 2, overflow: 'hidden', borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}
+                  >
+                    {isImage && attachmentUrl
+                      ? <Image source={{ uri: attachmentUrl }} accessibilityLabel={attachmentName} resizeMode="cover" style={{ width: '100%', height: 142 }} />
+                      : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11 }}>
+                        <Feather name="file-text" size={20} color={colors.primary} />
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 11, fontWeight: '700' }}>{attachmentName}</Text>
+                          <Text style={{ color: colors.mutedForeground, fontSize: 9, marginTop: 2 }}>{attachmentMime || 'File attachment'}</Text>
+                        </View>
+                        <Feather name="download" size={15} color={colors.primary} />
+                      </View>}
+                  </Pressable> : null}
+                  <Text style={{ color: colors.mutedForeground, fontSize: 9, marginTop: 7, textAlign: 'right' }}>{chatTimestamp(createdAt)}</Text>
+                </Card>
+              </ChatBubbleReveal>;
+            }}
+          />
+        </View> : null}
+        {conversationId ? <View style={{ paddingTop: 9, paddingBottom: insets.bottom + 6 }}>
           {chatSentVisible ? <MotionReveal key={chatSentCount}>
-            <View accessibilityLiveRegion="polite" testID="chat-message-sent" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginBottom: 7, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.lightGreen }}>
+            <View accessibilityLiveRegion="polite" testID="chat-message-sent" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginBottom: 7, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: colors.lightGreen }}>
               <Feather name="check" size={13} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Sent to support</Text>
+              <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '700' }}>Sent to support</Text>
             </View>
           </MotionReveal> : null}
-          <Card style={{ marginBottom: 0 }}>
-            <Field label="Message" value={message} onChangeText={setMessage} placeholder={`Write to ${buyerMode ? 'buyer' : 'investor'} support…`} multiline />
-            <Action title="Send message" icon="send" loading={send.isPending} disabled={!message.trim()} onPress={() => void sendMessage()} />
-          </Card>
+          {selectedAttachments.length > 0 ? <View testID="support-chat-selected-files" style={{ marginBottom: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 2, paddingBottom: 6 }}>
+              <Text style={{ color: colors.foreground, fontSize: 10, fontWeight: '700' }}>Selected files</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 9 }}>{selectedAttachments.length}/{MAX_CHAT_ATTACHMENTS}</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+              {selectedAttachments.map(item => <View key={item.id} style={{ width: 148, height: 112, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card }}>
+                {item.mimeType.startsWith('image/')
+                  ? <Image source={{ uri: item.uri }} accessibilityLabel={item.name} resizeMode="cover" style={{ width: '100%', height: 64 }} />
+                  : <View style={{ height: 64, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.secondary }}>
+                    <Feather name="file-text" size={24} color={colors.primary} />
+                  </View>}
+                <View style={{ paddingHorizontal: 9, paddingVertical: 5, paddingRight: 31 }}>
+                  <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 9, fontWeight: '700' }}>{item.name}</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 8, marginTop: 2 }}>{chatFileSize(item.size)}</Text>
+                </View>
+                <Pressable
+                  testID={`support-chat-remove-attachment-${item.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.name}`}
+                  disabled={sendingChat}
+                  onPress={() => removeChatAttachment(item.id)}
+                  style={{ position: 'absolute', right: 5, bottom: 6, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', opacity: sendingChat ? 0.45 : 1 }}
+                >
+                  <Feather name="x" size={15} color={colors.mutedForeground} />
+                </Pressable>
+              </View>)}
+            </ScrollView>
+          </View> : null}
+          {chatAttachmentError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 10, lineHeight: 15, marginBottom: 6 }}>{chatAttachmentError}</Text> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+            <Pressable
+              testID="support-chat-attach"
+              accessibilityRole="button"
+              accessibilityLabel="Attach image or document"
+              accessibilityState={{ disabled: pickingAttachments || sendingChat }}
+              disabled={pickingAttachments || sendingChat}
+              onPress={() => void pickChatAttachments()}
+              style={{ width: 35, height: 38, alignItems: 'center', justifyContent: 'center', opacity: pickingAttachments || sendingChat ? 0.5 : 1 }}
+            >
+              {pickingAttachments ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="paperclip" size={18} color={colors.primary} />}
+            </Pressable>
+            <TextInput
+              testID="support-chat-message-input"
+              accessibilityLabel="Write a message to support"
+              value={message}
+              onChangeText={setMessage}
+              placeholder="Write a message to support…"
+              placeholderTextColor={colors.mutedForeground}
+              maxLength={5000}
+              multiline
+              editable={!sendingChat}
+              style={{ flex: 1, minHeight: 38, maxHeight: 88, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: colors.background, color: colors.foreground, fontSize: 12, lineHeight: 17, outlineWidth: 0 }}
+            />
+            <Pressable
+              testID="support-chat-send"
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              accessibilityState={{ disabled: (!message.trim() && selectedAttachments.length === 0) || pickingAttachments || sendingChat, busy: sendingChat }}
+              disabled={(!message.trim() && selectedAttachments.length === 0) || pickingAttachments || sendingChat}
+              onPress={() => void sendMessage()}
+              style={({ pressed }) => ({ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.primary, opacity: sendingChat ? 0.65 : pressed ? 0.88 : 1 })}
+            >
+              {sendingChat ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Feather name="send" size={13} color={colors.primaryForeground} />}
+              <Text style={{ color: colors.primaryForeground, fontSize: 10, fontWeight: '700' }}>Send</Text>
+            </Pressable>
+          </View>
         </View> : null}
-        </>}
       </KeyboardAvoidingView>
     </> : null}
 
@@ -588,6 +852,13 @@ export function SupportMessages({
         </Card>
         </MotionReveal>;
       })}
+      <ServerPagination
+        pageInfo={ticketPageInfo}
+        loading={ticketsQuery.isFetching}
+        onPageChange={setTicketPage}
+        label="tickets"
+        testID="support-tickets-pagination"
+      />
     </> : null}
 
     <SuccessFeedback
@@ -597,101 +868,6 @@ export function SupportMessages({
       onDismiss={() => setTicketFeedbackVisible(false)}
       testID="support-ticket-success-feedback"
     />
-    {buyerMode ? (
-      <Modal
-        visible={supportMenuOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setSupportMenuOpen(false)}
-      >
-        <View style={StyleSheet.absoluteFill}>
-          <Pressable
-            testID="buyer-support-menu-backdrop"
-            accessibilityRole="button"
-            accessibilityLabel="Close support options"
-            onPress={() => setSupportMenuOpen(false)}
-            style={[StyleSheet.absoluteFill, styles.supportMenuBackdrop]}
-          />
-          <View
-            testID="buyer-support-mode-popover"
-            accessibilityRole="menu"
-            style={[
-              styles.supportPopover,
-              {
-                top: insets.top + 60,
-                shadowColor: colors.shadowColor,
-              },
-            ]}
-          >
-            <GlassPopupSurface
-              accessibilityViewIsModal
-              style={[styles.supportPopoverSurface, { borderColor: colors.glassBorder }]}
-            >
-              <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, paddingHorizontal: 9, paddingTop: 4, paddingBottom: 8 }}>
-                OG EXPORTS · SUPPORT
-              </Text>
-              {buyerSupportModes.map(({ value, label, description, icon }) => {
-                const active = mode === value;
-                return (
-                  <Pressable
-                    key={value}
-                    testID={`support-tab-${value}`}
-                    accessibilityRole="menuitem"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => selectSupportMode(value)}
-                    style={({ pressed }) => [
-                      styles.supportMenuItem,
-                      {
-                        backgroundColor: active ? colors.lightGreen : 'transparent',
-                        opacity: pressed ? 0.74 : 1,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.supportMenuIcon, { backgroundColor: active ? colors.card : colors.secondary }]}>
-                      <Feather name={icon} size={16} color={colors.primary} />
-                    </View>
-                    <View style={styles.supportMenuCopy}>
-                      <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700' }}>{label}</Text>
-                      <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 2 }}>{description}</Text>
-                    </View>
-                    {active ? <Feather name="check" size={16} color={colors.primary} /> : null}
-                  </Pressable>
-                );
-              })}
-            </GlassPopupSurface>
-          </View>
-        </View>
-      </Modal>
-    ) : null}
-  </Screen>;
+    </Screen>
+  </>;
 }
-
-const styles = StyleSheet.create({
-  supportMenuBackdrop: { backgroundColor: 'rgba(8, 22, 19, 0.12)' },
-  supportPopover: {
-    position: 'absolute',
-    right: 14,
-    width: 276,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.17,
-    shadowRadius: 22,
-    elevation: 14,
-  },
-  supportPopoverSurface: {
-    padding: 9,
-    borderRadius: 21,
-    borderWidth: 1,
-  },
-  supportMenuItem: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 15,
-  },
-  supportMenuIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  supportMenuCopy: { flex: 1, minWidth: 0 },
-});

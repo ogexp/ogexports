@@ -4,6 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const text = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
 const source = ts.createSourceFile('home.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const elements = [];
 function visit(node) {
@@ -68,7 +69,7 @@ test('the scrolling background extends behind the rounded hero corner cutouts', 
 test('hero, quick actions and controls all move with the page', () => {
   const scroll = byId('home-scroll-content');
   for (const id of ['home-scrolling-hero', 'home-balance-card', 'home-quick-actions-layer', 'home-quick-actions',
-    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-settings']) {
+    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-support']) {
     const node = byId(id);
     assert.ok(ancestors(node).includes(scroll), `${id} lives inside the scroll content`);
   }
@@ -81,6 +82,10 @@ test('hero, quick actions and controls all move with the page', () => {
   for (const route of ['/wallet/deposit', '/(tabs)/opportunities', '/wallet/withdraw', '/(tabs)/portfolio']) {
     assert.ok(text.includes(`router.push('${route}')`), `${route} remains a quick-action destination`);
   }
+  assert.match(text, /testID="home-support"[^>]*accessibilityLabel="Open support"/);
+  assert.match(text, /onPress=\{\(\) => router\.push\('\/account\/messages'\)\}/);
+  assert.match(text, /Feather name="headphones"/);
+  assert.doesNotMatch(text, /testID="home-settings"/);
 });
 
 test('refresh and bottom clearance remain on the shared scroll plane', () => {
@@ -101,4 +106,17 @@ test('refresh and bottom clearance remain on the shared scroll plane', () => {
   assert.match(text, /onTouchStart=\{tabBarBehavior\.onTouchStart\}/);
   assert.match(text, /onTouchEnd=\{tabBarBehavior\.onTouchEnd\}/);
   assert.match(body, /onScrollBeginDrag=\{tabBarBehavior\.onScrollBeginDrag\}/);
+});
+
+test('home hero extends behind the status bar with a readable light icon style', () => {
+  assert.match(rootLayout, /segments\[0\] === '\(tabs\)' && !segments\[1\].*pathname === '\/'/);
+  assert.match(rootLayout, /useLightStatusBar = isHomeRoute \|\| isDarkStatusBar/);
+  assert.match(rootLayout, /contentStyle: \{ backgroundColor: colors\.background/);
+  assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.background \}\}/);
+  assert.match(text, /const topSystemInset = Platform\.OS === 'android'/);
+  assert.match(text, /Math\.max\(insets\.top, StatusBar\.currentHeight \?\? 0\)/);
+  assert.match(text, /const heroTopPadding = Platform\.OS === 'web' \? 79 : topSystemInset \+ \(Platform\.OS === 'ios' \? 10 : 36\)/);
+  assert.match(text, /: topSystemInset;/);
+  assert.match(text, /const homeTopBleed = Platform\.OS === 'web' \? 0 : topSystemInset/);
+  assert.match(text, /marginTop: -homeTopBleed/);
 });

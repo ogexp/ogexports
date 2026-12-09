@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Easing,
   Modal,
   PanResponder,
   Platform,
@@ -41,75 +40,30 @@ function actionFeedback() {
   motionHaptic('action');
 }
 
-export function Screen({ title, subtitle, children, action, headerLeading, overlay, scrollable = true, refreshable = false, hideHeader = false, edgeToEdgeContent = false, edgeToEdgeTop = false, safeAreaTop = false }: {
+export function Screen({ title, subtitle, children, action, showHeader = true, scrollable = true, refreshable = false }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
-  headerLeading?: React.ReactNode;
-  overlay?: React.ReactNode;
+  showHeader?: boolean;
   scrollable?: boolean;
   refreshable?: boolean;
-  hideHeader?: boolean;
-  edgeToEdgeContent?: boolean;
-  edgeToEdgeTop?: boolean;
-  safeAreaTop?: boolean;
 }) {
   const colors = useColors();
   const tabBarBehavior = useTabBarBehavior();
   const insets = useSafeAreaInsets();
   const segments = useSegments();
-  const isHeaderlessTabRoute = segments[0] === '(tabs)' || segments[0] === '(buyer-tabs)';
-  const { reduceMotion } = useMotion();
+  const isHeaderlessTabRoute = segments[0] === '(tabs)';
   const [screenFocused, setScreenFocused] = React.useState(false);
-  const pageTransition = React.useRef(new Animated.Value(1)).current;
   useFocusEffect(React.useCallback(() => {
     setScreenFocused(true);
-    if (reduceMotion || !isHeaderlessTabRoute) {
-      pageTransition.setValue(1);
-      return () => setScreenFocused(false);
-    }
-    pageTransition.setValue(0);
-    const transition = Animated.timing(pageTransition, {
-      toValue: 1,
-      duration: MOTION.page,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-      isInteraction: false,
-    });
-    transition.start();
-    return () => {
-      transition.stop();
-      pageTransition.setValue(0);
-      setScreenFocused(false);
-    };
-  }, [isHeaderlessTabRoute, pageTransition, reduceMotion]));
-  const pageTransitionStyle = {
-    opacity: pageTransition,
-    transform: [
-      {
-        translateX: pageTransition.interpolate({
-          inputRange: [0, 1],
-          outputRange: [18, 0],
-        }),
-      },
-      {
-        scale: pageTransition.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.97, 1],
-        }),
-      },
-    ],
-  };
-  const topPadding = edgeToEdgeTop
-    ? 0
-    : Platform.OS === 'web'
-      ? 67
-      : Platform.OS === 'android'
-        ? insets.top
-        : isHeaderlessTabRoute
-          ? Math.max(20, insets.top - 4)
-          : safeAreaTop ? insets.top + 8 : 0;
+    return () => setScreenFocused(false);
+  }, []));
+  const topPadding = Platform.OS === 'web'
+    ? 67
+    : Platform.OS === 'android'
+      ? insets.top
+      : isHeaderlessTabRoute ? Math.max(20, insets.top - 4) : 0;
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = React.useState(false);
   const refresh = React.useCallback(async () => {
@@ -124,22 +78,12 @@ export function Screen({ title, subtitle, children, action, headerLeading, overl
   }, [queryClient, refreshable, refreshing]);
   const header = (
     <MotionReveal testID="screen-header-reveal">
-    <View style={[
-      s.header,
-      Platform.OS === 'ios' ? { marginBottom: 16 } : undefined,
-      headerLeading ? { flexDirection: 'column', alignItems: 'stretch' } : undefined,
-    ]}>
-      {headerLeading ? (
-        <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
-          {headerLeading}
-          {action}
-        </View>
-      ) : null}
+    <View style={[s.header, Platform.OS === 'ios' ? { marginBottom: 16 } : undefined]}>
       <View style={{ flex: 1 }}>
         <Text style={[s.title, { color: colors.foreground }]}>{title}</Text>
         {subtitle ? <Text style={[s.subtitle, { color: colors.mutedForeground }]}>{subtitle}</Text> : null}
       </View>
-      {!headerLeading ? action : null}
+      {action}
     </View>
     </MotionReveal>
   );
@@ -150,21 +94,18 @@ export function Screen({ title, subtitle, children, action, headerLeading, overl
         backgroundColor: 'transparent',
         paddingTop: topPadding,
         paddingBottom: Platform.OS === 'web' ? 34 : 0,
-        paddingHorizontal: edgeToEdgeContent ? 0 : 20,
+        paddingHorizontal: 20,
       }} onTouchStart={tabBarBehavior.reveal}>
         <BrandBackdrop active={screenFocused} />
-        <Animated.View style={[{ flex: 1 }, pageTransitionStyle]}>
-          {!hideHeader ? header : null}
-          <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
-        </Animated.View>
-        {overlay ? <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30, elevation: 30 }]}>{overlay}</View> : null}
+        {showHeader ? header : null}
+        <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
       </View>
     );
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <BrandBackdrop active={screenFocused} />
-    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' || edgeToEdgeTop ? 'never' : 'automatic'}
+    <KeyboardAwareScrollViewCompat style={{ flex: 1, backgroundColor: 'transparent' }} contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'never' : 'automatic'}
       keyboardShouldPersistTaps="handled" bottomOffset={24}
       onTouchStart={tabBarBehavior.reveal}
       onScroll={tabBarBehavior.onScroll}
@@ -180,12 +121,9 @@ export function Screen({ title, subtitle, children, action, headerLeading, overl
         progressBackgroundColor={colors.card}
       /> : undefined}
       contentContainerStyle={{ paddingTop: topPadding, paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 104, paddingHorizontal: 20 }}>
-       <Animated.View style={pageTransitionStyle}>
-         {!hideHeader ? header : null}
-         <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
-       </Animated.View>
+       {showHeader ? header : null}
+      <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
     </KeyboardAwareScrollViewCompat>
-     {overlay ? <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30, elevation: 30 }]}>{overlay}</View> : null}
     </View>
   );
 }
@@ -230,7 +168,6 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
       else actionFeedback();
       onPress();
     }} disabled={disabled || loading}
-      android_ripple={{ color: secondary ? colors.secondary : colors.accentSurface, borderless: false }}
       style={({ pressed }) => [s.button, buttonSurface, {
         opacity: disabled ? 0.48 : pressed ? 0.9 : 1,
          transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
@@ -326,7 +263,7 @@ export function Status({ value }: { value: string }) {
       : errorStatuses.has(normalized) ? 'error'
         : 'neutral';
   const foreground = tone === 'success' ? colors.statusSuccess
-    : tone === 'pending' ? colors.statusPending
+    : tone === 'pending' ? colors.statusPendingText
       : tone === 'error' ? colors.destructive
         : colors.mutedForeground;
   const background = tone === 'success' ? colors.statusSuccessBackground
@@ -397,39 +334,8 @@ export function EmptyState({ title, body, icon = 'inbox' }: { title: string; bod
 export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: string; lines?: number }) {
   const colors = useColors();
   const { preferences } = useAppPreferences();
-  const { reduceMotion } = useMotion();
-  const [sweepWidth, setSweepWidth] = React.useState(0);
-  const shimmer = React.useRef(new Animated.Value(0)).current;
-  React.useEffect(() => {
-    if (reduceMotion) {
-      shimmer.setValue(0);
-      return;
-    }
-    const sweep = Animated.loop(Animated.timing(shimmer, {
-      toValue: 1,
-      duration: 1350,
-      easing: Easing.linear,
-      useNativeDriver: true,
-      isInteraction: false,
-    }));
-    sweep.start();
-    return () => sweep.stop();
-  }, [reduceMotion, shimmer]);
-  const shimmerTranslate = shimmer.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-96, Math.max(0, sweepWidth + 96)],
-  });
-  const shimmerOpacity = shimmer.interpolate({
-    inputRange: [0, 0.36, 0.68, 1],
-    outputRange: [0, 0.24, 0.24, 0],
-  });
   return <Card>
-    <View
-      accessibilityRole="progressbar"
-      accessibilityLabel={translateUi(label, preferences.language)}
-      onLayout={event => setSweepWidth(event.nativeEvent.layout.width)}
-      style={{ gap: 12, overflow: 'hidden' }}
-    >
+    <View accessibilityRole="progressbar" accessibilityLabel={translateUi(label, preferences.language)} style={{ gap: 12 }}>
       <View style={{ opacity: 0.72, width: '40%', height: 13, borderRadius: 7, backgroundColor: colors.secondary }} />
       {Array.from({ length: Math.max(1, lines - 1) }, (_, index) => (
         <View key={index} style={{
@@ -440,21 +346,6 @@ export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: strin
           backgroundColor: colors.secondary,
         }} />
       ))}
-      {!reduceMotion && sweepWidth > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: -12,
-            bottom: -12,
-            left: 0,
-            width: 96,
-            backgroundColor: colors.glassTintTeal,
-            opacity: shimmerOpacity,
-            transform: [{ translateX: shimmerTranslate }, { skewX: '-16deg' }],
-          }}
-        />
-      ) : null}
     </View>
   </Card>;
 }
@@ -463,12 +354,11 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
   const colors = useColors();
   const { reduceMotion } = useMotion();
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
-  const scale = React.useRef(new Animated.Value(reduceMotion ? 1 : MOTION.modalScale)).current;
   const feedbackFired = React.useRef(false);
   const isAcknowledgement = feedback === 'ack';
   const isAttention = feedback === 'attention';
   const isPendingTone = isAcknowledgement || feedback === 'approved';
-  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPending : colors.statusSuccess;
+  const markColor = isAttention ? colors.destructive : isPendingTone ? colors.statusPendingText : colors.statusSuccess;
   const markBackground = isAttention ? `${colors.destructive}1A` : isPendingTone ? colors.statusPendingBackground : colors.statusSuccessBackground;
   React.useEffect(() => {
     if (!feedbackFired.current) {
@@ -477,27 +367,16 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
     }
     if (reduceMotion) {
       opacity.setValue(1);
-      scale.setValue(1);
       return;
     }
-    const useNativeDriver = Platform.OS !== 'web';
-    const entrance = Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: MOTION.micro,
-        useNativeDriver,
-        isInteraction: false,
-      }),
-      Animated.spring(scale, {
-        toValue: 1,
-        ...MOTION.successSpring,
-        useNativeDriver,
-        isInteraction: false,
-      }),
-    ]);
+    const entrance = Animated.timing(opacity, {
+      toValue: 1,
+      duration: MOTION.micro,
+      useNativeDriver: Platform.OS !== 'web',
+    });
     entrance.start();
     return () => entrance.stop();
-  }, [feedback, opacity, reduceMotion, scale]);
+  }, [feedback, opacity, reduceMotion]);
   return <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
     <Animated.View style={{
       width: 48,
@@ -507,7 +386,6 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
       justifyContent: 'center',
       backgroundColor: markBackground,
       opacity,
-      transform: [{ scale }],
     }}>
       <Feather name={icon || (isAttention ? 'alert-circle' : isAcknowledgement ? 'clock' : 'check')} size={23} color={markColor} />
     </Animated.View>
@@ -663,10 +541,7 @@ export function SuccessFeedback({
           alignItems: 'center',
         }}>
         <SuccessMark feedback={feedback} />
-        <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, textAlign: 'center', marginTop: 14 }}>
-          OG EXPORTS · ACCOUNT UPDATE
-        </Text>
-        <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 8 }}>
+        <Text style={{ color: colors.foreground, fontSize: 19, fontWeight: '700', textAlign: 'center', marginTop: 15 }}>
           {title}
         </Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 7 }}>
@@ -692,7 +567,7 @@ export function SuccessFeedback({
           }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Status</Text>
             <Text style={{
-              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPending,
+              color: feedback === 'success' ? colors.statusSuccess : feedback === 'attention' ? colors.destructive : colors.statusPendingText,
               fontSize: 14,
               fontWeight: '700',
               textAlign: 'right',
@@ -795,9 +670,6 @@ export function ConfirmationSheet({
         paddingBottom: Math.max(insets.bottom, 18) + 12,
       }}>
         <View style={{ width: 38, height: 4, borderRadius: 3, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 20 }} />
-        <Text style={{ color: colors.accentText, fontSize: 9, fontWeight: '900', letterSpacing: 1.15, marginBottom: 5 }}>
-          OG EXPORTS · CONFIRMATION
-        </Text>
         <Text style={{ color: colors.foreground, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>
         <Text style={{ color: colors.mutedForeground, marginTop: 8, marginBottom: 20, fontSize: 14, lineHeight: 21 }}>{body}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -822,7 +694,7 @@ export function SwipeAction({ children, label, onAction, disabled = false }: {
   const colors = useColors();
   const { preferences } = useAppPreferences();
   const { reduceMotion } = useMotion();
-  const rtl = preferences.language === 'ur' || preferences.language === 'ar';
+  const rtl = preferences.language !== 'en';
   const actionWidth = 92;
   const translateX = React.useRef(new Animated.Value(0)).current;
   const isOpen = React.useRef(false);

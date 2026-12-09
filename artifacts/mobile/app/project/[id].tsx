@@ -21,7 +21,6 @@ import {
   useInvestInProject,
 } from '@workspace/api-client-react';
 import { Action, Card, ErrorState, Field, Screen, Status, SuccessFeedback } from '@/components/InvestorUI';
-import { TransactionReceiptPreview } from '@/components/TransactionReceiptPreview';
 import { amount, availableBalanceFromDashboard, convertAmountToCurrency, first, messageOf, money, record, unwrap } from '@/lib/data';
 import { OpportunityDetailOverview } from '@/components/OpportunityDetailOverview';
 import { useAuth } from '@/context/AuthContext';
@@ -30,8 +29,7 @@ import { shareInvestorFile } from '@/lib/file-download';
 import { getInvestorKycStatus, isInvestorKycVerified } from '@/lib/kyc';
 import { verifyAppPin } from '@/lib/app-pin';
 import { motionHaptic } from '@/lib/motion';
-import { formatAppNumber } from '@/lib/strings';
-import { createTransactionReceipt, type TransactionReceipt } from '@/lib/transaction-receipt';
+import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
 import { goBackOrReplace } from '@/lib/safe-navigation';
 import {
   formatEstimatedDistributionDate,
@@ -68,7 +66,8 @@ export default function OpportunityDetail() {
   const [documentError, setDocumentError] = useState('');
   const [documentBusy, setDocumentBusy] = useState('');
   const [confirmation, setConfirmation] = useState<Record<string, unknown> | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<TransactionReceipt | null>(null);
+  const [receiptError, setReceiptError] = useState('');
+  const [receiptBusy, setReceiptBusy] = useState(false);
   const [successFeedbackVisible, setSuccessFeedbackVisible] = useState(false);
   const project = unwrap(query.data);
   const tradeData = record(project.trade ?? project.project ?? project.trade_details);
@@ -366,9 +365,17 @@ export default function OpportunityDetail() {
       setDocumentBusy('');
     }
   }
-  function viewInvestmentReceipt() {
+  async function downloadInvestmentReceipt() {
     if (!confirmation) return;
-    setReceiptPreview(createTransactionReceipt('investment', confirmation.serverRecord));
+    setReceiptError('');
+    setReceiptBusy(true);
+    try {
+      await saveTransactionReceipt(createTransactionReceipt('investment', confirmation.serverRecord));
+    } catch (err) {
+      setReceiptError(messageOf(err));
+    } finally {
+      setReceiptBusy(false);
+    }
   }
   const confirmedStatus = first(confirmation ?? {}, ['status', 'state'], '—');
   const normalizedConfirmationStatus = confirmedStatus.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -605,9 +612,9 @@ export default function OpportunityDetail() {
           ? money(confirmation.walletAmount, first(confirmation, ['walletCurrency'], walletCurrency || 'USD'))
           : typeof confirmation.amountPkr === 'number' ? money(confirmation.amountPkr, 'PKR') : '';
         const exchangeRate = typeof confirmation.walletExchangeRate === 'number'
-          ? `1 ${resultCurrency || 'USD'} = ${formatAppNumber(confirmation.walletExchangeRate, { maximumFractionDigits: 8 })} ${first(confirmation, ['walletCurrency'], walletCurrency || 'USD')}`
+          ? `1 ${resultCurrency || 'USD'} = ${confirmation.walletExchangeRate.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${first(confirmation, ['walletCurrency'], walletCurrency || 'USD')}`
           : typeof confirmation.exchangeRate === 'number'
-            ? `1 USD = ${formatAppNumber(confirmation.exchangeRate, { maximumFractionDigits: 8 })} PKR`
+            ? `1 USD = ${confirmation.exchangeRate.toLocaleString(undefined, { maximumFractionDigits: 8 })} PKR`
             : '';
         return <Card style={{ borderColor: colors.primary }}>
           <Text style={{ color: colors.primary, fontSize: 10, letterSpacing: 0.7, fontWeight: '700', marginBottom: 10 }}>INVESTMENT CONFIRMATION</Text>
@@ -631,11 +638,14 @@ export default function OpportunityDetail() {
           ].map(([label, value]) => <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text style={{ color: colors.mutedForeground }}>{label}</Text><Text style={{ color: value === 'Unavailable' ? colors.mutedForeground : colors.foreground, fontWeight: '700', flex: 1, textAlign: 'right' }}>{value}</Text>
           </View>)}
+          {receiptError ? <Text accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 12, lineHeight: 18, marginTop: 10 }}>{receiptError}</Text> : null}
           <View style={{ marginTop: 14 }}>
             <Action
-              title="View receipt"
-              icon="file-text"
-              onPress={viewInvestmentReceipt}
+              title={receiptBusy ? 'Preparing receipt…' : 'Save / share receipt PDF'}
+              icon="download"
+              loading={receiptBusy}
+              disabled={receiptBusy}
+              onPress={() => void downloadInvestmentReceipt()}
             />
           </View>
           <View style={{ marginTop: 15 }}>
@@ -655,6 +665,5 @@ export default function OpportunityDetail() {
       onDismiss={() => setSuccessFeedbackVisible(false)}
       testID="investment-success-feedback"
     />
-    <TransactionReceiptPreview receipt={receiptPreview} onClose={() => setReceiptPreview(null)} />
   </Screen>;
 }

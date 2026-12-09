@@ -6,7 +6,6 @@ import { Action, Card, ErrorState, Section, Status } from '@/components/Investor
 import { TradeProgressCard } from '@/components/TradeProgressCard';
 import { amount, first, list, money, record } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
-import { formatAppNumber } from '@/lib/strings';
 import { formatTargetReturnPercentage, targetReturnPercentage } from '@/lib/investment-metrics';
 
 type OpportunityDetailOverviewProps = {
@@ -201,7 +200,7 @@ export function OpportunityDetailOverview({
           {progress == null ? 'Funding progress not reported' : `${progress}% funded`}
         </Text>
         <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
-          {investors == null ? 'Investor count not reported' : `${formatAppNumber(investors)} ${investors === 1 ? 'investor' : 'investors'}`}
+          {investors == null ? 'Investor count not reported' : `${investors.toLocaleString()} ${investors === 1 ? 'investor' : 'investors'}`}
         </Text>
       </View>
       {progress != null ? <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress }} style={{ height: 7, borderRadius: 5, backgroundColor: colors.secondary, overflow: 'hidden', marginTop: 11 }}>
@@ -319,7 +318,7 @@ export function OpportunityDetailOverview({
     <Section title="Risk disclosure" />
     <Card style={{ borderColor: colors.accent }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <Feather name="alert-triangle" size={16} color={colors.accent} />
+        <Feather name="alert-triangle" size={16} color={colors.accentText} />
         <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700' }}>Investment risk</Text>
       </View>
       {riskLoading ? <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18 }}>Loading the published disclosure…</Text> : null}
