@@ -91,17 +91,28 @@ test('hero, quick actions and controls all move with the page', () => {
 test('home account menu button shows the official OG Exports logo instead of a bank icon', () => {
   const accountMenu = byId('home-account-menu');
   assert.match(attrText(accountMenu, 'accessibilityLabel'), /OG Exports/);
-  assert.match(accountMenu.getText(source), /<BrandMark width=\{34\}/);
+  assert.match(accountMenu.getText(source), /<BrandMark width=\{27\}/);
+  assert.match(accountMenu.getText(source), /OG Exports/);
   assert.doesNotMatch(accountMenu.getText(source), /bank-outline|MaterialCommunityIcons/);
 });
 
 test('home logo, notifications, and support controls have no circular backgrounds', () => {
   for (const id of ['home-account-menu', 'home-notifications', 'home-support']) {
     const style = attrText(byId(id), 'style');
-    assert.match(style, /width: 42, height: 42/);
-    assert.match(style, /alignItems: 'center', justifyContent: 'center'/);
+    assert.match(style, /(?:width: 42, height: 42|minHeight: 42)/);
+    assert.match(style, /alignItems: 'center'/);
     assert.doesNotMatch(style, /borderRadius|borderWidth|borderColor|backgroundColor/);
   }
+});
+
+test('home hero uses three identity lines and a non-dropdown official account name', () => {
+  const identity = byId('home-account-selector');
+  assert.equal(tag(identity), 'View');
+  assert.match(attrText(identity, 'accessibilityLabel'), /officialName/);
+  assert.match(identity.getText(source), /officialName/);
+  assert.doesNotMatch(identity.getText(source), /Investor account|chevron-down|onPress/);
+  assert.match(text, /Investor portal/);
+  assert.match(text, /official_name', 'full_name', 'name'/);
 });
 
 test('refresh and bottom clearance remain on the shared scroll plane', () => {

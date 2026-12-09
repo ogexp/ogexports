@@ -204,8 +204,8 @@ export default function InvestorHome() {
   const pendingDistribution = amount(summary, ['pending_distribution', 'pending_distribution_usd']);
   const roi = amount(summary, ['lifetime_roi', 'roi_percentage', 'roi']);
   const availableBalance = liveBalance;
-  const name = first(record(user), ['name', 'first_name'], 'Investor');
-  const firstName = name.split(/\s+/)[0] || 'Investor';
+  const officialName = first(record(user), ['official_name', 'full_name', 'name', 'first_name'], 'Investor');
+  const firstName = officialName.split(/\s+/)[0] || 'Investor';
   const greeting = 'Hi';
   const opportunities = list(projects.data);
   const featuredOpportunities = opportunities.slice(0, 3);
@@ -374,16 +374,19 @@ export default function InvestorHome() {
        <BalanceGlass radius={30} bottomOnly />
        <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
-       <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-         <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open OG Exports account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
-            style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-            <BrandMark width={34} />
-         </Pressable>
+       <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
          <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: 0.1 }}>{greeting}, {firstName}</Text>
-            <Text style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 12, lineHeight: 16, fontWeight: '500', marginTop: 1 }}>{timeGreeting}</Text>
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 12, lineHeight: 16, fontWeight: '500', marginTop: 1 }}>{timeGreeting}</Text>
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, opacity: 0.92, fontSize: 9, lineHeight: 13, fontWeight: '700', letterSpacing: 0.9, marginTop: 1 }}>Investor portal</Text>
          </View>
-         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+           <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open OG Exports account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
+              style={({ pressed }) => ({ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.76 : 1 })}>
+              <BrandMark width={27} />
+              <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700', letterSpacing: -0.1 }}>OG Exports</Text>
+           </Pressable>
+           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
               accessibilityHint="View account and investment updates"
@@ -405,15 +408,15 @@ export default function InvestorHome() {
               style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
                <Feather name="headphones" size={18} color={colors.balanceCardText} />
            </Pressable>
+           </View>
          </View>
        </View>
 
-       <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel="Open investor account menu" onPress={() => setAccountMenuOpen(true)}
-         style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.2)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.11)', opacity: pressed ? 0.82 : 1 })}>
+       <View testID="home-account-selector" accessibilityLabel={`Account name: ${officialName}`}
+         style={{ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.2)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.11)' }}>
          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
-         <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700' }}>Investor account</Text>
-         <Feather name="chevron-down" size={14} color={colors.balanceCardText} />
-       </Pressable>
+         <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700' }}>{officialName}</Text>
+       </View>
 
        <View style={{ position: 'relative', zIndex: 1, alignItems: 'center', marginTop: 20 }}>
          <View style={{ minHeight: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
