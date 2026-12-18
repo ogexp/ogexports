@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { Feather } from '@expo/vector-icons';
 import { Card } from '@/components/InvestorUI';
 import { amount, first, money, record } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
 import { opportunityStatusGroup } from '@/lib/opportunities';
-import { MOTION, MotionProgress, useMotion } from '@/lib/motion';
+import { MotionProgress, motionHaptic, usePressMotion } from '@/lib/motion';
 import { formatTargetReturnPercentage, targetReturnPercentage } from '@/lib/investment-metrics';
 
 type OpportunityCardProps = {
@@ -140,7 +141,7 @@ function statusPresentation(status: string) {
 
 export function OpportunityCard({ item, featured, progress, apiOrigin, onPress }: OpportunityCardProps) {
   const colors = useColors();
-  const { reduceMotion } = useMotion();
+  const pressMotion = usePressMotion(Boolean(onPress));
   const [imageFailed, setImageFailed] = useState(false);
   const title = opportunityValue(item, ['commodity_name', 'commodity', 'title', 'name', 'project_name']) || '—';
   const status = statusPresentation(opportunityValue(item, ['trade_status', 'project_status', 'status', 'state']));
@@ -177,13 +178,19 @@ export function OpportunityCard({ item, featured, progress, apiOrigin, onPress }
   const accessibilityTitle = reference === '' ? title : reference;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`View opportunity ${accessibilityTitle}: ${title}`}
-      onPress={onPress}
-      disabled={!onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.96 : 1, transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }] })}
-    >
+    <Reanimated.View style={[{ alignSelf: 'stretch' }, pressMotion.animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View opportunity ${accessibilityTitle}: ${title}`}
+        onPress={onPress ? () => {
+          motionHaptic('micro');
+          onPress();
+        } : undefined}
+        onPressIn={pressMotion.onPressIn}
+        onPressOut={pressMotion.onPressOut}
+        disabled={!onPress}
+        style={({ pressed }) => ({ opacity: pressed ? 0.96 : 1 })}
+      >
       <Card style={{
         padding: 0,
         overflow: 'hidden',
@@ -257,6 +264,7 @@ export function OpportunityCard({ item, featured, progress, apiOrigin, onPress }
           </View>
         </View>
       </Card>
-    </Pressable>
+      </Pressable>
+    </Reanimated.View>
   );
 }

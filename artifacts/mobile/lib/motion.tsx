@@ -1,5 +1,14 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, View, ViewStyle, type ViewProps } from 'react-native';
+import { AccessibilityInfo, Platform, View, ViewStyle, type ViewProps } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
@@ -10,7 +19,7 @@ export const MOTION = {
   modal: 300,
   page: 280,
   easeOut: (value: number) => 1 - Math.pow(1 - value, 3),
-  pressScale: 0.985,
+  pressScale: 0.975,
   revealY: 8,
   revealStagger: 24,
   staggerCap: 120,
@@ -98,6 +107,25 @@ export function useMotion() {
   return value;
 }
 
+export function usePressMotion(enabled = true) {
+  const { reduceMotion } = useMotion();
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const onPressIn = React.useCallback(() => {
+    scale.value = !enabled || reduceMotion
+      ? 1
+      : withSpring(MOTION.pressScale, MOTION.spring);
+  }, [enabled, reduceMotion, scale]);
+  const onPressOut = React.useCallback(() => {
+    scale.value = !enabled || reduceMotion ? 1 : withSpring(1, MOTION.spring);
+  }, [enabled, reduceMotion, scale]);
+
+  return { animatedStyle, onPressIn, onPressOut };
+}
+
 export function MotionReveal({ children, delay = 0, style, testID, pointerEvents }: {
   children: React.ReactNode;
   delay?: number;
@@ -106,25 +134,23 @@ export function MotionReveal({ children, delay = 0, style, testID, pointerEvents
   pointerEvents?: ViewProps['pointerEvents'];
 }) {
   const { reduceMotion } = useMotion();
-  const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const opacity = useSharedValue(reduceMotion ? 1 : 0);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   useEffect(() => {
     if (reduceMotion) {
-      opacity.setValue(1);
+      cancelAnimation(opacity);
+      opacity.value = 1;
       return;
     }
-    const animation = Animated.timing(opacity, {
-      toValue: 1,
+    opacity.value = withDelay(Math.max(0, delay), withTiming(1, {
       duration: MOTION.component,
-      delay,
-      easing: MOTION.easeOut,
-      useNativeDriver: Platform.OS !== 'web',
-    });
-    animation.start();
-    return () => animation.stop();
+      easing: Easing.out(Easing.cubic),
+    }));
+    return () => cancelAnimation(opacity);
   }, [delay, opacity, reduceMotion]);
 
-  return <Animated.View testID={testID} pointerEvents={pointerEvents} style={[style, { opacity }]}>{children}</Animated.View>;
+  return <Animated.View testID={testID} pointerEvents={pointerEvents} style={[style, animatedStyle]}>{children}</Animated.View>;
 }
 
 export function MotionProgress({ value, height = 6, color, trackColor, style, accessibilityLabel }: {
@@ -138,37 +164,38 @@ export function MotionProgress({ value, height = 6, color, trackColor, style, ac
   const { reduceMotion } = useMotion();
   const colors = useColors();
   const bounded = Math.max(0, Math.min(100, value));
-  const progress = React.useRef(new Animated.Value(0)).current;
+  const progress = useSharedValue(0);
   const previous = React.useRef<number | null>(null);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: progress.value }],
+  }));
+
   useEffect(() => {
-    if (Platform.OS === 'web' || reduceMotion) {
-      progress.setValue(bounded / 100);
+    if (reduceMotion) {
+      cancelAnimation(progress);
+      progress.value = bounded / 100;
       previous.current = bounded;
       return;
     }
     const from = previous.current ?? 0;
-    progress.setValue(from / 100);
-    const animation = Animated.timing(progress, {
-      toValue: bounded / 100,
+    progress.value = from / 100;
+    progress.value = withTiming(bounded / 100, {
       duration: MOTION.component,
-      easing: MOTION.easeOut,
-      useNativeDriver: true,
+      easing: Easing.out(Easing.cubic),
     });
-    animation.start();
     previous.current = bounded;
-    return () => animation.stop();
+    return () => cancelAnimation(progress);
   }, [bounded, progress, reduceMotion]);
   return <View accessibilityRole="progressbar" accessibilityLabel={accessibilityLabel} accessibilityValue={{ min: 0, max: 100, now: bounded }}
     style={[{ height, borderRadius: height, backgroundColor: trackColor || colors.border, overflow: 'hidden' }, style]}>
-    {Platform.OS === 'web' || reduceMotion
+    {reduceMotion
       ? <View style={{ width: `${bounded}%`, height: '100%', borderRadius: height, backgroundColor: color }} />
-      : <Animated.View style={{
+      : <Animated.View style={[{
           width: '100%',
           height: '100%',
           borderRadius: height,
           backgroundColor: color,
           transformOrigin: 'left center',
-          transform: [{ scaleX: progress }],
-        }} />}
+        }, animatedStyle]} />}
   </View>;
 }

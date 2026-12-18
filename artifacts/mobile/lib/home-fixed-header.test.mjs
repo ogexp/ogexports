@@ -69,10 +69,11 @@ test('the branded background and hero retain the rounded full-bleed treatment', 
   assert.match(attrText(byId('home-scroll-dock-layer'), 'style'), /marginHorizontal: -20/);
   const dock = byId('home-scroll-quick-actions');
   assert.doesNotMatch(attrText(byId('home-scroll-dock-layer'), 'style'), /height:/, 'dock layer remains in natural content flow');
-  const actionButtons = elements.filter(node => attrText(node, 'testID') === '{`home-action-${index}`}');
+  const actionButtons = elements.filter(node => tag(node) === 'HomeQuickActionButton');
   assert.equal(actionButtons.length, 1);
   assert.ok(ancestors(actionButtons[0]).includes(dock), 'all four action buttons render inside the dock');
   assert.ok(insideScroll(actionButtons[0]));
+  assert.match(text, /testID=\{`home-action-\$\{index\}`\}/);
   for (const route of ['/wallet/deposit', '/(tabs)/opportunities', '/wallet/withdraw', '/(tabs)/portfolio']) {
     assert.ok(text.includes(`router.push('${route}')`), `${route} remains a quick-action destination`);
   }

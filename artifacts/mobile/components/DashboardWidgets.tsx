@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { router } from 'expo-router';
@@ -7,6 +8,7 @@ import { LocalizedText as Text } from '@/components/LocalizedText';
 import { Card, EmptyState, ErrorState, LoadingCard, Status } from '@/components/InvestorUI';
 import { amount, first, list, money, record } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
+import { motionHaptic, usePressMotion } from '@/lib/motion';
 
 export type DashboardMetricItem = {
   label: string;
@@ -18,6 +20,7 @@ export type DashboardMetricItem = {
 
 export function DashboardMetric({ item }: { item: DashboardMetricItem }) {
   const colors = useColors();
+  const pressMotion = usePressMotion(Boolean(item.onPress));
   const card = <Card style={{ flex: 1, minWidth: 145, minHeight: 105, padding: 13, marginBottom: 0, borderRadius: 18 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
       <Text numberOfLines={2} style={{ flex: 1, color: colors.mutedForeground, fontSize: 10, lineHeight: 14, fontWeight: '600' }}>{item.label}</Text>
@@ -31,14 +34,21 @@ export function DashboardMetric({ item }: { item: DashboardMetricItem }) {
   </Card>;
 
   return item.onPress
-    ? <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={item.label}
-      onPress={item.onPress}
-      style={({ pressed }) => ({ flex: 1, minWidth: 145, opacity: pressed ? 0.82 : 1 })}
-    >
-      {card}
-    </Pressable>
+    ? <Reanimated.View style={[{ flex: 1, minWidth: 145 }, pressMotion.animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        onPress={() => {
+          motionHaptic('micro');
+          item.onPress?.();
+        }}
+        onPressIn={pressMotion.onPressIn}
+        onPressOut={pressMotion.onPressOut}
+        style={({ pressed }) => ({ flex: 1, minWidth: 145, opacity: pressed ? 0.82 : 1 })}
+      >
+        {card}
+      </Pressable>
+    </Reanimated.View>
     : card;
 }
 

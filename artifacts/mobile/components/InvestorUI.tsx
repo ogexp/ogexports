@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Animated,
   Modal,
-  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,8 @@ import { translateUi } from '@/lib/strings';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { BrandBackdrop, GlassLayers } from '@/components/GlassSurface';
 import { safeAreaSpacing } from '@/lib/safe-area-spacing';
-import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
+import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { MOTION, MotionReveal, motionHaptic, useMotion, usePressMotion } from '@/lib/motion';
 import {
   shouldPlayTransactionChime,
   transactionAudioModeForPlatform,
@@ -154,7 +155,7 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
   testID?: string;
 }) {
   const colors = useColors();
-  const { reduceMotion } = useMotion();
+  const pressMotion = usePressMotion(!disabled && !loading);
   const buttonSurface = destructive
     ? { backgroundColor: colors.destructive, borderWidth: 1, borderColor: colors.destructive }
     : secondary
@@ -162,19 +163,20 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
     : { backgroundColor: colors.buttonBackground, borderWidth: 1, borderColor: colors.buttonBackground };
   const buttonTextColor = secondary ? colors.primary : destructive ? colors.destructiveForeground : colors.buttonForeground;
   return (
+    <Reanimated.View style={pressMotion.animatedStyle}>
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || loading, busy: loading }} testID={testID} onPress={() => {
       if (disabled || loading) return;
       if (secondary) selectionFeedback();
       else actionFeedback();
       onPress();
-    }} disabled={disabled || loading}
+    }} onPressIn={pressMotion.onPressIn} onPressOut={pressMotion.onPressOut} disabled={disabled || loading}
       style={({ pressed }) => [s.button, buttonSurface, {
         opacity: disabled ? 0.48 : pressed ? 0.9 : 1,
-         transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
       }]}>
       {loading ? <ActivityIndicator color={buttonTextColor} /> : icon ? <Feather name={icon} size={16} color={buttonTextColor} /> : null}
       <Text style={[s.buttonText, { color: buttonTextColor }]}>{title}</Text>
-    </Pressable>
+      </Pressable>
+    </Reanimated.View>
   );
 }
 
@@ -239,6 +241,7 @@ export function Section({ title, right }: { title: string; right?: React.ReactNo
 
 export function Row({ label, value, icon, onPress }: { label: string; value?: string; icon?: IconName; onPress?: () => void }) {
   const colors = useColors();
+  const pressMotion = usePressMotion(Boolean(onPress));
   const content = (
     <>
       {icon ? <View style={[s.rowIcon, { backgroundColor: colors.lightGreen }]}><Feather name={icon} size={16} color={colors.primary} /></View> : null}
@@ -247,7 +250,21 @@ export function Row({ label, value, icon, onPress }: { label: string; value?: st
       <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
     </>
   );
-  return <Pressable onPress={onPress} disabled={!onPress} style={[s.row, { borderBottomColor: colors.border }]}>{content}</Pressable>;
+  return <Reanimated.View style={[{ alignSelf: 'stretch' }, pressMotion.animatedStyle]}>
+    <Pressable
+      onPress={() => {
+        if (!onPress) return;
+        motionHaptic('micro');
+        onPress();
+      }}
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
+      disabled={!onPress}
+      style={[s.row, { borderBottomColor: colors.border }]}
+    >
+      {content}
+    </Pressable>
+  </Reanimated.View>;
 }
 
 export function Status({ value }: { value: string }) {
@@ -311,16 +328,7 @@ export function ErrorState({ message, onRetry, error }: { message: string; onRet
 
 export function EmptyState({ title, body, icon = 'inbox' }: { title: string; body: string; icon?: IconName }) {
   const colors = useColors();
-  const { reduceMotion } = useMotion();
-  const opacity = React.useRef(new Animated.Value(0)).current;
-  React.useEffect(() => {
-    if (reduceMotion) {
-      opacity.setValue(1);
-      return;
-    }
-    Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [opacity, reduceMotion]);
-  return <Animated.View style={{ opacity }}>
+  return <MotionReveal>
     <Card style={{ alignItems: 'center', padding: 24 }}>
       <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' }}>
         <Feather name={icon} size={20} color={colors.primary} />
@@ -328,13 +336,13 @@ export function EmptyState({ title, body, icon = 'inbox' }: { title: string; bod
       <Text style={{ color: colors.foreground, fontWeight: '700', marginTop: 12, textAlign: 'center' }}>{title}</Text>
       <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 5, lineHeight: 20 }}>{body}</Text>
     </Card>
-  </Animated.View>;
+  </MotionReveal>;
 }
 
 export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: string; lines?: number }) {
   const colors = useColors();
   const { preferences } = useAppPreferences();
-  return <Card>
+  return <MotionReveal><Card>
     <View accessibilityRole="progressbar" accessibilityLabel={translateUi(label, preferences.language)} style={{ gap: 12 }}>
       <View style={{ opacity: 0.72, width: '40%', height: 13, borderRadius: 7, backgroundColor: colors.secondary }} />
       {Array.from({ length: Math.max(1, lines - 1) }, (_, index) => (
@@ -347,13 +355,17 @@ export function LoadingCard({ label = 'Loading…', lines = 3 }: { label?: strin
         }} />
       ))}
     </View>
-  </Card>;
+  </Card></MotionReveal>;
 }
 
 export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; feedback?: 'success' | 'approved' | 'ack' | 'attention' | 'none' }) {
   const colors = useColors();
   const { reduceMotion } = useMotion();
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const markScale = useSharedValue(reduceMotion ? 1 : 0.82);
+  const markScaleStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: markScale.value }],
+  }));
   const feedbackFired = React.useRef(false);
   const isAcknowledgement = feedback === 'ack';
   const isAttention = feedback === 'attention';
@@ -367,27 +379,32 @@ export function SuccessMark({ icon, feedback = 'success' }: { icon?: IconName; f
     }
     if (reduceMotion) {
       opacity.setValue(1);
+      markScale.value = 1;
       return;
     }
+    markScale.value = withSpring(1, MOTION.successSpring);
     const entrance = Animated.timing(opacity, {
       toValue: 1,
       duration: MOTION.micro,
       useNativeDriver: Platform.OS !== 'web',
     });
     entrance.start();
-    return () => entrance.stop();
-  }, [feedback, opacity, reduceMotion]);
+    return () => {
+      entrance.stop();
+    };
+  }, [feedback, markScale, opacity, reduceMotion]);
   return <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
-    <Animated.View style={{
+    <Animated.View style={{ opacity }}>
+    <Reanimated.View style={[{
       width: 48,
       height: 48,
       borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: markBackground,
-      opacity,
-    }}>
+    }, markScaleStyle]}>
       <Feather name={icon || (isAttention ? 'alert-circle' : isAcknowledgement ? 'clock' : 'check')} size={23} color={markColor} />
+    </Reanimated.View>
     </Animated.View>
   </View>;
 }
@@ -414,6 +431,7 @@ export function SuccessFeedback({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useMotion();
+  const continuePressMotion = usePressMotion(visible);
   const opacity = React.useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const transition = React.useRef<Animated.CompositeAnimation | null>(null);
   const dismissing = React.useRef(false);
@@ -591,25 +609,28 @@ export function SuccessFeedback({
             }}>{reference.trim()}</Text>
           </View> : null}
         </View> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue"
-          testID={testID ? `${testID}-dismiss` : undefined}
-          onPress={handleDismiss}
-          style={({ pressed }) => ({
-            minHeight: 48,
-            alignSelf: 'stretch',
-            marginTop: 20,
-            borderRadius: 14,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.buttonBackground,
-            opacity: pressed ? 0.88 : 1,
-            transform: [{ scale: pressed && !reduceMotion ? MOTION.pressScale : 1 }],
-          })}
-        >
-          <Text style={{ color: colors.buttonForeground, fontSize: 14, fontWeight: '700' }}>Continue</Text>
-        </Pressable>
+        <Reanimated.View style={[{ alignSelf: 'stretch' }, continuePressMotion.animatedStyle]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continue"
+            testID={testID ? `${testID}-dismiss` : undefined}
+            onPress={handleDismiss}
+            onPressIn={continuePressMotion.onPressIn}
+            onPressOut={continuePressMotion.onPressOut}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              alignSelf: 'stretch',
+              marginTop: 20,
+              borderRadius: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.buttonBackground,
+              opacity: pressed ? 0.88 : 1,
+            })}
+          >
+            <Text style={{ color: colors.buttonForeground, fontSize: 14, fontWeight: '700' }}>Continue</Text>
+          </Pressable>
+        </Reanimated.View>
         </GlassPopupSurface>
       </Animated.View>
     </Animated.View> : null}
@@ -696,36 +717,42 @@ export function SwipeAction({ children, label, onAction, disabled = false }: {
   const { reduceMotion } = useMotion();
   const rtl = preferences.language !== 'en';
   const actionWidth = 92;
-  const translateX = React.useRef(new Animated.Value(0)).current;
-  const isOpen = React.useRef(false);
-  const panResponder = React.useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => !disabled && !reduceMotion && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-    onPanResponderMove: (_, gesture) => {
-      const progress = Math.max(0, Math.min(actionWidth, (isOpen.current ? actionWidth : 0) + (rtl ? gesture.dx : -gesture.dx)));
-      translateX.setValue(rtl ? progress : -progress);
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const directed = rtl ? gesture.dx : -gesture.dx;
-      const shouldOpen = isOpen.current ? directed > -40 : directed > 44;
-      isOpen.current = shouldOpen;
-      if (shouldOpen) selectionFeedback();
-      Animated.spring(translateX, {
-        toValue: shouldOpen ? (rtl ? actionWidth : -actionWidth) : 0,
-        damping: 22,
-        stiffness: 220,
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
-    },
-    onPanResponderTerminate: () => {
-      isOpen.current = false;
-      if (reduceMotion) translateX.setValue(0);
-      else Animated.spring(translateX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
-    },
-  }), [actionWidth, disabled, reduceMotion, rtl, translateX]);
+  const translateX = useSharedValue(0);
+  const dragStartX = useSharedValue(0);
+  const isOpen = useSharedValue(false);
+  const swipeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+  const panGesture = React.useMemo(() => Gesture.Pan()
+    .enabled(!disabled && !reduceMotion)
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-8, 8])
+    .onBegin(() => {
+      dragStartX.value = translateX.value;
+    })
+    .onUpdate(event => {
+      const directed = rtl ? event.translationX : -event.translationX;
+      const progress = Math.max(0, Math.min(actionWidth, Math.abs(dragStartX.value) + directed));
+      translateX.value = rtl ? progress : -progress;
+    })
+    .onEnd(event => {
+      const directed = rtl ? event.translationX : -event.translationX;
+      const shouldOpen = isOpen.value ? directed > -40 : directed > 44;
+      isOpen.value = shouldOpen;
+      if (shouldOpen) runOnJS(selectionFeedback)();
+      translateX.value = withSpring(
+        shouldOpen ? (rtl ? actionWidth : -actionWidth) : 0,
+        MOTION.spring,
+      );
+    })
+    .onFinalize((_event, success) => {
+      if (success) return;
+      isOpen.value = false;
+      translateX.value = withSpring(0, MOTION.spring);
+    }), [actionWidth, disabled, dragStartX, isOpen, reduceMotion, rtl, translateX]);
   const close = () => {
-    isOpen.current = false;
-    if (reduceMotion) translateX.setValue(0);
-    else Animated.spring(translateX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
+    isOpen.value = false;
+    translateX.value = withSpring(0, MOTION.spring);
   };
   return <View style={{ overflow: 'hidden', borderRadius: 18, marginBottom: 14 }}>
     <View style={[StyleSheet.absoluteFill, { alignItems: rtl ? 'flex-start' : 'flex-end', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: colors.lightGreen }]}>
@@ -740,9 +767,9 @@ export function SwipeAction({ children, label, onAction, disabled = false }: {
         <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
       </Pressable>
     </View>
-    <Animated.View {...panResponder.panHandlers} style={{ transform: [{ translateX }] }}>
-      {children}
-    </Animated.View>
+    <GestureDetector gesture={panGesture}>
+      <Reanimated.View collapsable={false} style={swipeStyle}>{children}</Reanimated.View>
+    </GestureDetector>
   </View>;
 }
 

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useColors } from '@/hooks/useColors';
 import { GlassLayers } from '@/components/GlassSurface';
+import { MOTION, useOptionalMotion } from '@/lib/motion';
 
 function withAlpha(hex: string, alpha: number) {
   const value = hex.replace('#', '');
@@ -25,10 +27,19 @@ export function GlassPopupSurface({
   accessibilityViewIsModal?: boolean;
 }) {
   const colors = useColors();
-  return <View
+  const motion = useOptionalMotion();
+  const entering = Platform.OS !== 'web' && motion?.motionSettingsReady && !motion.reduceMotion
+    ? FadeInDown
+      .springify()
+      .damping(MOTION.spring.damping)
+      .stiffness(MOTION.spring.stiffness)
+      .duration(MOTION.modal)
+    : undefined;
+  return <Animated.View
     testID={testID}
     accessibilityViewIsModal={accessibilityViewIsModal}
     style={[{ overflow: 'hidden', backgroundColor: 'transparent' }, style]}
+    entering={entering}
   >
     <BlurView
       intensity={42}
@@ -42,5 +53,5 @@ export function GlassPopupSurface({
     />
     <GlassLayers />
     {children}
-  </View>;
+  </Animated.View>;
 }

@@ -2,6 +2,7 @@ import { BalanceGlass } from '@/components/BalanceGlass';
 import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import React, { useState } from 'react';
 import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
@@ -36,7 +37,7 @@ import {
   RecentAlertsPreview,
   type DashboardMetricItem,
 } from '@/components/DashboardWidgets';
-import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
+import { MOTION, MotionProgress, MotionReveal, motionHaptic, usePressMotion } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
 import {
   estimateDistributionDateFromInvestment,
@@ -145,6 +146,62 @@ function HomeSection({ title, right }: { title: string; right?: React.ReactNode 
       {right}
     </View>
   );
+}
+
+type HomeQuickActionItem = {
+  title: string;
+  shortTitle: string;
+  icon: keyof typeof Feather.glyphMap;
+  onPress: () => void;
+};
+
+function HomeQuickActionButton({ action, index }: { action: HomeQuickActionItem; index: number }) {
+  const colors = useColors();
+  const pressMotion = usePressMotion();
+  const isPrimary = action.title === 'Deposit Funds';
+  return <Reanimated.View style={[{ flex: 1, minWidth: 0 }, pressMotion.animatedStyle]}>
+    <Pressable
+      testID={`home-action-${index}`}
+      accessibilityRole="button"
+      accessibilityLabel={action.title}
+      onPress={() => {
+        motionHaptic('action');
+        action.onPress();
+      }}
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
+      style={({ pressed }) => ({
+        flex: 1,
+        minWidth: 0,
+        minHeight: 67,
+        borderRadius: 15,
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingHorizontal: 1,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <View style={{
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: isPrimary ? colors.buttonBackground : colors.lightGreen,
+      }}>
+        <Feather name={action.icon} size={17} color={isPrimary ? colors.buttonForeground : colors.primary} />
+      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{
+        color: colors.mutedForeground,
+        fontSize: 9,
+        lineHeight: 11,
+        fontWeight: '700',
+        textAlign: 'center',
+      }}>{action.shortTitle}</Text>
+    </Pressable>
+  </Reanimated.View>;
 }
 
 export default function InvestorHome() {
@@ -422,42 +479,9 @@ export default function InvestorHome() {
     <View testID="home-scroll-quick-actions"
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
       <GlassLayers />
-      {quickActions.map((action, index) => {
-        const isPrimary = action.title === 'Deposit Funds';
-        return (
-        <Pressable key={action.title} testID={`home-action-${index}`} accessibilityRole="button" accessibilityLabel={action.title} onPress={action.onPress}
-          style={({ pressed }) => ({
-            flex: 1,
-            minWidth: 0,
-            minHeight: 67,
-            borderRadius: 15,
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            paddingHorizontal: 1,
-            opacity: pressed ? 0.8 : 1,
-          })}>
-          <View style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: isPrimary ? colors.buttonBackground : colors.lightGreen,
-          }}>
-            <Feather name={action.icon} size={17} color={isPrimary ? colors.buttonForeground : colors.primary} />
-          </View>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={{
-            color: colors.mutedForeground,
-            fontSize: 9,
-            lineHeight: 11,
-            fontWeight: '700',
-            textAlign: 'center',
-          }}>{action.shortTitle}</Text>
-        </Pressable>
-        );
-      })}
+      {quickActions.map((action, index) => (
+        <HomeQuickActionButton key={action.title} action={action} index={index} />
+      ))}
     </View>
     </MotionReveal>
     </View>

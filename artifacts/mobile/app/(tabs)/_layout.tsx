@@ -1,5 +1,6 @@
 import React from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -40,22 +41,19 @@ function NativeLayout() {
 
 function AnimatedTabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
   const { reduceMotion } = useMotion();
-  const progress = React.useRef(new Animated.Value(focused ? 1 : 0)).current;
+  const progress = useSharedValue(focused ? 1 : 0);
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: 0.82 + progress.value * 0.18,
+    transform: [{ scale: 0.96 + progress.value * 0.04 }],
+  }));
   React.useEffect(() => {
     if (reduceMotion) {
-      progress.setValue(focused ? 1 : 0);
+      progress.value = focused ? 1 : 0;
       return;
     }
-    Animated.timing(progress, {
-      toValue: focused ? 1 : 0,
-      duration: MOTION.micro,
-      useNativeDriver: true,
-    }).start();
+    progress.value = withSpring(focused ? 1 : 0, MOTION.spring);
   }, [focused, progress, reduceMotion]);
-  return <Animated.View style={{
-    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }),
-    transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
-  }}>{children}</Animated.View>;
+  return <Reanimated.View style={animatedStyle}>{children}</Reanimated.View>;
 }
 
 function ClassicLayout() {
