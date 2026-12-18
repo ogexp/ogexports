@@ -31,12 +31,11 @@ function ancestors(node) {
 }
 const insideScroll = node => ancestors(node).some(n => ts.isJsxElement(n) && tag(n) === 'ScrollView');
 
-test('Home status bar uses the hero teal and light status icons', () => {
-  assert.match(rootLayout, /const homeChildRoute = String\(segments\[1\] \?\? ''\)/);
-  assert.match(rootLayout, /segments\[0\] === '\(tabs\)' && \(!homeChildRoute \|\| homeChildRoute === 'index'\)/);
+test('Home top area uses the app background with contrast-safe status icons', () => {
+  assert.match(rootLayout, /const useLightStatusBar = isDarkStatusBar/);
   assert.match(rootLayout, /barStyle=\{useLightStatusBar \? 'light-content' : 'dark-content'\}/);
-  assert.match(rootLayout, /contentStyle: \{ backgroundColor: isHomeRoute \? colors\.balanceCardEnd : colors\.background/);
-  assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.balanceCardEnd \}\}/);
+  assert.match(rootLayout, /contentStyle: \{ backgroundColor: colors\.background/);
+  assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.background \}\}/);
 });
 
 test('the balance hero and quick-action dock scroll inside the Home content', () => {

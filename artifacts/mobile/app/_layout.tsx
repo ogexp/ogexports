@@ -42,10 +42,8 @@ function RootLayoutNav() {
   const colors = useColors();
   const t = (value: string) => translateUi(value, preferences.language);
   const segments = useSegments();
-  const homeChildRoute = String(segments[1] ?? '');
-  const isHomeRoute = segments[0] === '(tabs)' && (!homeChildRoute || homeChildRoute === 'index');
   const isDarkStatusBar = resolvedAppearance === 'dark';
-  const useLightStatusBar = isHomeRoute || isDarkStatusBar;
+  const useLightStatusBar = isDarkStatusBar;
   const statusBar = Platform.OS === 'android'
     ? <NativeStatusBar barStyle={useLightStatusBar ? 'light-content' : 'dark-content'} />
     : <ExpoStatusBar style={useLightStatusBar ? 'light' : 'dark'} />;
@@ -196,7 +194,7 @@ function RootLayoutNav() {
         headerShadowVisible: false,
         headerTitleStyle: { color: colors.foreground },
         headerLeft: safeBackButton('/(tabs)', 'stack-header-back'),
-        contentStyle: { backgroundColor: isHomeRoute ? colors.balanceCardEnd : colors.background, direction: isRTL ? 'rtl' : 'ltr' },
+        contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' },
       }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
