@@ -28,7 +28,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { useTabBarScrollBehavior } from '@/context/TabBarBehaviorContext';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
-import { RouteBrandBackdrop, GlassLayers, GlassEffectsProvider } from "@/components/GlassSurface";
+import { RouteBrandBackdrop } from "@/components/GlassSurface";
 import { PortfolioHistoryCard } from '@/components/PortfolioHistoryCard';
 import {
   DashboardMetric,
@@ -327,7 +327,7 @@ export default function InvestorHome() {
     ? { boxShadow: `0 8px 20px ${colors.shadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 7 };
 
-  return <GlassEffectsProvider reflections={false}><View style={{ flex: 1, backgroundColor: colors.background }}
+  return <View style={{ flex: 1, backgroundColor: colors.background }}
     onTouchStart={tabBarBehavior.onTouchStart} onTouchEnd={tabBarBehavior.onTouchEnd} onTouchCancel={tabBarBehavior.onTouchCancel}>
   <View testID="home-fixed-overlay" pointerEvents="box-none" onLayout={onFixedLayout}
     style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3, backgroundColor: 'transparent' }}>
@@ -349,11 +349,9 @@ export default function InvestorHome() {
        }}
     >
        <BalanceGlass radius={30} bottomOnly />
-       <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
-       <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
        <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
          <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
-           style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.4)', backgroundColor: 'rgba(248, 251, 248, 0.11)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+            style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.balanceCardText, backgroundColor: colors.balanceCardStart, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
            <MaterialCommunityIcons name="bank-outline" size={19} color={colors.accent} />
          </Pressable>
          <View style={{ flex: 1, minWidth: 0 }}>
@@ -365,7 +363,7 @@ export default function InvestorHome() {
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
               accessibilityHint="View account and investment updates"
               hitSlop={8} onPress={() => router.push('/account/notifications')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+              style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.balanceCardStart, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
               <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
                 <Feather name="bell" size={17} color={colors.balanceCardText} />
                 {unreadNotificationCount > 0 ? <View
@@ -379,14 +377,14 @@ export default function InvestorHome() {
               </View>
            </Pressable>
            <Pressable testID="home-settings" accessibilityRole="button" accessibilityLabel="Open settings" hitSlop={8} onPress={() => router.push('/account/settings')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+              style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.balanceCardStart, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
              <Feather name="settings" size={17} color={colors.balanceCardText} />
            </Pressable>
          </View>
        </View>
 
        <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel="Open investor account menu" onPress={() => setAccountMenuOpen(true)}
-         style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.2)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.11)', opacity: pressed ? 0.82 : 1 })}>
+          style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: colors.balanceCardStart, borderRadius: 999, backgroundColor: colors.balanceCardStart, opacity: pressed ? 0.82 : 1 })}>
          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
          <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700' }}>Investor account</Text>
          <Feather name="chevron-down" size={14} color={colors.balanceCardText} />
@@ -399,7 +397,7 @@ export default function InvestorHome() {
          </View>
          <Pressable testID="home-toggle-sensitive-values" accessibilityRole="button" accessibilityLabel={balanceHidden ? 'Show account balances' : 'Hide account balances'}
            onPress={() => setBalanceHidden(current => !current)} hitSlop={8}
-           style={({ pressed }) => ({ position: 'absolute', top: -2, right: 0, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(248, 251, 248, 0.12)', opacity: pressed ? 0.72 : 1 })}>
+            style={({ pressed }) => ({ position: 'absolute', top: -2, right: 0, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.balanceCardStart, opacity: pressed ? 0.72 : 1 })}>
             <Feather name={balanceHidden ? 'lock' : 'unlock'} size={15} color={colors.balanceCardText} />
          </Pressable>
          <Text testID="home-available-balance" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.balanceCardText, fontSize: 40, fontWeight: '700', letterSpacing: -0.9, lineHeight: 45, marginTop: 5, textAlign: 'center' }}>
@@ -416,8 +414,7 @@ export default function InvestorHome() {
     <View testID="home-fixed-dock-layer" pointerEvents="box-none" style={{ marginTop: -quickActionsOverlap, paddingHorizontal: 20, backgroundColor: 'transparent' }}>
     <MotionReveal pointerEvents="box-none" delay={MOTION.revealStagger}>
     <View testID="home-fixed-quick-actions"
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
-      <GlassLayers />
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
       {quickActions.map((action, index) => {
         const isPrimary = action.title === 'Deposit Funds';
         return (
@@ -801,5 +798,5 @@ export default function InvestorHome() {
       <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={() => setAccountMenuOpen(false)} style={{ flex: 1 }} />
     </View>
   </Modal>
-  </View></GlassEffectsProvider>;
+  </View>;
 }

@@ -12,7 +12,6 @@ import { first, list, messageOf, record, unwrap } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
-import { GlassLayers } from '@/components/GlassSurface';
 
 type SupportMode = 'help' | 'chat' | 'tickets';
 
@@ -296,14 +295,13 @@ export default function Messages() {
             padding: 15,
             marginBottom: 9,
             borderRadius: 18,
-            backgroundColor: colors.glassFill,
+            backgroundColor: colors.card,
             borderWidth: 1,
-            borderColor: colors.glassBorder,
+            borderColor: colors.border,
             overflow: 'hidden',
             opacity: pressed ? 0.78 : 1,
           })}
         >
-          <GlassLayers />
           <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
             <Feather name={topic.icon} size={18} color={colors.primary} />
           </View>

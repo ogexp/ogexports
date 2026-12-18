@@ -90,24 +90,14 @@ function countryCode(location: string) {
   return match ? countryAliases[match] : '';
 }
 
-function flagForCode(code: string) {
-  if (!/^[A-Z]{2}$/.test(code)) return '';
-  return String.fromCodePoint(...Array.from(code, letter => 0x1f1e6 + letter.charCodeAt(0) - 65));
-}
-
 function countryBadgeLabel(location: string) {
-  const text = location.trim();
+  const text = location.trim().replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim();
   if (!text) return '';
-  const hasFlag = Array.from(text).some(character => {
-    const point = character.codePointAt(0) ?? 0;
-    return point >= 0x1f1e6 && point <= 0x1f1ff;
-  });
-  if (hasFlag) return text;
   const normalized = text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const code = countryCode(text);
   if (!code) return text;
   const name = /^[a-z]{2}$/.test(normalized) ? countryNameByCode[code] ?? code : text;
-  return `${flagForCode(code)} ${name}`;
+  return name;
 }
 
 function countryDestinationLabel(destination: string) {

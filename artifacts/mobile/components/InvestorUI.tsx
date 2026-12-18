@@ -22,7 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { translateUi } from '@/lib/strings';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
-import { BrandBackdrop, GlassLayers } from '@/components/GlassSurface';
+import { BrandBackdrop } from '@/components/GlassSurface';
 import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
 import {
@@ -131,14 +131,12 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
 export function Card({ children, style, testID }: { children: React.ReactNode; style?: object; testID?: string }) {
   const colors = useColors();
   const flat = (StyleSheet.flatten(style as object) || {}) as { backgroundColor?: string };
-  // Semantic background overrides (status, warnings) keep their colour; glass only replaces the default surface.
-  const ordinarySurfaces = [colors.card, colors.background, colors.secondary, colors.muted, colors.input, colors.glassFill];
+  const ordinarySurfaces = [colors.card, colors.background, colors.secondary, colors.muted, colors.input];
   const semanticBackground = flat.backgroundColor && !ordinarySurfaces.includes(flat.backgroundColor) ? flat.backgroundColor : undefined;
   const cardShadow = Platform.OS === 'web'
-    ? { boxShadow: `0 10px 28px ${colors.glassShadow}` }
-    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 16, elevation: 2 };
-  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
-    {semanticBackground ? null : <GlassLayers />}
+    ? { boxShadow: `0 5px 16px ${colors.shadow}` }
+    : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 9, elevation: 2 };
+  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.card, borderColor: colors.border, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.card }]}>
     {children}
   </View>;
 }
