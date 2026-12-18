@@ -17,6 +17,7 @@ import { PortfolioHistoryCard } from '@/components/PortfolioHistoryCard';
 import {
   calculateExpectedProfitFromRoi,
   calculatePortfolioValueWithEstimates,
+  ensurePortfolioValueIncludesAvailableBalance,
   estimateDistributionDateFromInvestment,
   formatTargetReturnPercentage,
   formatContainerStatus,
@@ -151,6 +152,20 @@ export default function Portfolio() {
   const availableBalanceCurrency = amount(summary, ['available_balance']) == null
     ? walletCurrency || 'USD'
     : currency || walletCurrency || 'USD';
+  const activeInvestment = amount(summary, ['active_investment']);
+  const activeInvestmentUsd = amount(summary, ['active_investment_usd']);
+  const useUsdOpenInvestment = totalValueCurrency.toUpperCase() === 'USD' && activeInvestmentUsd != null;
+  const reportedOpenInvestment = useUsdOpenInvestment
+    ? activeInvestmentUsd
+    : activeInvestment ?? activeInvestmentUsd;
+  const reportedOpenInvestmentCurrency = useUsdOpenInvestment
+    || (activeInvestment == null && activeInvestmentUsd != null)
+    ? 'USD'
+    : currency || 'USD';
+  const reservedWalletBalance = amount(summary, ['pending_balance']) ?? amount(wallet, ['pending_balance']);
+  const reservedWalletBalanceCurrency = amount(summary, ['pending_balance']) == null
+    ? walletCurrency || 'USD'
+    : currency || walletCurrency || 'USD';
   const totalInvestment = amount(summary, ['total_investment']);
   const totalInvestmentUsd = amount(summary, ['total_investment_usd']);
   const invested = totalInvestment ?? totalInvestmentUsd ?? amount(summary, ['invested_capital']);
@@ -238,25 +253,46 @@ export default function Portfolio() {
     : assignedRows;
   const openRows = valuationRows.filter(row => row.category === 'Active' || row.category === 'Pending');
   const valuationCurrency = totalValueCurrency.toUpperCase();
-  const valuationCurrencyMatches = valuationCurrency === availableBalanceCurrency.toUpperCase()
-    && openRows.every(row => row.investedAmount != null && row.investmentCurrency === valuationCurrency)
-    && (pendingCredits == null || pendingDistributionCurrency.toUpperCase() === valuationCurrency);
-  const openInvestmentValue = openRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0);
+  const availableCurrencyMatches = valuationCurrency === availableBalanceCurrency.toUpperCase();
+  const pendingCurrencyMatches = pendingDistributionCurrency.toUpperCase() === valuationCurrency;
+  const reservedBalanceCurrencyMatches = reservedWalletBalance == null
+    || reservedWalletBalanceCurrency.toUpperCase() === valuationCurrency;
+  const summaryPrincipalCurrencyMatches = reportedOpenInvestment != null
+    && reportedOpenInvestmentCurrency.toUpperCase() === valuationCurrency;
+  const rowPrincipalCurrencyMatches = openRows.length > 0
+    && openRows.every(row => row.investedAmount != null && row.investmentCurrency === valuationCurrency);
+  const openInvestmentValue = summaryPrincipalCurrencyMatches
+    ? reportedOpenInvestment
+    : rowPrincipalCurrencyMatches
+      ? openRows.reduce((total, row) => total + (row.investedAmount ?? 0), 0)
+      : 0;
+  const openInvestmentSourceMatches = summaryPrincipalCurrencyMatches
+    || rowPrincipalCurrencyMatches
+    || (reportedOpenInvestment == null && openRows.length === 0);
   const activeTradeProfit = valuationRows
     .filter(row => row.category === 'Active' && row.investmentCurrency === valuationCurrency)
     .reduce((total, row) => total + (row.estimatedProfit ?? 0), 0);
   const pendingDistribution = pendingDistributionWithEstimates(
     pendingCredits,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    pendingCurrencyMatches,
   );
-  const totalValue = calculatePortfolioValueWithEstimates(
+  const calculatedTotalValue = calculatePortfolioValueWithEstimates(
     totalPortfolioValue ?? totalPortfolioValueUsd,
     availableBalance,
     openInvestmentValue,
     pendingCredits,
     activeTradeProfit,
-    valuationCurrencyMatches,
+    availableCurrencyMatches
+      && pendingCurrencyMatches
+      && reservedBalanceCurrencyMatches
+      && openInvestmentSourceMatches,
+    reservedWalletBalance,
+  );
+  const totalValue = ensurePortfolioValueIncludesAvailableBalance(
+    calculatedTotalValue,
+    availableBalance,
+    availableCurrencyMatches,
   );
   const visibleRows = assignedRows.filter(row => row.category === selectedTab);
   const uncategorizedRows = assignedRows.filter(row => row.category == null);
@@ -474,7 +510,7 @@ export default function Portfolio() {
         {([
           ['Total Invested', invested, investedCurrency, 'briefcase', colors.primary],
           ['Distributed Returns', distributed, distributedCurrency, 'trending-up', colors.stageSettled],
-          ['Pending Distribution', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFunding],
+          ['Pending Distributions', pendingDistribution, pendingDistributionCurrency, 'clock', colors.stageFunding],
           ['Available Balance', availableBalance, walletCurrency || 'USD', 'credit-card', colors.allocationBalance],
         ] as [string, number | null, string, keyof typeof Feather.glyphMap, string][]).map(([label, value, sourceCurrency, icon, accent]) =>
           <SummaryMetric

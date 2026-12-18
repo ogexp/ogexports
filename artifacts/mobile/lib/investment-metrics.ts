@@ -32,12 +32,14 @@ export function calculatePortfolioValueWithEstimates(
   pendingCredits: number | null,
   activeTradeProfit: number,
   sameCurrency: boolean,
+  reservedWalletBalance: number | null = null,
 ): number | null {
   if (!sameCurrency) return reportedTotal;
 
   const safeAmount = (value: number | null) =>
     value != null && Number.isFinite(value) ? Math.max(0, value) : 0;
   const capitalAndCredits = safeAmount(availableBalance)
+    + safeAmount(reservedWalletBalance)
     + safeAmount(openInvestmentValue)
     + safeAmount(pendingCredits);
 
@@ -64,10 +66,10 @@ export function resolveDistributedReturns(
   distributedReturnsUsd: number | null,
   fallbackCurrency: string,
 ): { value: number | null; currency: string } {
-  if (totalProfitEarned != null) return { value: totalProfitEarned, currency: fallbackCurrency };
-  if (totalProfitEarnedUsd != null) return { value: totalProfitEarnedUsd, currency: 'USD' };
   if (distributedReturns != null) return { value: distributedReturns, currency: fallbackCurrency };
   if (distributedReturnsUsd != null) return { value: distributedReturnsUsd, currency: 'USD' };
+  if (totalProfitEarned != null) return { value: totalProfitEarned, currency: fallbackCurrency };
+  if (totalProfitEarnedUsd != null) return { value: totalProfitEarnedUsd, currency: 'USD' };
   return { value: null, currency: fallbackCurrency };
 }
 
