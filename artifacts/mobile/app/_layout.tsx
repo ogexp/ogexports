@@ -27,6 +27,7 @@ import { record } from '@/lib/data';
 import { translateUi } from '@/lib/strings';
 import { MOTION, MotionProvider, useMotion } from '@/lib/motion';
 import { goBackOrReplace } from '@/lib/safe-navigation';
+import { StackHeaderGlass } from '@/components/StackHeaderGlass';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -189,7 +190,9 @@ function RootLayoutNav() {
         gestureEnabled: true,
         headerBackTitle: t('Back'),
         headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: 'transparent' },
+        headerBackground: () => <StackHeaderGlass />,
+        headerShadowVisible: false,
         headerTitleStyle: { color: colors.foreground },
         headerLeft: safeBackButton('/(tabs)', 'stack-header-back'),
         contentStyle: { backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' },

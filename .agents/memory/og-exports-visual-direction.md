@@ -5,7 +5,7 @@ description: The requested premium glass mobile UI with branded teal backgrounds
 
 Keep a calm premium visual language with warm off-white surfaces and muted gold only as a small accent. The user requested that the mobile splash match their supplied dark-teal OG artwork and that mobile brand-green accents use that same teal hue. This mobile change does not authorize restyling the web portal. Use moderate heading sizes and weights; avoid oversized heavy type or making all app surfaces dark. Light is the default appearance; users can choose Light, Dark, or System.
 
-Use premium glass-style cards throughout the mobile app, over soft branded colour-wash backgrounds like the user's supplied pastel-card reference. This restores the previous glass treatment across shared and custom mobile surfaces without changing content hierarchy or functionality.
+Use premium glass-style cards throughout the mobile app, over soft branded colour-wash backgrounds like the user's supplied pastel-card reference. Give every visible page-title header the same branded background wash and translucent glass treatment; do not leave an opaque white top bar.
 
 **Why:** The user asked to reverse the recent opaque redesign and bring the app's glass effect back.
 
