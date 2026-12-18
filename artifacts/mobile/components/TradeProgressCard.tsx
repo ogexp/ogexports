@@ -79,6 +79,7 @@ export function TradeProgressCard({
           const inProgress = update?.status === 'in_progress';
           const notStarted = update?.status === 'not_started';
           const stageColor = colors[TRADE_STAGE_COLOR_TOKENS[stage.key]];
+          const stageTextColor = stage.key === 'funding' ? colors.accentText : stageColor;
           const completedColor = stageColor;
           const inProgressColor = stageColor;
           const markerColor = completed ? completedColor : inProgress ? inProgressColor : colors.border;
@@ -86,7 +87,7 @@ export function TradeProgressCard({
           const updateDate = update?.occurredAt
             ? eventDate(update.occurredAt, variant !== 'opportunity')
             : '';
-          const rowStatusColor = completed ? completedColor : inProgress ? inProgressColor : colors.mutedForeground;
+          const rowStatusColor = completed ? stageTextColor : inProgress ? stageTextColor : colors.mutedForeground;
 
           return <MotionReveal key={`${stage.key}-${statusLabel}`} style={{ flexDirection: 'row', gap: 12, minHeight: index === TRADE_STAGES.length - 1 ? 58 : 75 }}>
             <View style={{ width: 25, alignItems: 'center' }}>

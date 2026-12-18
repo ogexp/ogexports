@@ -23,6 +23,18 @@ test('mobile brand accents use the supplied splash reference teal', () => {
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
 
+test('the requested gold drives mobile accents while gold text stays readable', () => {
+  for (const name of ['light', 'dark']) {
+    const theme = colors[name];
+    assert.equal(theme.accent, '#F0B43D');
+    assert.equal(theme.allocationProfits, theme.accent);
+    assert.equal(theme.stageFunding, theme.accent);
+    assert.ok(contrast(theme.accentForeground, theme.accent) >= 4.5, `${name} gold badge label`);
+    assert.ok(contrast(theme.accentText, theme.background) >= 4.5, `${name} gold text`);
+    assert.ok(contrast(theme.statusPending, theme.statusPendingBackground) >= 4.5, `${name} pending label`);
+  }
+});
+
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
