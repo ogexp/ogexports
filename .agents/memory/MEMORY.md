@@ -12,6 +12,7 @@
 - [Notification preference migration](investor-notification-preference-migration.md) — category preferences override matching legacy settings without dropping old keys or changing email/push controls.
 - [Expo DevTools runtime](expo-devtools-runtime.md) — a missing libglib can break the optional debugger without blocking Metro or the app preview.
 - [Expo workflow log freshness](expo-workflow-log-freshness.md) — when Metro errors conflict with exports, restart the managed Expo workflow and inspect fresh logs before changing code.
+- [Expo preview stale session](expo-preview-stale-session.md) — if Expo Go still shows UI absent from current source, reopen the active Replit QR/link after confirming Metro serves the fresh bundle.
 - [Expo Go RTL reload behavior](expo-go-rtl-reload.md) — avoid automatic app reloads in Expo Go when authenticated profile preferences switch text direction.
 - [OG Exports Expo and GitHub separation](og-exports-expo-account.md) — build OG Exports on its confirmed `og-exports-50` Expo project and `ogexp/ogexports` repo, never OG Landmark's.
 - [Android splash release resource](android-splash-release-resource.md) — the Expo splash plugin needs a valid image path so EAS generates the Android drawable referenced by its splash theme.
