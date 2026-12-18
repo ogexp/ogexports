@@ -23,21 +23,23 @@ test('mobile brand accents use the supplied splash reference teal', () => {
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
 
-test('the requested gold stays limited to small mobile highlights', () => {
-  assert.equal(colors.light.highlightGold, '#F0B43D');
-  assert.equal(colors.dark.highlightGold, '#F0B43D');
-  assert.equal(colors.light.accent, '#B99A64');
-  assert.equal(colors.dark.accent, '#D0B47A');
-  assert.notEqual(colors.light.allocationProfits, colors.light.highlightGold);
-  assert.notEqual(colors.dark.stageFunding, colors.dark.highlightGold);
-  assert.ok(contrast(colors.light.accentForeground, colors.light.highlightGold) >= 4.5);
-  assert.ok(contrast(colors.dark.accentForeground, colors.dark.highlightGold) >= 4.5);
-  assert.ok(contrast(colors.light.accentText, colors.light.background) >= 4.5);
-  assert.ok(contrast(colors.dark.accentText, colors.dark.background) >= 4.5);
-  const home = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
-  const progress = readFileSync(new URL('../components/TradeProgressCard.tsx', import.meta.url), 'utf8');
-  assert.match(home, /backgroundColor: colors\.highlightGold/);
-  assert.match(progress, /stage\.key === 'funding' \? colors\.highlightGold : stageColor/);
+test('all mobile gold theme tokens use the requested shade', () => {
+  for (const name of ['light', 'dark']) {
+    const theme = colors[name];
+    for (const token of ['accent', 'statusPending', 'allocationProfits', 'stageFunding']) {
+      assert.equal(theme[token], '#F0B43D', `${name} ${token}`);
+    }
+    assert.ok(contrast(theme.accentForeground, theme.accent) >= 4.5, `${name} gold fill label`);
+    assert.ok(contrast(theme.accentText, theme.background) >= 4.5, `${name} accent text`);
+    assert.ok(contrast(theme.statusPendingText, theme.background) >= 4.5, `${name} pending text`);
+    assert.ok(contrast(theme.stageFundingText, theme.background) >= 4.5, `${name} funding label`);
+    assert.match(theme.canvasWashGold, /^rgba\(240, 180, 61,/);
+    assert.match(theme.glassTintGold, /^rgba\(240, 180, 61,/);
+  }
+  const logo = readFileSync(new URL('../assets/images/og-official-mark.svg', import.meta.url), 'utf8');
+  const pdfLogo = readFileSync(new URL('./pdf-logo.ts', import.meta.url), 'utf8');
+  assert.match(logo, /stroke="#F0B43D"/);
+  assert.match(pdfLogo, /stroke="#F0B43D"/);
 });
 
 test('brand buttons and body text remain readable in light and dark appearances', () => {

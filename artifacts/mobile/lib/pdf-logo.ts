@@ -20,7 +20,7 @@ const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 130 880 65
 <use href="#og-g-outline"/><use href="#og-g"/>
 <circle cx="390" cy="510" r="253" fill="none" stroke="#0d3d2e" stroke-width="76"/>
 <circle cx="390" cy="510" r="253" fill="none" stroke="url(#og-metal)" stroke-width="60"/>
-<path d="M510 372 A185 185 0 0 0 510 648" fill="none" stroke="#d4a53a" stroke-width="5" stroke-linecap="round"/>
+<path d="M510 372 A185 185 0 0 0 510 648" fill="none" stroke="#F0B43D" stroke-width="5" stroke-linecap="round"/>
 <g fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="8" stroke-linecap="round">
   <path d="M202 442 A200 200 0 0 1 355 313"/><path d="M445 442 A200 200 0 0 1 595 313"/>
 </g>

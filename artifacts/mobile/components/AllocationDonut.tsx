@@ -65,7 +65,7 @@ export function AllocationDonut({
 }: Props) {
   const colors = useColors();
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const palette = [colors.primary, colors.accent, colors.statusPending, colors.secondaryForeground, colors.mutedForeground];
+  const palette = [colors.primary, colors.accent, colors.allocationPending, colors.secondaryForeground, colors.mutedForeground];
   const slices = data.flatMap((item, index) =>
     item.value != null && Number.isFinite(item.value) && item.value > 0
       ? [{ item, index }]
