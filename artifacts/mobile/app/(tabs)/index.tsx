@@ -374,7 +374,7 @@ export default function InvestorHome() {
                 <Feather name="bell" size={17} color={colors.balanceCardText} />
                 {unreadNotificationCount > 0 ? <View
                   testID="home-notification-count"
-                  style={{ position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, borderWidth: 1, borderColor: colors.balanceCardStart, backgroundColor: colors.highlightGold, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text numberOfLines={1} style={{ color: colors.accentForeground, fontSize: 8, lineHeight: 11, fontWeight: '700' }}>
                     {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
@@ -391,7 +391,7 @@ export default function InvestorHome() {
 
         <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel={`Open investor account menu for ${name}`} onPress={() => setAccountMenuOpen(true)}
           style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 15, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.24)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.12)', opacity: pressed ? 0.82 : 1 })}>
-         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.highlightGold }} />
           <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 12, fontWeight: '700', maxWidth: 205 }}>{name}</Text>
          <Feather name="chevron-down" size={14} color={colors.balanceCardText} />
        </Pressable>

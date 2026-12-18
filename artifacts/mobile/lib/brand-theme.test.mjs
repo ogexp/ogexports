@@ -23,16 +23,21 @@ test('mobile brand accents use the supplied splash reference teal', () => {
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
 
-test('the requested gold drives mobile accents while gold text stays readable', () => {
-  for (const name of ['light', 'dark']) {
-    const theme = colors[name];
-    assert.equal(theme.accent, '#F0B43D');
-    assert.equal(theme.allocationProfits, theme.accent);
-    assert.equal(theme.stageFunding, theme.accent);
-    assert.ok(contrast(theme.accentForeground, theme.accent) >= 4.5, `${name} gold badge label`);
-    assert.ok(contrast(theme.accentText, theme.background) >= 4.5, `${name} gold text`);
-    assert.ok(contrast(theme.statusPending, theme.statusPendingBackground) >= 4.5, `${name} pending label`);
-  }
+test('the requested gold stays limited to small mobile highlights', () => {
+  assert.equal(colors.light.highlightGold, '#F0B43D');
+  assert.equal(colors.dark.highlightGold, '#F0B43D');
+  assert.equal(colors.light.accent, '#B99A64');
+  assert.equal(colors.dark.accent, '#D0B47A');
+  assert.notEqual(colors.light.allocationProfits, colors.light.highlightGold);
+  assert.notEqual(colors.dark.stageFunding, colors.dark.highlightGold);
+  assert.ok(contrast(colors.light.accentForeground, colors.light.highlightGold) >= 4.5);
+  assert.ok(contrast(colors.dark.accentForeground, colors.dark.highlightGold) >= 4.5);
+  assert.ok(contrast(colors.light.accentText, colors.light.background) >= 4.5);
+  assert.ok(contrast(colors.dark.accentText, colors.dark.background) >= 4.5);
+  const home = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+  const progress = readFileSync(new URL('../components/TradeProgressCard.tsx', import.meta.url), 'utf8');
+  assert.match(home, /backgroundColor: colors\.highlightGold/);
+  assert.match(progress, /stage\.key === 'funding' \? colors\.highlightGold : stageColor/);
 });
 
 test('brand buttons and body text remain readable in light and dark appearances', () => {
