@@ -23,6 +23,7 @@ import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { translateUi } from '@/lib/strings';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { BrandBackdrop, GlassLayers } from '@/components/GlassSurface';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
 import {
   shouldPlayTransactionChime,
@@ -508,8 +509,8 @@ export function SuccessFeedback({
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 24,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
+         paddingTop: safeAreaSpacing('top', insets.top),
+         paddingBottom: safeAreaSpacing('bottom', insets.bottom),
         backgroundColor: 'rgba(8, 18, 13, 0.32)',
         opacity: reduceMotion ? 1 : opacity,
       }}
@@ -666,7 +667,7 @@ export function ConfirmationSheet({
         borderTopRightRadius: 28,
         paddingHorizontal: 22,
         paddingTop: 12,
-        paddingBottom: Math.max(insets.bottom, 18) + 12,
+         paddingBottom: safeAreaSpacing('bottom', insets.bottom, { minimum: 18, extra: 12 }),
       }}>
         <View style={{ width: 38, height: 4, borderRadius: 3, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 20 }} />
         <Text style={{ color: colors.foreground, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>

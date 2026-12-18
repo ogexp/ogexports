@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotionReveal, motionHaptic } from '@/lib/motion';
 import { buildTwoFactorVerifyPayload, normalizeAuthResponse } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 export default function Verify() {
   const { challenge, acceptSession } = useAuth();
@@ -83,8 +84,8 @@ export default function Verify() {
     contentInsetAdjustmentBehavior="never"
     contentContainerStyle={{
       flexGrow: 1,
-      paddingTop: Platform.OS === 'ios' ? 0 : insets.top + 28,
-      paddingBottom: insets.bottom + 24,
+       paddingTop: Platform.OS === 'ios' ? 0 : safeAreaSpacing('top', insets.top, { extra: 28 }),
+       paddingBottom: safeAreaSpacing('bottom', insets.bottom, { extra: 24 }),
       paddingHorizontal: 20,
       justifyContent: 'center',
     }}

@@ -59,7 +59,7 @@ export default function LegalContent() {
         }
         const file = new File(Paths.cache, filename);
         file.create({ overwrite: true });
-        file.write(contents);
+        await file.write(contents);
         await Sharing.shareAsync(file.uri, {
           mimeType: 'text/plain',
           dialogTitle: selectedDocument.title,

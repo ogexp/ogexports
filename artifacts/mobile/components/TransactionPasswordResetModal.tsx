@@ -13,6 +13,7 @@ import { messageOf, unwrap } from '@/lib/data';
 import { useColors } from '@/hooks/useColors';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 type TransactionPasswordForm = {
   login: string;
@@ -83,7 +84,7 @@ export function TransactionPasswordResetModal({ visible, onClose, onSuccess }: P
         borderWidth: 1,
         borderColor: colors.border,
         padding: 20,
-        paddingBottom: Math.max(insets.bottom, 16) + 10,
+         paddingBottom: safeAreaSpacing('bottom', insets.bottom, { minimum: 16, extra: 10 }),
       }}>
         <TransactionPasswordResetForm
           key={formKey}

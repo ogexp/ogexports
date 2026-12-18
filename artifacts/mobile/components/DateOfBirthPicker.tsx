@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { useOptionalAppPreferences } from '@/context/AppPreferencesContext';
 import { useColors } from '@/hooks/useColors';
@@ -204,7 +205,7 @@ export function DateOfBirthPicker({
           maxHeight: '92%',
           alignSelf: 'center',
           paddingTop: 10,
-          paddingBottom: Math.max(insets.bottom, 14),
+           paddingBottom: safeAreaSpacing('bottom', insets.bottom, { minimum: 14 }),
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
           borderWidth: 1,

@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { useGetPublicInvestorAppSettings, getGetPublicInvestorAppSettingsQueryKey, useGetInvestorAdminConversation, useGetInvestorConversationMessages, useSendInvestorConversationMessage, useGetInvestorSupportTickets, useCreateInvestorSupportTicket } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback } from '@/components/InvestorUI';
 import { first, list, messageOf, record, unwrap } from '@/lib/data';
@@ -382,7 +383,7 @@ export default function Messages() {
             </ChatBubbleReveal>;
           }}
         /> : null}
-        {conversationId ? <View style={{ paddingBottom: insets.bottom }}>
+        {conversationId ? <View style={{ paddingBottom: safeAreaSpacing('bottom', insets.bottom) }}>
           {chatSentVisible ? <MotionReveal key={chatSentCount}>
             <View accessibilityLiveRegion="polite" testID="chat-message-sent" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginBottom: 7, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.lightGreen }}>
               <Feather name="check" size={13} color={colors.primary} />

@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { Feather } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/LocalizedText';
@@ -116,7 +117,7 @@ export function CountryPicker({
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             paddingTop: 10,
-            paddingBottom: Math.max(insets.bottom, 14),
+             paddingBottom: safeAreaSpacing('bottom', insets.bottom, { minimum: 14 }),
             borderTopWidth: 1,
             borderColor: colors.border,
           }}>

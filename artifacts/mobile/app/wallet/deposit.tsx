@@ -33,6 +33,7 @@ import { motionHaptic } from '@/lib/motion';
 import { createTransactionReceipt, saveTransactionReceipt } from '@/lib/transaction-receipt';
 import { rememberFinancialDetail } from '@/lib/financial-detail-cache';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 const depositStages = ['Submitted', 'Under Review', 'Verified', 'Credited'] as const;
 const verificationStatuses = new Set(['approved', 'verified']);
@@ -755,8 +756,8 @@ export default function Deposit() {
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 22,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
+         paddingTop: safeAreaSpacing('top', insets.top),
+         paddingBottom: safeAreaSpacing('bottom', insets.bottom),
         backgroundColor: 'rgba(8, 18, 13, 0.48)',
       }}>
         <Pressable

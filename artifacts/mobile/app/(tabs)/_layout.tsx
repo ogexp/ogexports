@@ -4,7 +4,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
@@ -13,6 +13,7 @@ import { translateUi } from '@/lib/strings';
 import { MOTION, useMotion } from '@/lib/motion';
 import { TabBarBehaviorProvider, useTabBarBehavior } from '@/context/TabBarBehaviorContext';
 import { GlassLayers } from '@/components/GlassSurface';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 function NativeLayout() {
   const colors = useColors();
@@ -92,7 +93,7 @@ function ClassicLayout() {
       headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.mutedForeground,
       tabBarStyle: {
         position: 'absolute', left: 14, right: 14,
-        bottom: isWeb ? 0 : isAndroid ? Math.max(insets.bottom - 4, 8) : Math.max(insets.bottom, 10),
+        bottom: isWeb ? safeAreaSpacing('bottom', insets.bottom) : isAndroid ? Math.max(insets.bottom - 4, 8) : Math.max(insets.bottom, 10),
         height: isWeb ? 84 : isAndroid ? 70 : 70,
         paddingTop: isWeb ? 2 : isAndroid ? 0 : 4,
         paddingBottom: isWeb ? 34 : 0,

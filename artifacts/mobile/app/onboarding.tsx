@@ -4,7 +4,8 @@ import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router } from 'expo-router';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { Action, Card } from '@/components/InvestorUI';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -318,6 +319,7 @@ function OnboardingIllustration({ kind, stageA, stageB, stageC, reduceMotion }: 
 export default function Onboarding() {
   const { completeOnboarding } = useAuth();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { reduceMotion } = useMotion();
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
@@ -443,7 +445,14 @@ export default function Onboarding() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 22 }}>
+    <View style={{
+      flex: 1,
+      backgroundColor: colors.background,
+      paddingTop: safeAreaSpacing('top', insets.top),
+      paddingBottom: safeAreaSpacing('bottom', insets.bottom),
+      paddingLeft: safeAreaSpacing('left', insets.left, { extra: 22 }),
+      paddingRight: safeAreaSpacing('right', insets.right, { extra: 22 }),
+    }}>
       <RouteBrandBackdrop />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: Platform.OS === 'ios' ? 0 : 10 }}>
         <BrandMark width={56} />
@@ -475,6 +484,6 @@ export default function Onboarding() {
       <Pressable onPress={() => void finish('/(auth)/login')} style={{ alignSelf: 'center', paddingVertical: 18, paddingHorizontal: 10 }}>
         <Text style={{ color: colors.primary, fontWeight: '700' }}>Already have an account? Sign In</Text>
       </Pressable>
-    </SafeAreaView>
+    </View>
   );
 }

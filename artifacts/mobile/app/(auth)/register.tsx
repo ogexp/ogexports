@@ -15,6 +15,7 @@ import { MOTION, MotionReveal, motionHaptic } from '@/lib/motion';
 import { goBackOrReplace } from '@/lib/safe-navigation';
 import { normalizeAuthResponse, readEmailVerificationChallenge } from '@/lib/auth-response';
 import { RouteBrandBackdrop } from "@/components/GlassSurface";
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 const PASSWORD_POLICY_MESSAGE = 'Use 8–128 characters with uppercase and lowercase letters, a number, and a symbol.';
 
@@ -154,8 +155,12 @@ export default function Register() {
     }
   }
 
-  const topInset = Platform.OS === 'web' ? 72 : Platform.OS === 'ios' ? insets.top : insets.top + 10;
-  const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom + 24;
+  const topInset = Platform.OS === 'web'
+    ? safeAreaSpacing('top', insets.top, { extra: 72 })
+    : Platform.OS === 'ios' ? insets.top : insets.top + 10;
+  const bottomInset = Platform.OS === 'web'
+    ? safeAreaSpacing('bottom', insets.bottom, { extra: 34 })
+    : insets.bottom + 24;
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}><RouteBrandBackdrop /><KeyboardAwareScrollViewCompat
       style={{ flex: 1, backgroundColor: 'transparent' }}

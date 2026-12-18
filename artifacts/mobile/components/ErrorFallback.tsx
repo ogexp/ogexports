@@ -13,6 +13,7 @@ import { useColors } from '@/hooks/useColors';
 import { Feather } from '@expo/vector-icons';
 import { reloadAppAsync } from 'expo';
 import { GlassPopupSurface } from '@/components/GlassPopupSurface';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -58,7 +59,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           style={({ pressed }) => [
             styles.topButton,
             {
-              top: insets.top + 16,
+              top: safeAreaSpacing('top', insets.top, { extra: 16 }),
               backgroundColor: colors.card,
               opacity: pressed ? 0.8 : 1,
             },
@@ -136,7 +137,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                 style={styles.modalScrollView}
                 contentContainerStyle={[
                   styles.modalScrollContent,
-                  { paddingBottom: insets.bottom + 16 },
+                  { paddingBottom: safeAreaSpacing('bottom', insets.bottom, { extra: 16 }) },
                 ]}
                 showsVerticalScrollIndicator
               >

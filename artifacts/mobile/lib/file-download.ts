@@ -48,7 +48,7 @@ export async function shareInvestorFile(downloadUrl: string, name: string, origi
   }
   const file = new File(Paths.cache, `${safeName}.${extension}`);
   file.create({ overwrite: true });
-  file.write(contents);
+  await file.write(contents);
 
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('File sharing is not available on this device.');

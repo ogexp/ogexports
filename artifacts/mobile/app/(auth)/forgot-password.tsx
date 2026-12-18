@@ -15,6 +15,7 @@ import { useColors } from '@/hooks/useColors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOTION, MotionReveal, motionHaptic } from '@/lib/motion';
 import { RouteBrandBackdrop } from '@/components/GlassSurface';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 export default function ForgotPassword() {
   const colors = useColors();
@@ -118,7 +119,9 @@ export default function ForgotPassword() {
         contentContainerStyle={{
           flexGrow: 1,
           paddingTop: 14,
-          paddingBottom: Platform.OS === 'web' ? 34 : insets.bottom + 20,
+          paddingBottom: Platform.OS === 'web'
+            ? safeAreaSpacing('bottom', insets.bottom, { extra: 34 })
+            : safeAreaSpacing('bottom', insets.bottom, { extra: 20 }),
           paddingHorizontal: 20,
           justifyContent: 'center',
         }}

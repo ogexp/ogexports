@@ -1,4 +1,5 @@
 import { BalanceGlass } from '@/components/BalanceGlass';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import React, { useCallback, useEffect, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -734,8 +735,8 @@ export default function InvestorHome() {
         borderRightWidth: 1,
         borderTopRightRadius: 26,
         borderBottomRightRadius: 26,
-        paddingTop: insets.top + 10,
-        paddingBottom: Math.max(insets.bottom, 12),
+        paddingTop: safeAreaSpacing('top', insets.top, { extra: 10 }),
+        paddingBottom: safeAreaSpacing('bottom', insets.bottom, { minimum: 12 }),
         paddingHorizontal: 17,
         shadowColor: colors.shadowColor,
         shadowOffset: { width: 4, height: 0 },

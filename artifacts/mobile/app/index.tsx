@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { MOTION, useMotion } from '@/lib/motion';
 import * as SplashScreen from 'expo-splash-screen';
+import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 
 const INTRO_MIN_DURATION = 7000;
 const MARK_ASPECT = 490 / 560;
@@ -16,7 +17,9 @@ export default function Entry() {
   const colors = useColors();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const footerBottom = Math.max(28, Math.min(64, height * 0.07)) + insets.bottom;
+  const footerBottom = safeAreaSpacing('bottom', insets.bottom, {
+    extra: Math.max(28, Math.min(64, height * 0.07)),
+  });
   const { reduceMotion, motionSettingsReady } = useMotion();
   const useNativeDriver = Platform.OS !== 'web';
   const textBlockWidth = Math.min(Math.max(width - 48, 0), 400);
