@@ -39,11 +39,11 @@ Use spacious typography, rounded cards with subtle borders and shadows, and ligh
 
 On Home, preserve the supplied screenshot's layout: a full-width brand gradient hero and a floating glass action dock with Deposit Funds, Invest Now, Withdraw Funds, and View Portfolio. Keep the balance API-driven, preserve the privacy toggle, and keep the decorative circles subtle. The main content begins with Account Overview, followed by verification and investment summaries; move Portfolio Performance and Recent Transactions lower.
 
-Keep the Home balance hero and its four-action dock fixed together at the top; only the account overview and the rest of the page below them should scroll.
+Keep the Home balance hero and its four-action glass dock in the same scrolling content as Account Overview and the rest of the page. The bottom tab bar remains fixed and visible.
 
-**Why:** The user explicitly asked for the green card and Deposit/Invest/Withdrawal/View Portfolio card to stay fixed while the remaining Home content scrolls. They clarified that the background behind the quick-action card, below the green hero, must also move rather than remaining a fixed panel.
+**Why:** The user later asked for the green balance card and quick actions to scroll away with the rest of Home, superseding the earlier request to keep those two cards fixed.
 
-**How to apply:** Fix only the hero and actual glass action card, not a full-height background panel behind the actions. The scrolling plane must extend behind both lower rounded hero corners, not start below them; the user specifically corrected stationary patches there. Transparent overlay/corner areas must pass drag gestures through while controls remain tappable. Keep branded background inside scrolling content with measured fixed-control clearance. Preserve privacy, navigation, pull-to-refresh and bottom-navigation clearance.
+**How to apply:** Keep the hero and dock in the Home scroll flow; do not reserve space for a fixed hero or quick-action overlay. Preserve the live balance, privacy toggle, safe-area spacing, pull-to-refresh, branded background, and fixed-visible bottom navigation.
 
 For Home's My Investments card, limit the admin-status change to its Container Status value. Preserve the existing card layout and Portfolio Performance section; do not change unrelated refresh or dashboard elements.
 
