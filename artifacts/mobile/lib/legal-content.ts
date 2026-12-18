@@ -273,6 +273,57 @@ export function legalDocumentFileContent(
   ].join('\n');
 }
 
+function escapeLegalHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character);
+}
+
+export function legalDocumentPdfHtml(
+  document: LegalDocument,
+  language: 'en' | 'ur' | 'ar',
+  isPendingDraft: boolean,
+): string {
+  const rtl = language !== 'en';
+  const sourceLabel = language === 'ur'
+    ? 'اردو ترجمے کا مسودہ · ماہر کا جائزہ باقی ہے'
+    : language === 'ar'
+      ? 'مسودة الترجمة العربية · بانتظار المراجعة المتخصصة'
+      : 'Approved English source';
+  const draftLabel = language === 'ur'
+    ? 'ترجمے کا مسودہ — ماہر کا جائزہ باقی ہے۔ یہ ترجمہ منظور شدہ نہیں۔ منظور شدہ انگریزی اصل ایپ میں دستیاب ہے۔'
+    : language === 'ar'
+      ? 'مسودة ترجمة — بانتظار المراجعة المتخصصة. هذه الترجمة غير معتمدة. المصدر الإنجليزي المعتمد متاح في التطبيق.'
+      : 'Translation draft — qualified review pending. This translation is not approved. The approved English source is available in the app.';
+  const summaryLabel = language === 'ur' ? 'خلاصہ' : language === 'ar' ? 'الملخص' : 'Summary';
+  const safe = escapeLegalHtml;
+  const sections = document.sections.map(section => {
+    const paragraphs = (section.paragraphs ?? []).map(paragraph => `<p>${safe(paragraph)}</p>`).join('');
+    const bullets = section.bullets?.length
+      ? `<ul>${section.bullets.map(bullet => `<li>${safe(bullet)}</li>`).join('')}</ul>`
+      : '';
+    return `<section class="legal-section"><h2>${safe(section.heading)}</h2>${paragraphs}${bullets}</section>`;
+  }).join('');
+  return `<!doctype html><html lang="${language}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><style>
+    .legal-meta{color:#61746a;font-size:10px;margin:0 0 12px}
+    .legal-summary{padding:12px 14px;border-inline-start:3px solid #0A3637;background:#f3f7f5;margin:0 0 20px}
+    .legal-draft{padding:12px 14px;border-inline-start:3px solid #F0B43D;background:#fff8e7;margin:0 0 18px}
+    .legal-section{margin:0 0 16px}
+    .legal-section h2{font-size:14px;line-height:1.4;margin:17px 0 7px;break-after:avoid;page-break-after:avoid}
+    .legal-section p,.legal-section li{font-size:11px;line-height:1.6;margin:0 0 7px;white-space:pre-wrap}
+    .legal-section ul{padding-inline-start:22px;margin:0 0 8px}
+  </style></head><body><article class="legal-document">
+    <p class="legal-meta">${safe(sourceLabel)}</p>
+    ${isPendingDraft ? `<p class="legal-draft">${safe(draftLabel)}</p>` : ''}
+    <p class="legal-summary"><strong>${safe(summaryLabel)}:</strong> ${safe(document.summary)}</p>
+    ${sections}
+  </article></body></html>`;
+}
+
 export function legalDocumentFilename(
   section: string,
   language: 'en' | 'ur' | 'ar',
@@ -280,4 +331,13 @@ export function legalDocumentFilename(
 ): string {
   const safeSection = section.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'policy';
   return `og-exports-${safeSection}-${language}${isPendingDraft ? '-draft' : ''}.txt`;
+}
+
+export function legalDocumentPdfFilename(
+  section: string,
+  language: 'en' | 'ur' | 'ar',
+  isPendingDraft: boolean,
+): string {
+  const safeSection = section.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'policy';
+  return `og-exports-${safeSection}-${language}${isPendingDraft ? '-draft' : ''}.pdf`;
 }

@@ -7,8 +7,15 @@ import { useLocalSearchParams } from 'expo-router';
 import { Action, Card, EmptyState, Screen } from '@/components/InvestorUI';
 import { useColors } from '@/hooks/useColors';
 import { useAppPreferences } from '@/context/AppPreferencesContext';
-import { LEGAL_DOCUMENTS, legalDocumentFilename, legalDocumentFileContent } from '@/lib/legal-content';
+import {
+  LEGAL_DOCUMENTS,
+  legalDocumentFileContent,
+  legalDocumentFilename,
+  legalDocumentPdfFilename,
+  legalDocumentPdfHtml,
+} from '@/lib/legal-content';
 import { getLegalDocumentForPreference } from '@/lib/legal-content-translations';
+import { saveHtmlAsPdf } from '@/lib/pdf-export';
 import { localizedAlert as Alert, translateUi } from '@/lib/strings';
 
 export default function LegalContent() {
@@ -37,36 +44,47 @@ export default function LegalContent() {
   const selectedDocument = document;
   const isPendingDraft = language !== 'en' && !showEnglishSource;
   const fileLanguage = isPendingDraft ? language : 'en';
+  const isPdfDocument = sectionName === 'terms' || sectionName === 'privacy' || sectionName === 'risk';
 
   async function saveDocument() {
     setSaveError('');
     setSavingFile(true);
     try {
-      const filename = legalDocumentFilename(sectionName, fileLanguage, isPendingDraft);
-      const contents = legalDocumentFileContent(selectedDocument, fileLanguage, isPendingDraft);
-      if (Platform.OS === 'web') {
-        const url = URL.createObjectURL(new Blob([contents], { type: 'text/plain;charset=utf-8' }));
-        const link = window.document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        window.document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (isPdfDocument) {
+        await saveHtmlAsPdf(
+          legalDocumentPdfHtml(selectedDocument, fileLanguage, isPendingDraft),
+          legalDocumentPdfFilename(sectionName, fileLanguage, isPendingDraft),
+          selectedDocument.title,
+          translateUi('Official legal text from OG Exports. Check the in-app page for the current version.', fileLanguage),
+        );
+        Alert.alert('PDF ready', 'The PDF is ready to save or share.');
       } else {
-        if (!(await Sharing.isAvailableAsync())) {
-          throw new Error('File sharing is not available on this device.');
+        const filename = legalDocumentFilename(sectionName, fileLanguage, isPendingDraft);
+        const contents = legalDocumentFileContent(selectedDocument, fileLanguage, isPendingDraft);
+        if (Platform.OS === 'web') {
+          const url = URL.createObjectURL(new Blob([contents], { type: 'text/plain;charset=utf-8' }));
+          const link = window.document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          window.document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } else {
+          if (!(await Sharing.isAvailableAsync())) {
+            throw new Error('File sharing is not available on this device.');
+          }
+          const file = new File(Paths.cache, filename);
+          file.create({ overwrite: true });
+          await file.write(contents);
+          await Sharing.shareAsync(file.uri, {
+            mimeType: 'text/plain',
+            dialogTitle: selectedDocument.title,
+            UTI: 'public.plain-text',
+          });
         }
-        const file = new File(Paths.cache, filename);
-        file.create({ overwrite: true });
-        await file.write(contents);
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'text/plain',
-          dialogTitle: selectedDocument.title,
-          UTI: 'public.plain-text',
-        });
+        Alert.alert('Legal page ready', 'The legal page is ready to save or share.');
       }
-      Alert.alert('Legal page ready', 'The legal page is ready to save or share.');
     } catch (error) {
       setSaveError(translateUi(error instanceof Error ? error.message : 'The legal page could not be saved.', language));
     } finally {
@@ -99,7 +117,7 @@ export default function LegalContent() {
         {translateUi('Important: This information is not individualized investment, legal, tax or accounting advice. Review the signed agreement for your transaction and seek independent professional advice where appropriate.', language)}
       </Text>
       <Action
-        title={translateUi(savingFile ? 'Preparing file…' : 'Save / share this page', language)}
+        title={translateUi(savingFile ? 'Preparing file…' : isPdfDocument ? 'Download PDF' : 'Save / share this page', language)}
         icon="download"
         loading={savingFile}
         disabled={savingFile}

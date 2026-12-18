@@ -8,7 +8,10 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-export function brandedPdfHtml(sourceHtml: string, title: string, logoUri: string): string {
+export function brandedPdfHtml(sourceHtml: string, title: string, logoUri: string, footerNote?: string): string {
+  const htmlAttributes = sourceHtml.match(/<html\b([^>]*)>/i)?.[1] ?? '';
+  const language = htmlAttributes.match(/\blang\s*=\s*["']([^"']+)["']/i)?.[1] ?? 'en';
+  const direction = htmlAttributes.match(/\bdir\s*=\s*["'](rtl|ltr)["']/i)?.[1] ?? 'ltr';
   const head = sourceHtml.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
   const rawBody = sourceHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? sourceHtml;
   const body = rawBody
@@ -17,15 +20,18 @@ export function brandedPdfHtml(sourceHtml: string, title: string, logoUri: strin
   const existingStyles = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
     .map(match => match[1]).join('\n');
   const generatedAt = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+  const footer = footerNote === undefined
+    ? `Generated ${generatedAt} from OG Exports investor records. This document reflects the information available in your account when it was created.`
+    : `Generated ${generatedAt}. ${footerNote}`;
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="${escapeHtml(language)}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${escapeHtml(title)}</title><style>
     ${existingStyles}
     @page{size:A4;margin:16mm 14mm}
     *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{margin:0;color:#153328;background:#fff;font:12px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
     .og-pdf{max-width:800px;margin:0 auto}
-    .og-pdf-brand{display:flex;align-items:center;gap:14px;padding:0 0 16px;border-bottom:2px solid #0A3637;margin-bottom:22px}
+    .og-pdf-brand{display:flex;align-items:center;gap:14px;padding:0 0 16px;border-bottom:2px solid #0A3637;margin-bottom:22px;direction:ltr}
     .og-pdf-brand img{width:94px;height:66px;object-fit:contain;flex-shrink:0}
     .og-pdf-kicker{color:#0A3637;font-size:9px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
     .og-pdf-brand h1{font-size:22px;line-height:1.25;margin:4px 0;color:#143a2b}
@@ -43,6 +49,6 @@ export function brandedPdfHtml(sourceHtml: string, title: string, logoUri: strin
       <p>OG Exports · Global Trade. Digital Investment.</p>
     </div></header>
     <section class="og-pdf-content">${body}</section>
-    <footer class="og-pdf-footer">Generated ${escapeHtml(generatedAt)} from OG Exports investor records. This document reflects the information available in your account when it was created.</footer>
+    <footer class="og-pdf-footer">${escapeHtml(footer)}</footer>
     </main></body></html>`;
 }

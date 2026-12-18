@@ -5,6 +5,8 @@ import {
   LEGAL_DOCUMENTS,
   legalDocumentFilename,
   legalDocumentFileContent,
+  legalDocumentPdfFilename,
+  legalDocumentPdfHtml,
 } from './legal-content.ts';
 import {
   LEGAL_DRAFT_TRANSLATIONS,
@@ -107,6 +109,34 @@ test('exports every legal page in the selected language and marks Urdu and Arabi
   }
 });
 
+test('creates branded PDF content and language-aware filenames for the three requested legal pages', () => {
+  for (const documentId of ['terms', 'privacy', 'risk']) {
+    const source = LEGAL_DOCUMENTS[documentId];
+    const html = legalDocumentPdfHtml(source, 'en', false);
+    assert.match(html, /<html lang="en" dir="ltr">/);
+    assert.ok(html.includes(source.summary), `${documentId} summary`);
+    assert.ok(html.includes(source.sections[0].heading), `${documentId} first section`);
+    assert.equal(legalDocumentPdfFilename(documentId, 'en', false), `og-exports-${documentId}-en.pdf`);
+
+    for (const language of ['ur', 'ar']) {
+      const draft = LEGAL_DRAFT_TRANSLATIONS[documentId][language];
+      const translatedHtml = legalDocumentPdfHtml(draft, language, true);
+      assert.match(translatedHtml, new RegExp(`<html lang="${language}" dir="rtl">`));
+      assert.ok(translatedHtml.includes(draft.sections[0].heading), `${documentId}/${language} heading`);
+      assert.ok(translatedHtml.includes('ترجمے کا مسودہ') || translatedHtml.includes('مسودة ترجمة'));
+      assert.match(legalDocumentPdfFilename(documentId, language, true), new RegExp(`-${language}-draft\\.pdf$`));
+    }
+  }
+
+  const escaped = legalDocumentPdfHtml({
+    title: 'Legal <Title>',
+    summary: '<script>unsafe()</script>',
+    sections: [{ heading: 'A < B', paragraphs: ['<img src=x>'], bullets: ['Safe & sound'] }],
+  }, 'en', false);
+  assert.doesNotMatch(escaped, /<script|<img/i);
+  assert.match(escaped, /Safe &amp; sound/);
+});
+
 test('the legal route uses the saved language and renders only the selected document', () => {
   assert.match(legalRoute, /const language = preferences\.language;/);
   assert.match(
@@ -118,6 +148,11 @@ test('the legal route uses the saved language and renders only the selected docu
   assert.match(legalRoute, /const isPendingDraft = language !== 'en' && !showEnglishSource/);
   assert.match(legalRoute, /const fileLanguage = isPendingDraft \? language : 'en'/);
   assert.match(legalRoute, /legalDocumentFileContent\(selectedDocument,\s*fileLanguage,\s*isPendingDraft\)/);
+  assert.match(legalRoute, /const isPdfDocument = sectionName === 'terms' \|\| sectionName === 'privacy' \|\| sectionName === 'risk'/);
+  assert.match(legalRoute, /legalDocumentPdfHtml\(selectedDocument,\s*fileLanguage,\s*isPendingDraft\)/);
+  assert.match(legalRoute, /legalDocumentPdfFilename\(sectionName,\s*fileLanguage,\s*isPendingDraft\)/);
+  assert.match(legalRoute, /await saveHtmlAsPdf\(/);
+  assert.match(legalRoute, /isPdfDocument \? 'Download PDF' : 'Save \/ share this page'/);
   assert.match(legalRoute, /testID="legal-save-document"/);
   assert.match(legalRoute, /if \(!document\) return/);
   assert.match(legalRoute, /if \(!document\) return <Screen title=\{translateUi\('Policy unavailable', language\)\}/);

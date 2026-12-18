@@ -26,3 +26,25 @@ test('branded PDF escapes the title and removes executable HTML', () => {
   assert.doesNotMatch(html, /<script|onclick=/i);
   assert.ok(html.includes('<p>Safe</p>'));
 });
+
+test('branded PDF accepts a document-specific footer instead of claiming legal copy came from investor records', () => {
+  const html = brandedPdfHtml(
+    '<body><p>Terms of Service</p></body>',
+    'Terms of Service',
+    'logo.png',
+    'Official legal text from OG Exports.',
+  );
+  assert.match(html, /Official legal text from OG Exports\./);
+  assert.doesNotMatch(html, /from OG Exports investor records/);
+});
+
+test('branded PDF preserves right-to-left language metadata from legal content', () => {
+  const html = brandedPdfHtml(
+    '<html lang="ar" dir="rtl"><head></head><body><p>إفصاح المخاطر</p></body></html>',
+    'Risk Disclosure',
+    'logo.png',
+  );
+  assert.match(html, /<html lang="ar" dir="rtl">/);
+  assert.match(html, /direction:ltr/);
+  assert.match(html, /إفصاح المخاطر/);
+});
