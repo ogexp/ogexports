@@ -4,6 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const text = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+const rootLayout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
 const source = ts.createSourceFile('home.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const elements = [];
 function visit(node) {
@@ -29,6 +30,14 @@ function ancestors(node) {
   return result;
 }
 const insideScroll = node => ancestors(node).some(n => ts.isJsxElement(n) && tag(n) === 'ScrollView');
+
+test('Home status bar uses the hero teal and light status icons', () => {
+  assert.match(rootLayout, /const homeChildRoute = String\(segments\[1\] \?\? ''\)/);
+  assert.match(rootLayout, /segments\[0\] === '\(tabs\)' && \(!homeChildRoute \|\| homeChildRoute === 'index'\)/);
+  assert.match(rootLayout, /barStyle=\{useLightStatusBar \? 'light-content' : 'dark-content'\}/);
+  assert.match(rootLayout, /contentStyle: \{ backgroundColor: isHomeRoute \? colors\.balanceCardEnd : colors\.background/);
+  assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.balanceCardEnd \}\}/);
+});
 
 test('the balance hero and quick-action dock scroll inside the Home content', () => {
   const scroll = byId('home-scroll-content');
