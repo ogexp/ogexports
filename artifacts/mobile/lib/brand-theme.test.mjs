@@ -17,8 +17,8 @@ function contrast(first, second) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-test('mobile brand accents use the forest-green investor palette', () => {
-  assert.equal(colors.light.primary.toUpperCase(), '#15523F');
+test('mobile brand accents use the supplied splash reference teal', () => {
+  assert.equal(colors.light.primary.toUpperCase(), '#0A3335');
   assert.equal(colors.light.tint, colors.light.primary);
   assert.equal(colors.light.allocationBalance, colors.light.primary);
 });
@@ -26,9 +26,9 @@ test('mobile brand accents use the forest-green investor palette', () => {
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
-    assert.equal(theme.buttonBackground.toUpperCase(), '#15523F', `${name} actions use the reference forest green`);
+    assert.equal(theme.buttonBackground, theme.splashEnd, `${name} buttons match the splash background exactly`);
     assert.ok(contrast(theme.buttonBackground, theme.buttonForeground) >= 4.5, `${name} button label contrast`);
-    assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} primary text contrast`);
+    assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} button text contrast`);
     assert.ok(contrast(theme.background, theme.foreground) >= 4.5, `${name} body text contrast`);
     assert.notEqual(theme.primary, theme.destructive, `${name} errors retain a separate semantic color`);
     assert.notEqual(theme.primary, theme.statusPending, `${name} pending states retain a separate semantic color`);

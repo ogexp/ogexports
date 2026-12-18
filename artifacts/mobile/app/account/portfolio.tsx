@@ -81,8 +81,8 @@ function SummaryMetric({
       padding: 11,
       borderRadius: 15,
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
+      borderColor: colors.glassEdge,
+      backgroundColor: colors.glassFill,
       justifyContent: 'space-between',
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

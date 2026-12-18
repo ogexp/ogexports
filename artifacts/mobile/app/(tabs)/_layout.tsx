@@ -1,6 +1,8 @@
 import React from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { SymbolView } from 'expo-symbols';
@@ -10,7 +12,31 @@ import { useAppPreferences } from '@/context/AppPreferencesContext';
 import { translateUi } from '@/lib/strings';
 import { MOTION, useMotion } from '@/lib/motion';
 import { TabBarBehaviorProvider, useTabBarBehavior } from '@/context/TabBarBehaviorContext';
+import { GlassLayers } from '@/components/GlassSurface';
 import { safeAreaSpacing } from '@/lib/safe-area-spacing';
+
+function NativeLayout() {
+  const colors = useColors();
+  const { visible } = useTabBarBehavior();
+  const { preferences, resolvedAppearance } = useAppPreferences();
+  const t = (value: string) => translateUi(value, preferences.language);
+  return (
+    <NativeTabs
+      tintColor={colors.primary}
+      iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
+      labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary, fontWeight: '600' } }}
+      backgroundColor={colors.card}
+      hidden={!visible}
+      minimizeBehavior="never"
+    >
+      <NativeTabs.Trigger name="index"><NativeTabs.Trigger.Icon sf={{ default: 'house.circle', selected: 'house.circle.fill' }} /><NativeTabs.Trigger.Label>{t('Dashboard')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="opportunities"><NativeTabs.Trigger.Icon sf={{ default: 'safari', selected: 'safari.fill' }} /><NativeTabs.Trigger.Label>{t('Opportunities')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="portfolio"><NativeTabs.Trigger.Icon sf={{ default: 'chart.pie', selected: 'chart.pie.fill' }} /><NativeTabs.Trigger.Label>{t('Portfolio')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="wallet"><NativeTabs.Trigger.Icon sf={{ default: 'wallet.bifold', selected: 'wallet.bifold.fill' }} /><NativeTabs.Trigger.Label>{t('Wallet')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} /><NativeTabs.Trigger.Label>{t('Profile')}</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
 
 function AnimatedTabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
   const { reduceMotion } = useMotion();
@@ -34,7 +60,7 @@ function AnimatedTabIcon({ focused, children }: { focused: boolean; children: Re
 
 function ClassicLayout() {
   const colors = useColors();
-  const { preferences } = useAppPreferences();
+  const { preferences, resolvedAppearance } = useAppPreferences();
   const t = (value: string) => translateUi(value, preferences.language);
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === 'web';
@@ -65,16 +91,14 @@ function ClassicLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.mutedForeground,
-      tabBarActiveBackgroundColor: colors.lightGreen,
-      tabBarInactiveBackgroundColor: colors.card,
       tabBarStyle: {
         position: 'absolute', left: 14, right: 14,
         bottom: isWeb ? safeAreaSpacing('bottom', insets.bottom) : isAndroid ? Math.max(insets.bottom - 4, 8) : Math.max(insets.bottom, 10),
         height: isWeb ? 84 : isAndroid ? 70 : 70,
         paddingTop: isWeb ? 2 : isAndroid ? 0 : 4,
         paddingBottom: isWeb ? 34 : 0,
-        borderRadius: 30,
-        backgroundColor: colors.card,
+        borderRadius: isAndroid ? 35 : 0,
+        backgroundColor: 'transparent',
         borderWidth: isAndroid ? StyleSheet.hairlineWidth : 0,
         borderColor: colors.border,
         elevation: isAndroid ? 9 : 0,
@@ -85,15 +109,37 @@ function ClassicLayout() {
         opacity: tabBarOpacity,
         transform: [{ translateY: tabBarTranslateY }],
       },
-      tabBarItemStyle: { paddingTop: isWeb ? 2 : 0, borderRadius: 24, marginHorizontal: 2, marginVertical: 6 },
+      tabBarItemStyle: { paddingTop: isWeb ? 2 : 0 },
       tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginTop: 1 },
-      tabBarBackground: () => <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-        backgroundColor: colors.card,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
-        borderRadius: 30,
-        ...(isWeb ? { boxShadow: `0 -5px 18px ${colors.shadow}` } : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 10 }),
-      }]} />,
+      tabBarBackground: () => isAndroid
+        ? (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 35, overflow: 'hidden' }]}>
+            <BlurView
+              intensity={36}
+              tint={resolvedAppearance}
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card, opacity: 0.8 }]} />
+            <GlassLayers />
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 35, borderWidth: 1, borderColor: colors.border }]} />
+            <View style={{ position: 'absolute', top: 1, left: 28, right: 28, height: StyleSheet.hairlineWidth, backgroundColor: colors.background, opacity: 0.75 }} />
+          </View>
+        )
+        : (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {Platform.OS === 'ios' ? <BlurView intensity={85} tint={resolvedAppearance} style={[StyleSheet.absoluteFill, { bottom: isWeb ? 34 : 0 }]} /> : null}
+            <View style={{
+              position: 'absolute', left: 0, right: 0, top: 0, bottom: isWeb ? 34 : 0,
+              backgroundColor: colors.card,
+              opacity: isWeb ? 1 : 0.84,
+              borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 30, overflow: 'hidden',
+              ...(isWeb ? { boxShadow: `0 -6px 20px ${colors.shadow}` } : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 12 }),
+            }}>
+              <GlassLayers />
+            </View>
+          </View>
+        ),
     }}>
       {([
         ['index', t('Dashboard'), 'home-outline', 'home', 'house.circle', 'house.circle.fill'],
@@ -121,12 +167,9 @@ function ClassicLayout() {
 }
 
 export default function TabLayout() {
-  // Keep the SDK-stable NativeTabs import intact; Classic Tabs is selected for
-  // a consistently opaque treatment on iOS as well as Android and web.
-  void NativeTabs;
   return (
     <TabBarBehaviorProvider>
-      <ClassicLayout />
+      {isLiquidGlassAvailable() ? <NativeLayout /> : <ClassicLayout />}
     </TabBarBehaviorProvider>
   );
 }

@@ -11,10 +11,18 @@ const activeState = {
   isDocumentVisible: true,
 };
 
-test('shared route backgrounds stay opaque and do not allocate decorative fields', () => {
+test('scrolling backgrounds never allocate content-height SVG colour fields', () => {
+  for (const height of [0, 320, 667, 874, 1000, 30000, NaN, Infinity, -10]) {
+    const field = ambientFieldGeometry(height);
+    assert.ok(Number.isFinite(field.height) && field.height >= 0 && field.height <= 700);
+    assert.ok(field.offset <= 0 && field.offset >= -250);
+  }
+  assert.deepEqual(ambientFieldGeometry(800), { height: 560, offset: -200 });
   const source = readFileSync(new URL('../components/GlassSurface.tsx', import.meta.url), 'utf8');
-  assert.match(source, /backgroundColor: colors\.background/);
-  assert.doesNotMatch(source, /Svg|LinearGradient|RadialGradient|BlurView/);
+  assert.match(source, /ambientFieldGeometry\(viewportHeight\)/);
+  assert.doesNotMatch(source, /height: '70%'/);
+  const home = readFileSync(new URL('../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+  assert.match(home, /GlassEffectsProvider reflections=\{false\}/, 'the Home feed retains static glass without per-card reflection animations');
 });
 
 test('ambient motion runs only with known preferences on an active visible screen', () => {
@@ -49,15 +57,25 @@ test('ambient motion pauses and can resume without changing account or screen st
   });
 });
 
-test('legacy glass decoration adds no separate animation workload', () => {
+test('decorative animations never hold list-rendering interactions and clean up listeners', () => {
   const source = readFileSync(new URL('../components/GlassSurface.tsx', import.meta.url), 'utf8');
-  assert.match(source, /export function GlassLayers\(\)\s*\{\s*return null;/);
-  assert.doesNotMatch(source, /Animated|BlurView|setInterval|requestAnimationFrame/);
+  const timings = [...source.matchAll(/Animated\.timing\([\s\S]*?\}\)/g)];
+  assert.ok(timings.length >= 3, 'card reflection, field fade and drift timing configurations exist');
+  for (const [timing] of timings) {
+    assert.match(timing, /isInteraction:\s*false/);
+    assert.match(timing, /useNativeDriver:\s*nativeDriver/);
+  }
+  assert.equal([...source.matchAll(/resetBeforeIteration:\s*false/g)].length, 2, 'both drifting fields resume without resetting');
+  assert.match(source, /sub\.remove\(\)/);
+  assert.match(source, /removeEventListener\('visibilitychange', onVis\)/);
+  assert.match(source, /return \(\) => \{ loopA\.stop\(\); loopB\.stop\(\); \}/);
+  assert.doesNotMatch(source, /setInterval|requestAnimationFrame/);
 });
 
-test('recovery popup surface is opaque without depending on motion context', () => {
+test('recovery popup glass stays static when the motion provider is unavailable', () => {
   const source = readFileSync(new URL('../components/GlassSurface.tsx', import.meta.url), 'utf8');
-  const popup = readFileSync(new URL('../components/GlassPopupSurface.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(source + popup, /BlurView|useOptionalMotion/);
-  assert.match(popup, /backgroundColor: colors\.card/);
+  const glass = source.slice(source.indexOf('export function GlassLayers'), source.indexOf('export function BrandBackdrop'));
+  assert.match(glass, /useOptionalMotion\(\)/);
+  assert.match(glass, /motion\?\.motionSettingsReady/);
+  assert.doesNotMatch(glass, /const .* = useMotion\(\)/);
 });
