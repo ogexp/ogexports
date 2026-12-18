@@ -6,6 +6,7 @@ const route = readFileSync(new URL('../app/account/messages.tsx', import.meta.ur
 const chat = readFileSync(new URL('../components/InvestorLiveChat.tsx', import.meta.url), 'utf8');
 
 test('Live chat opens as its own Buyer support screen while retaining API messaging', () => {
+  assert.match(route, /const initialMode: SupportMode = params\.mode === 'tickets' \? 'tickets' : params\.mode === 'help' \? 'help' : 'chat'/);
   assert.match(route, /mode === 'chat'/);
   assert.match(route, /<Stack\.Screen options=\{\{ headerShown: false \}\}/);
   assert.match(route, /<InvestorLiveChat/);

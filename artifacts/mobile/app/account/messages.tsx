@@ -84,7 +84,8 @@ export default function Messages() {
   const { token, user } = useAuth();
   const investorId = first(record(user), ['id'], '');
   const colors = useColors();
-  const [mode, setMode] = useState<SupportMode>('help');
+  const initialMode: SupportMode = params.mode === 'tickets' ? 'tickets' : params.mode === 'help' ? 'help' : 'chat';
+  const [mode, setMode] = useState<SupportMode>(initialMode);
   const [message, setMessage] = useState('');
   const [subject, setSubject] = useState('');
   const [ticketBody, setTicketBody] = useState('');
@@ -214,7 +215,7 @@ export default function Messages() {
         error={error}
         onClearError={() => setError('')}
         sentVisible={chatSentVisible}
-        onBack={() => { setMode('help'); setError(''); }}
+        onBack={() => router.back()}
         onSelectMode={nextMode => { setMode(nextMode); setError(''); setNotice(''); }}
       />
     </>;
