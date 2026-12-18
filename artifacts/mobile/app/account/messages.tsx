@@ -1,17 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, Linking, Platform, Pressable, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/LocalizedText';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { safeAreaSpacing } from '@/lib/safe-area-spacing';
 import { useGetPublicInvestorAppSettings, getGetPublicInvestorAppSettingsQueryKey, useGetInvestorAdminConversation, useGetInvestorConversationMessages, useSendInvestorConversationMessage, useGetInvestorSupportTickets, useCreateInvestorSupportTicket } from '@workspace/api-client-react';
 import { Action, Card, EmptyState, ErrorState, Field, Screen, Section, Status, SuccessFeedback } from '@/components/InvestorUI';
 import { first, list, messageOf, record, unwrap } from '@/lib/data';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
-import { MOTION, MotionReveal, motionHaptic, useMotion } from '@/lib/motion';
+import { InvestorLiveChat } from '@/components/InvestorLiveChat';
+import { MOTION, MotionReveal, motionHaptic } from '@/lib/motion';
 import { GlassLayers } from '@/components/GlassSurface';
 
 type SupportMode = 'help' | 'chat' | 'tickets';
@@ -57,65 +55,10 @@ const helpTopics = [
 
 const ticketStatusSteps = ['Open', 'In Progress', 'Resolved'] as const;
 
-function ChatBubbleReveal({
-  id,
-  seenIds,
-  children,
-}: {
-  id: string;
-  seenIds: React.MutableRefObject<Set<string>>;
-  children: React.ReactNode;
-}) {
-  const { reduceMotion } = useMotion();
-  const firstReveal = !seenIds.current.has(id);
-  const opacity = useRef(new Animated.Value(firstReveal && !reduceMotion ? 0 : 1)).current;
-  const offset = useRef(new Animated.Value(firstReveal && !reduceMotion ? MOTION.revealY : 0)).current;
-
-  useEffect(() => {
-    const shouldReveal = !seenIds.current.has(id);
-    seenIds.current.add(id);
-    if (!shouldReveal || reduceMotion) {
-      opacity.setValue(1);
-      offset.setValue(0);
-      return;
-    }
-    const animation = Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: MOTION.component,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(offset, {
-        toValue: 0,
-        duration: MOTION.component,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]);
-    animation.start();
-    return () => animation.stop();
-  }, [id, offset, opacity, reduceMotion, seenIds]);
-
-  return <Animated.View style={{ opacity, transform: [{ translateY: offset }] }}>{children}</Animated.View>;
-}
-
 function normalizedTicketStatus(value: string) {
   const normalized = value.toLowerCase().replace(/[_-]+/g, ' ').trim();
   if (normalized === 'pending' || normalized === 'answered') return 'In Progress';
   return ticketStatusSteps.find(status => status.toLowerCase() === normalized) ?? '';
-}
-
-function chatTimestamp(value: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 function TicketStatusProgress({ status }: { status: string }) {
@@ -141,7 +84,6 @@ export default function Messages() {
   const { token, user } = useAuth();
   const investorId = first(record(user), ['id'], '');
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<SupportMode>('help');
   const [message, setMessage] = useState('');
   const [subject, setSubject] = useState('');
@@ -151,7 +93,6 @@ export default function Messages() {
   const [chatSentVisible, setChatSentVisible] = useState(false);
   const [chatSentCount, setChatSentCount] = useState(0);
   const [ticketFeedbackVisible, setTicketFeedbackVisible] = useState(false);
-  const animatedChatMessageIds = useRef(new Set<string>());
 
   useEffect(() => {
     if (params.mode !== 'tickets') return;
@@ -253,7 +194,35 @@ export default function Messages() {
     }
   }
 
-  return <Screen title="Support" subtitle="Help Center, live chat, and support tickets" scrollable={mode !== 'chat'}>
+  if (mode === 'chat') {
+    return <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <InvestorLiveChat
+        conversationId={conversationId}
+        conversationLoading={conversationQuery.isLoading}
+        conversationError={conversationQuery.isError ? conversationQuery.error : undefined}
+        onRetryConversation={() => void conversationQuery.refetch()}
+        messages={chatMessages}
+        messagesLoading={messagesQuery.isLoading}
+        messagesError={messagesQuery.isError ? messagesQuery.error : undefined}
+        onRetryMessages={() => void messagesQuery.refetch()}
+        investorId={investorId}
+        message={message}
+        onMessageChange={setMessage}
+        onSendMessage={sendMessage}
+        sending={send.isPending}
+        error={error}
+        onClearError={() => setError('')}
+        sentVisible={chatSentVisible}
+        onBack={() => { setMode('help'); setError(''); }}
+        onSelectMode={nextMode => { setMode(nextMode); setError(''); setNotice(''); }}
+      />
+    </>;
+  }
+
+  return <>
+    <Stack.Screen options={{ headerShown: true }} />
+    <Screen title="Support" subtitle="Help Center, live chat, and support tickets">
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
       {([
         ['help', 'Help Center'],
@@ -338,66 +307,6 @@ export default function Messages() {
       </Card>
     </> : null}
 
-    {mode === 'chat' ? <>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
-        <Card>
-          <Text style={{ color: colors.foreground, fontWeight: '700' }}>Investor support conversation</Text>
-          <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 17, marginTop: 4 }}>
-            Replies refresh automatically while this screen is open.
-          </Text>
-        </Card>
-        {conversationQuery.isLoading ? <Card><Text style={{ color: colors.mutedForeground }}>Opening your support conversation…</Text></Card> : null}
-        {conversationQuery.isError ? <ErrorState message="Your support conversation could not be opened." error={conversationQuery.error} onRetry={() => void conversationQuery.refetch()} /> : null}
-        {!conversationQuery.isLoading && !conversationQuery.isError && !conversationId ? <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." /> : null}
-        {messagesQuery.isError ? <ErrorState message="Messages could not be loaded." error={messagesQuery.error} onRetry={() => void messagesQuery.refetch()} /> : null}
-        {conversationId ? <FlatList
-          testID="support-chat-messages"
-          data={chatMessages}
-          inverted={chatMessages.length > 0}
-          keyExtractor={(item, index) => first(item, ['id'], String(index))}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, paddingVertical: 6 }}
-          ListEmptyComponent={
-            messagesQuery.isLoading
-              ? <Card><Text style={{ color: colors.mutedForeground }}>Loading messages…</Text></Card>
-              : messagesQuery.isError
-                ? undefined
-                : <EmptyState title="Start a conversation" body="Send a message to investor support. Replies will appear here." />
-          }
-          renderItem={({ item, index }) => {
-            const sender = record(item.sender);
-            const senderId = first(item, ['sender_id'], first(sender, ['id'], ''));
-            const senderRole = first(sender, ['role', 'type'], first(item, ['sender_type', 'role'], ''));
-            const own = (investorId !== '' && senderId === investorId) || /investor|user/i.test(senderRole);
-            const messageId = first(item, ['id'], first(item, ['created_at', 'date'], String(index)));
-            const createdAt = first(item, ['created_at', 'date'], '');
-            return <ChatBubbleReveal key={messageId} id={messageId} seenIds={animatedChatMessageIds}>
-              <Card style={{ backgroundColor: own ? colors.secondary : colors.card, alignSelf: own ? 'flex-end' : 'flex-start', width: '88%', borderRadius: 18 }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, fontWeight: '700', marginBottom: 5 }}>
-                {own ? 'You' : 'OG Exports Support'}
-              </Text>
-              <Text style={{ color: colors.foreground, lineHeight: 20 }}>{first(item, ['message', 'body', 'content'], '')}</Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 7 }}>{chatTimestamp(createdAt)}</Text>
-              </Card>
-            </ChatBubbleReveal>;
-          }}
-        /> : null}
-        {conversationId ? <View style={{ paddingBottom: safeAreaSpacing('bottom', insets.bottom) }}>
-          {chatSentVisible ? <MotionReveal key={chatSentCount}>
-            <View accessibilityLiveRegion="polite" testID="chat-message-sent" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, marginBottom: 7, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.lightGreen }}>
-              <Feather name="check" size={13} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Sent to support</Text>
-            </View>
-          </MotionReveal> : null}
-          <Card style={{ marginBottom: 0 }}>
-            <Field label="Message" value={message} onChangeText={setMessage} placeholder="Write to investor support…" multiline />
-            <Action title="Send message" icon="send" loading={send.isPending} disabled={!message.trim()} onPress={() => void sendMessage()} />
-          </Card>
-        </View> : null}
-      </KeyboardAvoidingView>
-    </> : null}
-
     {mode === 'tickets' ? <>
       <Section title="Create a support ticket" />
       <Card>
@@ -435,5 +344,6 @@ export default function Messages() {
       onDismiss={() => setTicketFeedbackVisible(false)}
       testID="support-ticket-success-feedback"
     />
-  </Screen>;
+    </Screen>
+  </>;
 }
