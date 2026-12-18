@@ -32,4 +32,7 @@ test('chat matches the support layout and handles keyboard, translation, speech 
   ]) {
     assert.ok(chat.includes(text), `missing live-chat UI element: ${text}`);
   }
+  assert.match(chat, /width: '88%',\s+alignSelf: own \? 'flex-end' : 'flex-start'/);
+  assert.match(chat, /ListEmptyComponent=\{\s*isLoading \?/);
+  assert.match(chat, /editable=\{Boolean\(conversationId\) && !conversationError\}/);
 });

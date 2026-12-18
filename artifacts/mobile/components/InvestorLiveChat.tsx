@@ -131,7 +131,11 @@ export function InvestorLiveChat({
   const [popup, setPopup] = useState<ChatPopup>(null);
   const [language, setLanguage] = useState<TranslationLanguage>('Arabic');
   const [attachmentNotice, setAttachmentNotice] = useState('');
-  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const topPadding = Platform.OS === 'web'
+    ? 67
+    : Platform.OS === 'android'
+      ? insets.top + 14
+      : insets.top;
   const bottomPadding = safeAreaSpacing('bottom', insets.bottom, { minimum: 10 });
 
   const showAttachmentNotice = () => {
@@ -183,7 +187,7 @@ export function InvestorLiveChat({
                 borderRadius: 17,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: colors.glassFill,
+                backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.glassBorder,
                 opacity: pressed ? 0.76 : 1,
@@ -211,7 +215,7 @@ export function InvestorLiveChat({
                 borderRadius: 17,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: colors.glassFill,
+                backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.glassBorder,
                 opacity: pressed ? 0.76 : 1,
@@ -245,7 +249,7 @@ export function InvestorLiveChat({
                 borderRadius: 20,
                 borderWidth: 1,
                 borderColor: colors.glassBorder,
-                backgroundColor: colors.card,
+                backgroundColor: colors.secondary,
                 opacity: pressed ? 0.8 : 1,
               })}
             >
@@ -265,39 +269,33 @@ export function InvestorLiveChat({
             </Pressable>
           ) : null}
 
-          {isLoading ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20 }}>
-              <EmptyState title="Opening your conversation" body="Your messages with OG Exports support are loading." />
-            </View>
-          ) : showConversationError ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20 }}>
-              <ErrorState message="Your support conversation could not be opened." error={conversationError} onRetry={onRetryConversation} />
-            </View>
-          ) : showConversationUnavailable ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20 }}>
-              <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." />
-            </View>
-          ) : (
-            <FlatList
-              testID="support-chat-messages"
-              style={{ flex: 1 }}
-              data={messages}
-              inverted={messages.length > 0}
-              keyExtractor={(item, index) => first(item, ['id'], String(index))}
-              keyboardDismissMode="interactive"
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 }}
-              ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-              ListEmptyComponent={
-                messagesLoading ? (
-                  <EmptyState title="Loading messages" body="Your support messages will appear here." />
-                ) : messagesError ? (
-                  <ErrorState message="Messages could not be loaded." error={messagesError} onRetry={onRetryMessages} />
-                ) : (
-                  <EmptyState title="Start a conversation" body="Send a message to investor support. Replies will appear here." />
-                )
-              }
-              renderItem={({ item, index }) => {
+          <FlatList
+            testID="support-chat-messages"
+            style={{ flex: 1 }}
+            data={conversationId ? messages : []}
+            inverted={Boolean(conversationId && messages.length > 0)}
+            scrollEnabled={Boolean(conversationId && messages.length > 0)}
+            keyExtractor={(item, index) => first(item, ['id'], String(index))}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 }}
+            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            ListEmptyComponent={
+              isLoading ? (
+                <EmptyState title="Opening your conversation" body="Your messages with OG Exports support are loading." />
+              ) : showConversationError ? (
+                <ErrorState message="Your support conversation could not be opened." error={conversationError} onRetry={onRetryConversation} />
+              ) : showConversationUnavailable ? (
+                <EmptyState title="Conversation unavailable" body="Use a support ticket or email instead. The support conversation could not be opened." />
+              ) : messagesLoading ? (
+                <EmptyState title="Loading messages" body="Your support messages will appear here." />
+              ) : messagesError ? (
+                <ErrorState message="Messages could not be loaded." error={messagesError} onRetry={onRetryMessages} />
+              ) : (
+                <EmptyState title="Start a conversation" body="Send a message to investor support. Replies will appear here." />
+              )
+            }
+            renderItem={({ item, index }) => {
                 const sender = record(item.sender);
                 const senderId = first(item, ['sender_id'], first(sender, ['id'], ''));
                 const senderRole = first(sender, ['role', 'type'], first(item, ['sender_type', 'role'], ''));
@@ -312,12 +310,18 @@ export function InvestorLiveChat({
                       style={{
                         position: 'relative',
                         overflow: 'hidden',
-                        width: '100%',
+                        width: '88%',
+                        alignSelf: own ? 'flex-end' : 'flex-start',
                         padding: 16,
                         borderRadius: 19,
                         borderWidth: 1,
                         borderColor: colors.glassBorder,
                         backgroundColor: colors.lightGreen,
+                        shadowColor: colors.shadowColor,
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: 0.06,
+                        shadowRadius: 9,
+                        elevation: 2,
                       }}
                     >
                       <GlassLayers />
@@ -351,9 +355,8 @@ export function InvestorLiveChat({
                     </View>
                   </ChatBubbleReveal>
                 );
-              }}
-            />
-          )}
+            }}
+          />
 
           {sentVisible ? (
             <View accessibilityLiveRegion="polite" testID="chat-message-sent" style={{ paddingHorizontal: 20, paddingBottom: 6 }}>
@@ -361,13 +364,13 @@ export function InvestorLiveChat({
             </View>
           ) : null}
 
-          {conversationId ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 14, paddingTop: 10, paddingBottom: bottomPadding, borderTopWidth: 1, borderTopColor: colors.glassBorder }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 14, paddingTop: 10, paddingBottom: bottomPadding, borderTopWidth: 1, borderTopColor: colors.glassBorder }}>
               <Pressable
                 testID="support-chat-attachment"
                 accessibilityRole="button"
                 accessibilityLabel="File attachments are unavailable in live chat"
                 onPress={showAttachmentNotice}
+                disabled={!conversationId || Boolean(conversationError)}
                 style={({ pressed }) => ({
                   width: 46,
                   height: 46,
@@ -377,7 +380,7 @@ export function InvestorLiveChat({
                   backgroundColor: colors.card,
                   borderWidth: 1,
                   borderColor: colors.glassBorder,
-                  opacity: pressed ? 0.72 : 1,
+                  opacity: !conversationId || conversationError ? 0.55 : pressed ? 0.72 : 1,
                 })}
               >
                 <Feather name="paperclip" size={21} color={colors.primary} />
@@ -395,7 +398,7 @@ export function InvestorLiveChat({
                 borderRadius: 18,
                 borderWidth: 1,
                 borderColor: colors.glassBorder,
-                backgroundColor: colors.card,
+                backgroundColor: colors.secondary,
               }}>
                 <TextInput
                   ref={inputRef}
@@ -408,6 +411,7 @@ export function InvestorLiveChat({
                   placeholderTextColor={colors.mutedForeground}
                   multiline
                   maxLength={2000}
+                  editable={Boolean(conversationId) && !conversationError}
                   textAlignVertical="center"
                   selectionColor={colors.primary}
                   style={{ flex: 1, minHeight: 36, maxHeight: 98, paddingTop: 9, paddingBottom: 8, color: colors.foreground, fontSize: 15, lineHeight: 21, textAlign: isRTL ? 'right' : 'left', writingDirection: isRTL ? 'rtl' : 'ltr', outlineWidth: 0 }}
@@ -417,7 +421,7 @@ export function InvestorLiveChat({
                     testID="support-chat-send"
                     accessibilityRole="button"
                     accessibilityLabel="Send message"
-                    disabled={sending}
+                    disabled={sending || !conversationId}
                     onPress={() => void submitMessage()}
                     style={({ pressed }) => ({
                       width: 38,
@@ -427,15 +431,14 @@ export function InvestorLiveChat({
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: colors.primary,
-                      opacity: sending ? 0.55 : pressed ? 0.78 : 1,
+                      opacity: sending || !conversationId ? 0.55 : pressed ? 0.78 : 1,
                     })}
                   >
                     <Feather name="send" size={16} color={colors.primaryForeground} />
                   </Pressable>
                 ) : null}
               </View>
-            </View>
-          ) : null}
+          </View>
         </View>
 
         {popup ? (
