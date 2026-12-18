@@ -335,7 +335,7 @@ export default function InvestorHome() {
     <View testID="home-scrolling-background" pointerEvents="none" style={StyleSheet.absoluteFill}>
       <RouteBrandBackdrop />
     </View>
-  <View testID="home-scroll-header" style={{ marginHorizontal: -20, backgroundColor: 'transparent' }}>
+  <View testID="home-scroll-header" style={{ marginTop: -8, marginHorizontal: -20, backgroundColor: 'transparent' }}>
     <MotionReveal pointerEvents="box-none">
     <LinearGradient
       testID="home-scroll-balance-card"

@@ -62,6 +62,7 @@ test('the branded background and hero retain the rounded full-bleed treatment', 
   const heroStyle = attrText(hero, 'style');
   assert.match(heroStyle, /borderBottomLeftRadius: 30/);
   assert.match(heroStyle, /borderBottomRightRadius: 30/);
+  assert.match(attrText(byId('home-scroll-header'), 'style'), /marginTop: -8/);
   assert.match(attrText(byId('home-scroll-header'), 'style'), /marginHorizontal: -20/);
   assert.match(attrText(byId('home-scroll-dock-layer'), 'style'), /marginTop: -quickActionsOverlap/);
   assert.match(attrText(byId('home-scroll-dock-layer'), 'style'), /marginHorizontal: -20/);
