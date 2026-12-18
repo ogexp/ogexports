@@ -77,7 +77,7 @@ test('the scrolling background extends behind the rounded hero corner cutouts', 
 test('hero, dock and every control stay fixed outside the ScrollView', () => {
   const overlay = byId('home-fixed-overlay');
   for (const id of ['home-fixed-header', 'home-fixed-balance-card', 'home-fixed-dock-layer', 'home-fixed-quick-actions',
-    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-settings']) {
+    'home-account-menu', 'home-account-selector', 'home-toggle-sensitive-values', 'home-notifications', 'home-support']) {
     const node = byId(id);
     assert.ok(ancestors(node).includes(overlay), `${id} lives in the fixed overlay`);
     assert.ok(!insideScroll(node), `${id} cannot move with scrolling`);
@@ -91,6 +91,9 @@ test('hero, dock and every control stay fixed outside the ScrollView', () => {
   for (const route of ['/wallet/deposit', '/(tabs)/opportunities', '/wallet/withdraw', '/(tabs)/portfolio']) {
     assert.ok(text.includes(`router.push('${route}')`), `${route} remains a quick-action destination`);
   }
+  assert.ok(text.includes("router.push('/account/messages')"), 'support opens the existing messages route');
+  assert.match(text, /<Text[^>]*>OG Exports<\/Text>/, 'the official wordmark stays in the hero');
+  assert.match(text, /const name = first\(record\(user\), \['name', 'first_name'\], 'Investor'\)/, 'the account pill uses the signed-in investor name');
 });
 
 test('content inset is measured from the overlay with a stable estimate and no fixed header height', () => {

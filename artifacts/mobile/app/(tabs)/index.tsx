@@ -1,12 +1,12 @@
 import { BalanceGlass } from '@/components/BalanceGlass';
 import { safeAreaSpacing } from '@/lib/safe-area-spacing';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { LocalizedText as Text } from '@/components/LocalizedText';
 import { router, useFocusEffect } from 'expo-router';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,7 +39,6 @@ import {
 } from '@/components/DashboardWidgets';
 import { MOTION, MotionProgress, MotionReveal, motionHaptic } from '@/lib/motion';
 import { dashboardHistoryParams, type DashboardHistoryScope } from '@/lib/dashboard-history';
-import { getLocalTimeGreeting } from '@/lib/time-greeting';
 import {
   estimateDistributionDateFromInvestment,
   formatContainerStatus,
@@ -136,7 +135,7 @@ const activityDateFields = ['created_at', 'createdAt', 'occurred_at', 'transacte
 const quickActionsOverlap = 31;
 const quickActionsGap = 20;
 const quickActionsMinimumHeight = 67 + 9 * 2 + 2;
-// Stable first-frame reservation for the hero body below its top padding (rows, pill, balance, bottom padding).
+// Stable first-frame reservation for the hero body below its top padding (brand row, account pill, balance, bottom padding).
 const heroBodyEstimate = 40 + 19 + 36 + 20 + 25 + 45 + 45;
 
 function activityDate(item: Record<string, unknown>) {
@@ -159,15 +158,9 @@ export default function InvestorHome() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [timeGreeting, setTimeGreeting] = useState(() => getLocalTimeGreeting());
   const [balanceHidden, setBalanceHidden] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    const refreshGreeting = () => setTimeGreeting(getLocalTimeGreeting());
-    const interval = setInterval(refreshGreeting, 60_000);
-    return () => clearInterval(interval);
-  }, []);
   const dashboard = useGetInvestorDashboard({ query: { queryKey: ['investor-dashboard'], enabled: !!token, staleTime: 30_000 } });
   const investments = useGetInvestorInvestments({ per_page: 50 }, { query: { queryKey: ['investor-positions', 50], enabled: !!token, staleTime: 30_000 } });
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
@@ -208,8 +201,6 @@ export default function InvestorHome() {
   const roi = amount(summary, ['lifetime_roi', 'roi_percentage', 'roi']);
   const availableBalance = liveBalance;
   const name = first(record(user), ['name', 'first_name'], 'Investor');
-  const firstName = name.split(/\s+/)[0] || 'Investor';
-  const greeting = 'Hi';
   const opportunities = list(projects.data);
   const featuredOpportunities = opportunities.slice(0, 3);
   const dashboardActivity = list(data.recent_activity ?? data.recent_transactions ?? data.activity);
@@ -351,21 +342,21 @@ export default function InvestorHome() {
        <BalanceGlass radius={30} bottomOnly />
        <View pointerEvents="none" style={{ position: 'absolute', top: 88, right: -126, width: 250, height: 250, borderRadius: 125, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.075)' }} />
        <View pointerEvents="none" style={{ position: 'absolute', top: 66, right: -148, width: 294, height: 294, borderRadius: 147, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.018)' }} />
-       <View style={{ position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-         <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
-           style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.4)', backgroundColor: 'rgba(248, 251, 248, 0.11)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-           <MaterialCommunityIcons name="bank-outline" size={19} color={colors.accent} />
-         </Pressable>
-         <View style={{ flex: 1, minWidth: 0 }}>
-           <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 14, fontWeight: '700' }}>{greeting}, {firstName}</Text>
-           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 11, marginTop: 2 }}>{timeGreeting}</Text>
-         </View>
-         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ position: 'relative', zIndex: 1, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable testID="home-account-menu" accessibilityRole="button" accessibilityLabel="Open account menu" hitSlop={8} onPress={() => setAccountMenuOpen(true)}
+            style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
+            <Feather name="menu" size={23} color={colors.balanceCardText} />
+          </Pressable>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
+            <BrandMark width={42} />
+            <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 15, fontWeight: '700', letterSpacing: -0.2 }}>OG Exports</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pressable testID="home-notifications" accessibilityRole="button"
               accessibilityLabel={unreadNotificationCount > 0 ? `Open notifications, ${unreadNotificationCount} unread` : 'Open notifications'}
               accessibilityHint="View account and investment updates"
               hitSlop={8} onPress={() => router.push('/account/notifications')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+              style={({ pressed }) => ({ width: 34, height: 38, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
               <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
                 <Feather name="bell" size={17} color={colors.balanceCardText} />
                 {unreadNotificationCount > 0 ? <View
@@ -378,17 +369,17 @@ export default function InvestorHome() {
                 </View> : null}
               </View>
            </Pressable>
-           <Pressable testID="home-settings" accessibilityRole="button" accessibilityLabel="Open settings" hitSlop={8} onPress={() => router.push('/account/settings')}
-             style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.16)', backgroundColor: 'rgba(248, 251, 248, 0.12)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
-             <Feather name="settings" size={17} color={colors.balanceCardText} />
+            <Pressable testID="home-support" accessibilityRole="button" accessibilityLabel="Open support messages" accessibilityHint="Contact OG Exports support" hitSlop={8} onPress={() => router.push('/account/messages')}
+              style={({ pressed }) => ({ width: 34, height: 38, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.76 : 1 })}>
+              <Feather name="headphones" size={19} color={colors.balanceCardText} />
            </Pressable>
          </View>
        </View>
 
-       <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel="Open investor account menu" onPress={() => setAccountMenuOpen(true)}
-         style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 13, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.2)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.11)', opacity: pressed ? 0.82 : 1 })}>
+        <Pressable testID="home-account-selector" accessibilityRole="button" accessibilityLabel={`Open investor account menu for ${name}`} onPress={() => setAccountMenuOpen(true)}
+          style={({ pressed }) => ({ position: 'relative', zIndex: 1, alignSelf: 'center', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 19, paddingHorizontal: 15, borderWidth: 1, borderColor: 'rgba(248, 251, 248, 0.24)', borderRadius: 999, backgroundColor: 'rgba(248, 251, 248, 0.12)', opacity: pressed ? 0.82 : 1 })}>
          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
-         <Text style={{ color: colors.balanceCardText, fontSize: 11, fontWeight: '700' }}>Investor account</Text>
+          <Text numberOfLines={1} style={{ color: colors.balanceCardText, fontSize: 12, fontWeight: '700', maxWidth: 205 }}>{name}</Text>
          <Feather name="chevron-down" size={14} color={colors.balanceCardText} />
        </Pressable>
 
@@ -400,7 +391,7 @@ export default function InvestorHome() {
          <Pressable testID="home-toggle-sensitive-values" accessibilityRole="button" accessibilityLabel={balanceHidden ? 'Show account balances' : 'Hide account balances'}
            onPress={() => setBalanceHidden(current => !current)} hitSlop={8}
            style={({ pressed }) => ({ position: 'absolute', top: -2, right: 0, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(248, 251, 248, 0.12)', opacity: pressed ? 0.72 : 1 })}>
-            <Feather name={balanceHidden ? 'lock' : 'unlock'} size={15} color={colors.balanceCardText} />
+            <Feather name={balanceHidden ? 'unlock' : 'lock'} size={15} color={colors.balanceCardText} />
          </Pressable>
          <Text testID="home-available-balance" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.balanceCardText, fontSize: 40, fontWeight: '700', letterSpacing: -0.9, lineHeight: 45, marginTop: 5, textAlign: 'center' }}>
              {dashboard.isLoading ? '…' : displayMoney(availableBalance, currency)}
