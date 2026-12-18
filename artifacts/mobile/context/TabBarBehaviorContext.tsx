@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent, NativeTouchEvent } from 'react-native';
-import { createTabBarScrollController } from '@/lib/tab-bar-scroll-controller';
 
 type TabBarBehavior = {
   visible: boolean;
@@ -28,22 +27,9 @@ const TabBarVisibilityContext = createContext(true);
 const TabBarScrollContext = createContext<TabBarScrollBehavior>(idleScrollBehavior);
 
 export function TabBarBehaviorProvider({ children }: { children: React.ReactNode }) {
-  const [visible, setVisible] = useState(true);
-  const controller = useMemo(() => createTabBarScrollController({ onVisibilityChange: setVisible }), []);
-  const actions = useMemo<TabBarScrollBehavior>(() => ({
-    reveal: controller.reveal,
-    onScroll: event => controller.onOffset(event.nativeEvent.contentOffset.y),
-    onScrollSettled: controller.settle,
-    onTouchStart: event => controller.beginTouch(event.nativeEvent.pageX, event.nativeEvent.pageY),
-    onTouchEnd: event => controller.endTouch(event.nativeEvent.pageX, event.nativeEvent.pageY),
-    onTouchCancel: controller.cancelTouch,
-    onScrollBeginDrag: controller.cancelTouch,
-  }), [controller]);
-  useEffect(() => () => controller.dispose(), [controller]);
-
   return (
-    <TabBarScrollContext.Provider value={actions}>
-      <TabBarVisibilityContext.Provider value={visible}>{children}</TabBarVisibilityContext.Provider>
+    <TabBarScrollContext.Provider value={idleScrollBehavior}>
+      <TabBarVisibilityContext.Provider value={true}>{children}</TabBarVisibilityContext.Provider>
     </TabBarScrollContext.Provider>
   );
 }
