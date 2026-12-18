@@ -31,8 +31,10 @@ function ancestors(node) {
 }
 const insideScroll = node => ancestors(node).some(n => ts.isJsxElement(n) && tag(n) === 'ScrollView');
 
-test('Home top area uses the app background with contrast-safe status icons', () => {
-  assert.match(rootLayout, /const useLightStatusBar = isDarkStatusBar/);
+test('Home hero fills the top system area with light status icons', () => {
+  assert.match(rootLayout, /const homeChildRoute = String\(segments\[1\] \?\? ''\)/);
+  assert.match(rootLayout, /segments\[0\] === '\(tabs\)' && \(!homeChildRoute \|\| homeChildRoute === 'index'\)/);
+  assert.match(rootLayout, /const useLightStatusBar = isHomeRoute \|\| isDarkStatusBar/);
   assert.match(rootLayout, /barStyle=\{useLightStatusBar \? 'light-content' : 'dark-content'\}/);
   assert.match(rootLayout, /contentStyle: \{ backgroundColor: colors\.background/);
   assert.match(text, /<View style=\{\{ flex: 1, backgroundColor: colors\.background \}\}/);
@@ -61,7 +63,7 @@ test('the branded background and hero retain the rounded full-bleed treatment', 
   const heroStyle = attrText(hero, 'style');
   assert.match(heroStyle, /borderBottomLeftRadius: 30/);
   assert.match(heroStyle, /borderBottomRightRadius: 30/);
-  assert.match(attrText(byId('home-scroll-header'), 'style'), /marginTop: -8/);
+  assert.match(attrText(byId('home-scroll-header'), 'style'), /marginTop: -insets\.top/);
   assert.match(attrText(byId('home-scroll-header'), 'style'), /marginHorizontal: -20/);
   assert.match(attrText(byId('home-scroll-dock-layer'), 'style'), /marginTop: -quickActionsOverlap/);
   assert.match(attrText(byId('home-scroll-dock-layer'), 'style'), /marginHorizontal: -20/);

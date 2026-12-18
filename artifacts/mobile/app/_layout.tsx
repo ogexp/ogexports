@@ -42,8 +42,10 @@ function RootLayoutNav() {
   const colors = useColors();
   const t = (value: string) => translateUi(value, preferences.language);
   const segments = useSegments();
+  const homeChildRoute = String(segments[1] ?? '');
+  const isHomeRoute = segments[0] === '(tabs)' && (!homeChildRoute || homeChildRoute === 'index');
   const isDarkStatusBar = resolvedAppearance === 'dark';
-  const useLightStatusBar = isDarkStatusBar;
+  const useLightStatusBar = isHomeRoute || isDarkStatusBar;
   const statusBar = Platform.OS === 'android'
     ? <NativeStatusBar barStyle={useLightStatusBar ? 'light-content' : 'dark-content'} />
     : <ExpoStatusBar style={useLightStatusBar ? 'light' : 'dark'} />;
