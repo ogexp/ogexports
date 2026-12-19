@@ -17,15 +17,17 @@ function contrast(first, second) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-test('mobile primary accents use the requested deep green', () => {
-  assert.equal(colors.light.primary.toUpperCase(), '#253C1B');
+test('mobile primary accents use the sampled teal green', () => {
+  assert.equal(colors.light.primary.toUpperCase(), '#245A5A');
+  assert.equal(colors.light.balanceCardStart, '#2A6666');
+  assert.equal(colors.light.balanceCardEnd, '#1E4E50');
   assert.equal(colors.light.tint, colors.light.primary);
   for (const appearance of ['light', 'dark']) {
+    assert.equal(colors[appearance].balanceCardStart, '#2A6666', `${appearance} balance gradient start matches the reference`);
+    assert.equal(colors[appearance].balanceCardEnd, '#1E4E50', `${appearance} balance gradient end matches the reference`);
     for (const token of [
       'primary',
       'buttonBackground',
-      'balanceCardStart',
-      'balanceCardEnd',
       'statusSuccess',
       'allocationBalance',
       'stageInvestmentConfirmed',
@@ -34,7 +36,7 @@ test('mobile primary accents use the requested deep green', () => {
       'splashMid',
       'splashEnd',
     ]) {
-      assert.equal(colors[appearance][token].toUpperCase(), '#253C1B', `${appearance} ${token}`);
+      assert.equal(colors[appearance][token].toUpperCase(), '#245A5A', `${appearance} ${token}`);
     }
   }
 });
@@ -61,7 +63,7 @@ test('all mobile gold theme tokens use the requested shade', () => {
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
-    assert.equal(theme.buttonBackground, '#253C1B', `${name} buttons use the requested deep green`);
+    assert.equal(theme.buttonBackground, '#245A5A', `${name} buttons use the sampled teal green`);
     assert.ok(contrast(theme.buttonBackground, theme.buttonForeground) >= 4.5, `${name} button label contrast`);
     assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} button text contrast`);
     assert.ok(contrast(theme.background, theme.foreground) >= 4.5, `${name} body text contrast`);

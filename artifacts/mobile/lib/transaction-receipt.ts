@@ -205,9 +205,9 @@ export function transactionReceiptHtml(receipt: TransactionReceipt): string {
   <title>${escapeHtml(receipt.title)}</title>
   <style>
     main{padding:0}table{width:100%;border-collapse:collapse}th,td{padding:11px 8px;border-bottom:1px solid #E7EBE4;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-    th{width:42%;color:#253C1B;font-size:11px;font-weight:600}td{text-align:right;font-weight:650}
-    aside{margin-top:18px;padding:13px 15px;border:1px solid #CBD5C6;border-radius:10px;background:#E7EBE4;color:#253C1B;font-size:11px}
-    .receipt-note{margin-top:12px;color:#253C1B;font-size:9px;line-height:1.5}
+    th{width:42%;color:#245A5A;font-size:11px;font-weight:600}td{text-align:right;font-weight:650}
+    aside{margin-top:18px;padding:13px 15px;border:1px solid #CBD5C6;border-radius:10px;background:#E7EBE4;color:#245A5A;font-size:11px}
+    .receipt-note{margin-top:12px;color:#245A5A;font-size:9px;line-height:1.5}
   </style>
 </head>
 <body><main>
