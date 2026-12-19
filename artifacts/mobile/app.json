@@ -21,7 +21,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/og-adaptive-foreground.png",
         "backgroundImage": "./assets/images/og-icon-background.png",
-        "backgroundColor": "#00AF74"
+        "backgroundColor": "#2A6666"
       }
     },
     "web": {
@@ -47,7 +47,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#00AF74",
+          "backgroundColor": "#2A6666",
             "image": "./assets/images/splash-transparent.png",
           "imageWidth": 220,
           "resizeMode": "contain"

@@ -12,10 +12,10 @@
  * The useColors() hook will automatically pick it up.
  */
 
-const actionGreen = '#00AF74';
+const actionGreen = '#2A6666';
 const paleGreen = '#E4F5EC';
 const bodyInk = '#1F2924';
-const textOnGreen = '#101914';
+const textOnGreen = '#FFFFFF';
 const mutedInk = '#404C46';
 const brandGold = '#F0B43D';
 
@@ -39,7 +39,7 @@ const colors = {
     balanceCardStart: actionGreen,
     balanceCardEnd: actionGreen,
     balanceCardText: textOnGreen,
-    glow: 'rgba(0, 175, 116, 0.04)',
+    glow: 'rgba(42, 102, 102, 0.04)',
     splashStart: actionGreen,
     splashMid: actionGreen,
     splashEnd: actionGreen,
@@ -70,18 +70,18 @@ const colors = {
     destructiveForeground: '#FFFFFF',
     border: '#DFDDD7',
     input: '#EAE7E1',
-    shadow: 'rgba(0, 175, 116, 0.045)',
+    shadow: 'rgba(42, 102, 102, 0.045)',
     shadowColor: actionGreen,
-    canvasWashTeal: 'rgba(0, 175, 116, 0.12)',
+    canvasWashTeal: 'rgba(42, 102, 102, 0.12)',
     canvasWashGold: 'rgba(240, 180, 61, 0.28)',
     canvasWashMist: 'rgba(120, 178, 196, 0.16)',
     glassFill: 'rgba(253, 253, 251, 0.56)',
-    glassTintTeal: 'rgba(0, 175, 116, 0.08)',
+    glassTintTeal: 'rgba(42, 102, 102, 0.08)',
     glassTintGold: 'rgba(240, 180, 61, 0.16)',
     glassBorder: 'rgba(255, 255, 255, 0.82)',
-    glassEdge: 'rgba(0, 175, 116, 0.09)',
+    glassEdge: 'rgba(42, 102, 102, 0.09)',
     glassHighlight: 'rgba(255, 255, 255, 0.95)',
-    glassShadow: 'rgba(0, 175, 116, 0.10)',
+    glassShadow: 'rgba(42, 102, 102, 0.10)',
   },
   dark: {
     text: '#F0F0EB',
@@ -98,11 +98,11 @@ const colors = {
     secondaryForeground: '#F0F0EB',
     muted: '#202A32',
     mutedForeground: '#D3DCE3',
-    lightGreen: 'rgba(0, 175, 116, 0.32)',
+    lightGreen: 'rgba(42, 102, 102, 0.32)',
     balanceCardStart: actionGreen,
     balanceCardEnd: actionGreen,
     balanceCardText: textOnGreen,
-    glow: 'rgba(0, 175, 116, 0.10)',
+    glow: 'rgba(42, 102, 102, 0.10)',
     splashStart: actionGreen,
     splashMid: actionGreen,
     splashEnd: actionGreen,
@@ -135,11 +135,11 @@ const colors = {
     input: '#1D242B',
     shadow: 'rgba(0, 0, 0, 0.22)',
     shadowColor: '#000000',
-    canvasWashTeal: 'rgba(0, 175, 116, 0.12)',
+    canvasWashTeal: 'rgba(42, 102, 102, 0.12)',
     canvasWashGold: 'rgba(240, 180, 61, 0.06)',
     canvasWashMist: 'rgba(120, 180, 195, 0.07)',
     glassFill: 'rgba(21, 29, 35, 0.66)',
-    glassTintTeal: 'rgba(0, 175, 116, 0.22)',
+    glassTintTeal: 'rgba(42, 102, 102, 0.22)',
     glassTintGold: 'rgba(240, 180, 61, 0.05)',
     glassBorder: 'rgba(240, 240, 235, 0.10)',
     glassEdge: 'rgba(0, 0, 0, 0.28)',

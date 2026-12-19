@@ -8,13 +8,13 @@ test('green milestones use the requested green and other milestones retain disti
   for (const appearance of ['light', 'dark']) {
     const stageColors = tokenNames.map(token => colors[appearance][token]);
     for (const token of ['stageInvestmentConfirmed', 'stageSettled']) {
-      assert.equal(colors[appearance][token], '#00AF74', `${appearance} ${token} uses the original bright green`);
+      assert.equal(colors[appearance][token], '#2A6666', `${appearance} ${token} uses the original Photos green`);
     }
     const nonGreenStageColors = tokenNames
       .filter(token => !['stageInvestmentConfirmed', 'stageSettled'].includes(token))
       .map(token => colors[appearance][token]);
     assert.equal(new Set(nonGreenStageColors).size, nonGreenStageColors.length, `${appearance} other milestone colors remain distinct`);
-    assert.ok(nonGreenStageColors.every(color => color !== '#00AF74'), `${appearance} no other milestone duplicates the original bright green`);
+    assert.ok(nonGreenStageColors.every(color => color !== '#2A6666'), `${appearance} no other milestone duplicates the original Photos green`);
   }
 });
 
