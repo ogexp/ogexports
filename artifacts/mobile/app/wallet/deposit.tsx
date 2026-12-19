@@ -758,7 +758,7 @@ export default function Deposit() {
         paddingHorizontal: 22,
          paddingTop: safeAreaSpacing('top', insets.top),
          paddingBottom: safeAreaSpacing('bottom', insets.bottom),
-        backgroundColor: 'rgba(0, 175, 116, 0.48)',
+        backgroundColor: 'rgba(37, 60, 27, 0.48)',
       }}>
         <Pressable
           accessible={false}

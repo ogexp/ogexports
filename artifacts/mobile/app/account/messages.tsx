@@ -266,14 +266,14 @@ export default function Messages() {
             padding: 15,
             marginBottom: 9,
             borderRadius: 18,
-            backgroundColor: colors.cardGlassFill,
+            backgroundColor: colors.glassFill,
             borderWidth: 1,
             borderColor: colors.glassBorder,
             overflow: 'hidden',
             opacity: pressed ? 0.78 : 1,
           })}
         >
-          <GlassLayers tone="white" />
+          <GlassLayers />
           <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: colors.lightGreen, alignItems: 'center', justifyContent: 'center' }}>
             <Feather name={topic.icon} size={18} color={colors.primary} />
           </View>

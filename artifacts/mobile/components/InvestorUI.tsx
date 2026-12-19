@@ -133,13 +133,13 @@ export function Card({ children, style, testID }: { children: React.ReactNode; s
   const colors = useColors();
   const flat = (StyleSheet.flatten(style as object) || {}) as { backgroundColor?: string };
   // Semantic background overrides (status, warnings) keep their colour; glass only replaces the default surface.
-  const ordinarySurfaces = [colors.card, colors.background, colors.secondary, colors.muted, colors.input, colors.glassFill, colors.cardGlassFill];
+  const ordinarySurfaces = [colors.card, colors.background, colors.secondary, colors.muted, colors.input, colors.glassFill];
   const semanticBackground = flat.backgroundColor && !ordinarySurfaces.includes(flat.backgroundColor) ? flat.backgroundColor : undefined;
   const cardShadow = Platform.OS === 'web'
     ? { boxShadow: `0 10px 28px ${colors.glassShadow}` }
     : { shadowColor: colors.shadowColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 16, elevation: 2 };
-  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.cardGlassFill, borderColor: colors.glassBorder, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.cardGlassFill }]}>
-    {semanticBackground ? null : <GlassLayers tone="white" />}
+  return <View testID={testID} style={[s.card, { backgroundColor: semanticBackground ?? colors.glassFill, borderColor: colors.glassBorder, borderRadius: 18, overflow: 'hidden' }, cardShadow, style, semanticBackground ? null : { backgroundColor: colors.glassFill }]}>
+    {semanticBackground ? null : <GlassLayers />}
     {children}
   </View>;
 }
@@ -529,7 +529,7 @@ export function SuccessFeedback({
         paddingHorizontal: 24,
          paddingTop: safeAreaSpacing('top', insets.top),
          paddingBottom: safeAreaSpacing('bottom', insets.bottom),
-        backgroundColor: 'rgba(0, 175, 116, 0.32)',
+        backgroundColor: 'rgba(37, 60, 27, 0.32)',
         opacity: reduceMotion ? 1 : opacity,
       }}
     >
@@ -670,7 +670,7 @@ export function ConfirmationSheet({
     statusBarTranslucent
     onRequestClose={loading ? undefined : onCancel}
   >
-    <View testID={testID} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 175, 116, 0.40)' }}>
+    <View testID={testID} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(37, 60, 27, 0.40)' }}>
       <Pressable
         accessible={false}
         importantForAccessibility="no"

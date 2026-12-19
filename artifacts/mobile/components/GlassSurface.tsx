@@ -40,7 +40,7 @@ function useAmbientLifecycle() {
  * (no per-card blur, no continuous loop). A single bounded reflection sweep
  * plays once on mount when motion is allowed. Never interactive or announced.
  */
-export function GlassLayers({ tone = 'teal' }: { tone?: 'teal' | 'gold' | 'white' }) {
+export function GlassLayers({ tone = 'teal' }: { tone?: 'teal' | 'gold' }) {
   const colors = useColors();
   // ErrorFallback also uses these layers after MotionProvider has unmounted.
   const motion = useOptionalMotion();
@@ -60,9 +60,7 @@ export function GlassLayers({ tone = 'teal' }: { tone?: 'teal' | 'gold' | 'white
     <LinearGradient
       colors={tone === 'gold'
         ? [colors.glassTintGold, colors.glassFill, colors.glassTintTeal]
-        : tone === 'white'
-          ? [colors.glassTintWhite, colors.cardGlassFill, colors.glassTintWhite]
-          : [colors.glassTintTeal, colors.glassFill, colors.glassTintGold]}
+        : [colors.glassTintTeal, colors.glassFill, colors.glassTintGold]}
       locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}

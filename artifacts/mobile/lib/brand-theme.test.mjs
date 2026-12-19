@@ -17,8 +17,8 @@ function contrast(first, second) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-test('mobile primary accents use the sampled green', () => {
-  assert.equal(colors.light.primary.toUpperCase(), '#00AF74');
+test('mobile primary accents use the requested deep green', () => {
+  assert.equal(colors.light.primary.toUpperCase(), '#253C1B');
   assert.equal(colors.light.tint, colors.light.primary);
   for (const appearance of ['light', 'dark']) {
     for (const token of [
@@ -26,7 +26,7 @@ test('mobile primary accents use the sampled green', () => {
       'buttonBackground',
       'balanceCardStart',
       'balanceCardEnd',
-      'statusSuccessBackground',
+      'statusSuccess',
       'allocationBalance',
       'stageInvestmentConfirmed',
       'stageSettled',
@@ -34,7 +34,7 @@ test('mobile primary accents use the sampled green', () => {
       'splashMid',
       'splashEnd',
     ]) {
-      assert.equal(colors[appearance][token].toUpperCase(), '#00AF74', `${appearance} ${token}`);
+      assert.equal(colors[appearance][token].toUpperCase(), '#253C1B', `${appearance} ${token}`);
     }
   }
 });
@@ -61,7 +61,7 @@ test('all mobile gold theme tokens use the requested shade', () => {
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
-    assert.equal(theme.buttonBackground, '#00AF74', `${name} buttons use the sampled green`);
+    assert.equal(theme.buttonBackground, '#253C1B', `${name} buttons use the requested deep green`);
     assert.ok(contrast(theme.buttonBackground, theme.buttonForeground) >= 4.5, `${name} button label contrast`);
     assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} button text contrast`);
     assert.ok(contrast(theme.background, theme.foreground) >= 4.5, `${name} body text contrast`);

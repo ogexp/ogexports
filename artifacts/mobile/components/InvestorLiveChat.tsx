@@ -316,7 +316,7 @@ export function InvestorLiveChat({
                         borderRadius: 19,
                         borderWidth: 1,
                         borderColor: colors.glassBorder,
-                        backgroundColor: colors.cardGlassFill,
+                        backgroundColor: colors.lightGreen,
                         shadowColor: colors.shadowColor,
                         shadowOffset: { width: 0, height: 4 },
                         shadowOpacity: 0.06,
@@ -324,7 +324,7 @@ export function InvestorLiveChat({
                         elevation: 2,
                       }}
                     >
-                      <GlassLayers tone="white" />
+                      <GlassLayers />
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
                         <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: '700' }}>
                           {own ? 'You' : 'OG Exports Support'}

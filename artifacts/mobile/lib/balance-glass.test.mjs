@@ -110,8 +110,7 @@ test('small secondary labels remain readable in either theme at the maximum glas
       const background = over(ink, base, 0.1);
       for (const opacity of labelOpacities) {
         const foreground = over(ink, background, opacity);
-        const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
-        const ratio = (values[0] + 0.05) / (values[1] + 0.05);
+        const ratio = (luminance(foreground) + 0.05) / (luminance(background) + 0.05);
         assert.ok(ratio >= 4.5, `secondary alpha ${opacity} must retain normal-text contrast, got ${ratio.toFixed(2)}`);
       }
     }
