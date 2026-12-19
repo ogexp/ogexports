@@ -39,7 +39,7 @@ test('premium card surfaces remain translucent in both appearances', () => {
     for (const token of ['glassTintTeal', 'glassTintGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
       assert.equal(rgba(theme[token]).length, 4, `${appearance} ${token}`);
     }
-    assert.equal(theme.buttonBackground, theme.splashEnd, 'primary buttons retain the exact approved colour');
+    assert.equal(theme.buttonBackground, '#253C1B', 'primary buttons use the requested dark green');
   }
 });
 

@@ -48,7 +48,7 @@ test('glass decoration cannot capture touches, speak to screen readers or add a 
   assert.match(decoration, /accessibilityElementsHidden/);
   assert.match(decoration, /importantForAccessibility="no-hide-descendants"/);
   assert.match(decoration, /StyleSheet\.absoluteFill/);
-  assert.match(decoration, /colors\.balanceCardText/);
+  assert.match(decoration, /colors\.balanceCardGlassTint/);
   assert.doesNotMatch(decoration, /\b(?:Animated|BlurView|useEffect|setTimeout|setInterval|requestAnimationFrame|onLayout)\b/);
 });
 
@@ -105,9 +105,10 @@ test('small secondary labels remain readable in either theme at the maximum glas
   }
   for (const theme of [themes.light, themes.dark]) {
     const ink = rgb(theme.balanceCardText);
+    const glassTint = rgb(theme.balanceCardGlassTint);
     for (let step = 0; step <= 20; step++) {
       const base = over(rgb(theme.balanceCardStart), rgb(theme.balanceCardEnd), step / 20);
-      const background = over(ink, base, 0.1);
+      const background = over(glassTint, base, 0.1);
       for (const opacity of labelOpacities) {
         const foreground = over(ink, background, opacity);
         const ratio = (luminance(foreground) + 0.05) / (luminance(background) + 0.05);
