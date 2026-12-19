@@ -18,7 +18,7 @@ function contrast(first, second) {
 }
 
 test('mobile primary accents use the requested deep green', () => {
-  assert.equal(colors.light.primary.toUpperCase(), '#0E2010');
+  assert.equal(colors.light.primary.toUpperCase(), '#253C1B');
   assert.equal(colors.light.tint, colors.light.primary);
 });
 
@@ -44,7 +44,7 @@ test('all mobile gold theme tokens use the requested shade', () => {
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
-    assert.equal(theme.buttonBackground, '#0E2010', `${name} buttons use the requested deep green`);
+    assert.equal(theme.buttonBackground, '#253C1B', `${name} buttons use the requested deep green`);
     assert.ok(contrast(theme.buttonBackground, theme.buttonForeground) >= 4.5, `${name} button label contrast`);
     assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} button text contrast`);
     assert.ok(contrast(theme.background, theme.foreground) >= 4.5, `${name} body text contrast`);

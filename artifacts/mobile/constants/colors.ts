@@ -14,7 +14,7 @@
 
 const splashBackground = '#0A3335';
 const brandGold = '#F0B43D';
-const actionGreen = '#0E2010';
+const actionGreen = '#253C1B';
 
 const colors = {
   light: {
