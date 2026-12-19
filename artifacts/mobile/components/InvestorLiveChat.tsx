@@ -324,7 +324,7 @@ export function InvestorLiveChat({
                         elevation: 2,
                       }}
                     >
-                      <GlassLayers />
+                      <GlassLayers tone="white" />
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
                         <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: '700' }}>
                           {own ? 'You' : 'OG Exports Support'}

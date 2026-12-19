@@ -51,7 +51,7 @@ export function GlassPopupSurface({
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(colors.card, Platform.OS === 'android' ? 0.93 : 0.8) }]}
     />
-    <GlassLayers />
+    <GlassLayers tone="white" />
     {children}
   </Animated.View>;
 }

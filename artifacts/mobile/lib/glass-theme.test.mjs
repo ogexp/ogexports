@@ -36,7 +36,7 @@ test('premium card surfaces remain translucent in both appearances', () => {
   for (const appearance of ['light', 'dark']) {
     const theme = colors[appearance];
     assert.ok(rgba(theme.glassFill)[3] > 0 && rgba(theme.glassFill)[3] < 1);
-    for (const token of ['glassTintTeal', 'glassTintGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
+    for (const token of ['glassTintTeal', 'glassTintWhite', 'glassTintGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
       assert.equal(rgba(theme[token]).length, 4, `${appearance} ${token}`);
     }
     assert.equal(theme.buttonBackground, '#00AF74', 'primary buttons use the sampled green');
@@ -58,7 +58,7 @@ test('body and secondary labels remain readable over static and animated glass l
         ['moving', over(rgba(theme.canvasWashMist), fields)],
       ]) {
         const card = over(rgba(theme.glassFill), canvas);
-        for (const tint of ['glassTintTeal', 'glassTintGold', 'glassFill']) {
+        for (const tint of ['glassTintTeal', 'glassTintWhite', 'glassTintGold', 'glassFill']) {
           const surface = over(rgba(theme[tint]), card);
           const sheen = over(withOpacity(theme.glassHighlight, 0.55), surface);
           const corner = over(withOpacity(theme.glassHighlight, 0.22), sheen);
@@ -77,6 +77,20 @@ test('body and secondary labels remain readable over static and animated glass l
   const failures = [...minimumRatios].filter(([, ratio]) => ratio < 4.5)
     .map(([key, ratio]) => `${key}: ${ratio.toFixed(2)}:1`);
   assert.deepEqual(failures, [], 'all text must retain at least 4.5:1 contrast, including peak reflections');
+});
+
+test('card glass replaces the gold wash with white while the page backdrop keeps gold', () => {
+  const glass = readFileSync(new URL('../components/GlassSurface.tsx', import.meta.url), 'utf8');
+  const investorUi = readFileSync(new URL('../components/InvestorUI.tsx', import.meta.url), 'utf8');
+  const backdrop = glass.slice(glass.indexOf('export function BrandBackdrop'));
+  for (const appearance of ['light', 'dark']) {
+    assert.match(colors[appearance].glassTintWhite, /^rgba\((255, 255, 255|240, 240, 235),/);
+    assert.match(colors[appearance].glassTintGold, /^rgba\(240, 180, 61,/);
+    assert.match(colors[appearance].canvasWashGold, /^rgba\(240, 180, 61,/);
+  }
+  assert.match(glass, /tone === 'white'[\s\S]*colors\.glassTintWhite/);
+  assert.match(investorUi, /<GlassLayers tone="white" \/>/);
+  assert.match(backdrop, /colors\.canvasWashGold/);
 });
 
 test('glass decorations do not intercept gestures or enter the accessibility tree', () => {
