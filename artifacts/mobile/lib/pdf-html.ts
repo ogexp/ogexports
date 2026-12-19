@@ -31,7 +31,7 @@ export function brandedPdfHtml(sourceHtml: string, title: string, logoUri: strin
     *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{margin:0;color:#1F2924;background:#fff;font:12px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
     .og-pdf{max-width:800px;margin:0 auto}
-    .og-pdf-brand{display:flex;align-items:center;gap:14px;padding:0 0 16px;border-bottom:2px solid #2A6666;margin-bottom:22px;direction:ltr}
+    .og-pdf-brand{display:flex;align-items:center;gap:14px;padding:0 0 16px;border-bottom:2px solid #0A3335;margin-bottom:22px;direction:ltr}
     .og-pdf-brand img{width:94px;height:66px;object-fit:contain;flex-shrink:0}
     .og-pdf-kicker{color:#1F2924;font-size:9px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
     .og-pdf-brand h1{font-size:22px;line-height:1.25;margin:4px 0;color:#1F2924}

@@ -17,26 +17,38 @@ function contrast(first, second) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-test('mobile primary accents match the original Photos green', () => {
-  assert.equal(colors.light.primary.toUpperCase(), '#2A6666');
-  assert.equal(colors.light.balanceCardStart, '#2A6666');
-  assert.equal(colors.light.balanceCardEnd, '#2A6666');
-  assert.equal(colors.light.tint, colors.light.primary);
+test('mobile green accents match the OG Buyer palette', () => {
+  const expected = {
+    light: {
+      primary: '#0A3335',
+      tint: '#0A3335',
+      buttonBackground: '#0A3335',
+      balanceCardStart: '#0B3A3C',
+      balanceCardEnd: '#1E6464',
+      allocationBalance: '#0A3335',
+      stageInvestmentConfirmed: '#0A6D66',
+      stageSettled: '#3E7A50',
+      splashStart: '#0B3A3C',
+      splashMid: '#124B4D',
+      splashEnd: '#0A3335',
+    },
+    dark: {
+      primary: '#4FA6A1',
+      tint: '#4FA6A1',
+      buttonBackground: '#0A3335',
+      balanceCardStart: '#0A3335',
+      balanceCardEnd: '#1A5A5B',
+      allocationBalance: '#6BB8B1',
+      stageInvestmentConfirmed: '#6BB8B1',
+      stageSettled: '#76C893',
+      splashStart: '#0B3A3C',
+      splashMid: '#124B4D',
+      splashEnd: '#0A3335',
+    },
+  };
   for (const appearance of ['light', 'dark']) {
-    assert.equal(colors[appearance].balanceCardStart, '#2A6666', `${appearance} balance gradient start`);
-    assert.equal(colors[appearance].balanceCardEnd, '#2A6666', `${appearance} balance gradient end`);
-    for (const token of [
-      'primary',
-      'buttonBackground',
-      'statusSuccessBackground',
-      'allocationBalance',
-      'stageInvestmentConfirmed',
-      'stageSettled',
-      'splashStart',
-      'splashMid',
-      'splashEnd',
-    ]) {
-      assert.equal(colors[appearance][token].toUpperCase(), '#2A6666', `${appearance} ${token}`);
+    for (const [token, value] of Object.entries(expected[appearance])) {
+      assert.equal(colors[appearance][token].toUpperCase(), value, `${appearance} ${token} matches OG Buyer`);
     }
   }
 });
@@ -63,7 +75,7 @@ test('all mobile gold theme tokens use the requested shade', () => {
 test('brand buttons and body text remain readable in light and dark appearances', () => {
   for (const name of ['light', 'dark']) {
     const theme = colors[name];
-    assert.equal(theme.buttonBackground, '#2A6666', `${name} buttons use the original Photos green`);
+    assert.equal(theme.buttonBackground, '#0A3335', `${name} buttons use the OG Buyer green`);
     assert.ok(contrast(theme.buttonBackground, theme.buttonForeground) >= 4.5, `${name} button label contrast`);
     assert.ok(contrast(theme.primary, theme.primaryForeground) >= 4.5, `${name} button text contrast`);
     assert.ok(contrast(theme.background, theme.foreground) >= 4.5, `${name} body text contrast`);

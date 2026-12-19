@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 import colors from '../constants/colors.ts';
 import { resolveTradeProgress, TRADE_STAGE_COLOR_TOKENS, TRADE_STAGES } from './trade-progress.ts';
 
-test('green milestones use the requested green and other milestones retain distinct colors', () => {
+test('green milestones match the OG Buyer palette and other milestones stay distinct', () => {
   const tokenNames = TRADE_STAGES.map(stage => TRADE_STAGE_COLOR_TOKENS[stage.key]);
   for (const appearance of ['light', 'dark']) {
     const stageColors = tokenNames.map(token => colors[appearance][token]);
-    for (const token of ['stageInvestmentConfirmed', 'stageSettled']) {
-      assert.equal(colors[appearance][token], '#2A6666', `${appearance} ${token} uses the original Photos green`);
+    const expectedGreenStages = appearance === 'light'
+      ? { stageInvestmentConfirmed: '#0A6D66', stageSettled: '#3E7A50' }
+      : { stageInvestmentConfirmed: '#6BB8B1', stageSettled: '#76C893' };
+    for (const [token, expectedColor] of Object.entries(expectedGreenStages)) {
+      assert.equal(colors[appearance][token], expectedColor, `${appearance} ${token} matches OG Buyer`);
     }
     const nonGreenStageColors = tokenNames
       .filter(token => !['stageInvestmentConfirmed', 'stageSettled'].includes(token))
       .map(token => colors[appearance][token]);
     assert.equal(new Set(nonGreenStageColors).size, nonGreenStageColors.length, `${appearance} other milestone colors remain distinct`);
-    assert.ok(nonGreenStageColors.every(color => color !== '#2A6666'), `${appearance} no other milestone duplicates the original Photos green`);
+    assert.ok(nonGreenStageColors.every(color => !Object.values(expectedGreenStages).includes(color)), `${appearance} other milestone colors remain distinct`);
   }
 });
 
