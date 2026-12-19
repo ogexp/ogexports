@@ -76,7 +76,7 @@ const colors = {
     canvasWashGold: 'rgba(240, 180, 61, 0.28)',
     canvasWashMist: 'rgba(120, 178, 196, 0.16)',
     glassFill: 'rgba(253, 253, 251, 0.56)',
-    cardGlassFill: 'rgba(255, 255, 255, 0.80)',
+    cardGlassFill: '#FFFFFF',
     glassTintTeal: 'rgba(0, 175, 116, 0.08)',
     glassTintWhite: 'rgba(255, 255, 255, 0.80)',
     glassTintGold: 'rgba(240, 180, 61, 0.16)',

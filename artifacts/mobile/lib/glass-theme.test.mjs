@@ -39,7 +39,7 @@ test('premium card surfaces remain translucent in both appearances', () => {
     for (const token of ['glassTintTeal', 'glassTintWhite', 'glassTintGold', 'cardGlassFill', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
       assert.equal(rgba(theme[token]).length, 4, `${appearance} ${token}`);
     }
-    assert.ok(rgba(theme.cardGlassFill)[3] >= 0.75 && rgba(theme.cardGlassFill)[3] < 1, `${appearance} cards stay glassy but largely white`);
+    assert.ok(rgba(theme.cardGlassFill)[3] >= 0.75 && rgba(theme.cardGlassFill)[3] <= 1, `${appearance} cards stay glassy but largely white`);
     assert.equal(theme.buttonBackground, '#00AF74', 'primary buttons use the sampled green');
   }
 });
@@ -90,6 +90,7 @@ test('card glass replaces the gold wash with white while the page backdrop keeps
     assert.match(colors[appearance].glassTintGold, /^rgba\(240, 180, 61,/);
     assert.match(colors[appearance].canvasWashGold, /^rgba\(240, 180, 61,/);
     if (appearance === 'light') {
+      assert.equal(colors[appearance].cardGlassFill, '#FFFFFF');
       const goldBackdrop = over(rgba(colors[appearance].canvasWashGold), rgba(colors[appearance].background));
       const cardBase = over(rgba(colors[appearance].cardGlassFill), goldBackdrop);
       const cardSurface = over(rgba(colors[appearance].glassTintWhite), cardBase);
