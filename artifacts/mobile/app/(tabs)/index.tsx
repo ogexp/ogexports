@@ -477,7 +477,7 @@ export default function InvestorHome() {
     <View testID="home-scroll-dock-layer" style={{ marginTop: -quickActionsOverlap, marginHorizontal: -20, paddingHorizontal: 20, backgroundColor: 'transparent' }}>
     <MotionReveal pointerEvents="box-none" delay={MOTION.revealStagger}>
     <View testID="home-scroll-quick-actions"
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 23, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.cardGlassFill, overflow: 'hidden', paddingVertical: 9, paddingHorizontal: 8, zIndex: 2 }, dockShadow]}>
       <GlassLayers tone="white" />
       {quickActions.map((action, index) => (
         <HomeQuickActionButton key={action.title} action={action} index={index} />

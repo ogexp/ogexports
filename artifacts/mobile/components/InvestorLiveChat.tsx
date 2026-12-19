@@ -316,7 +316,7 @@ export function InvestorLiveChat({
                         borderRadius: 19,
                         borderWidth: 1,
                         borderColor: colors.glassBorder,
-                        backgroundColor: colors.lightGreen,
+                        backgroundColor: colors.cardGlassFill,
                         shadowColor: colors.shadowColor,
                         shadowOffset: { width: 0, height: 4 },
                         shadowOpacity: 0.06,

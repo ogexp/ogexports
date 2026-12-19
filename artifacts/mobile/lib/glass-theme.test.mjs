@@ -36,9 +36,10 @@ test('premium card surfaces remain translucent in both appearances', () => {
   for (const appearance of ['light', 'dark']) {
     const theme = colors[appearance];
     assert.ok(rgba(theme.glassFill)[3] > 0 && rgba(theme.glassFill)[3] < 1);
-    for (const token of ['glassTintTeal', 'glassTintWhite', 'glassTintGold', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
+    for (const token of ['glassTintTeal', 'glassTintWhite', 'glassTintGold', 'cardGlassFill', 'glassBorder', 'glassHighlight', 'canvasWashTeal', 'canvasWashGold', 'canvasWashMist']) {
       assert.equal(rgba(theme[token]).length, 4, `${appearance} ${token}`);
     }
+    assert.ok(rgba(theme.cardGlassFill)[3] >= 0.75 && rgba(theme.cardGlassFill)[3] < 1, `${appearance} cards stay glassy but largely white`);
     assert.equal(theme.buttonBackground, '#00AF74', 'primary buttons use the sampled green');
   }
 });
@@ -85,8 +86,16 @@ test('card glass replaces the gold wash with white while the page backdrop keeps
   const backdrop = glass.slice(glass.indexOf('export function BrandBackdrop'));
   for (const appearance of ['light', 'dark']) {
     assert.match(colors[appearance].glassTintWhite, /^rgba\((255, 255, 255|240, 240, 235),/);
+    assert.ok(rgba(colors[appearance].cardGlassFill)[3] >= 0.75, `${appearance} card fill blocks warm page color`);
     assert.match(colors[appearance].glassTintGold, /^rgba\(240, 180, 61,/);
     assert.match(colors[appearance].canvasWashGold, /^rgba\(240, 180, 61,/);
+    if (appearance === 'light') {
+      const goldBackdrop = over(rgba(colors[appearance].canvasWashGold), rgba(colors[appearance].background));
+      const cardBase = over(rgba(colors[appearance].cardGlassFill), goldBackdrop);
+      const cardSurface = over(rgba(colors[appearance].glassTintWhite), cardBase);
+      const colorSpread = Math.max(...cardSurface) - Math.min(...cardSurface);
+      assert.ok(colorSpread < 0.06, 'light card glass should not show a yellow cast');
+    }
   }
   assert.match(glass, /tone === 'white'[\s\S]*colors\.glassTintWhite/);
   assert.match(investorUi, /<GlassLayers tone="white" \/>/);

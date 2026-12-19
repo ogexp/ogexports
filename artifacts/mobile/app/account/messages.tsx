@@ -266,7 +266,7 @@ export default function Messages() {
             padding: 15,
             marginBottom: 9,
             borderRadius: 18,
-            backgroundColor: colors.glassFill,
+            backgroundColor: colors.cardGlassFill,
             borderWidth: 1,
             borderColor: colors.glassBorder,
             overflow: 'hidden',

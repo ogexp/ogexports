@@ -61,7 +61,7 @@ export function GlassLayers({ tone = 'teal' }: { tone?: 'teal' | 'gold' | 'white
       colors={tone === 'gold'
         ? [colors.glassTintGold, colors.glassFill, colors.glassTintTeal]
         : tone === 'white'
-          ? [colors.glassTintWhite, colors.glassFill, colors.glassTintTeal]
+          ? [colors.glassTintWhite, colors.cardGlassFill, colors.glassTintWhite]
           : [colors.glassTintTeal, colors.glassFill, colors.glassTintGold]}
       locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
