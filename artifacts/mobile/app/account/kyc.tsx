@@ -19,33 +19,6 @@ import { getInvestorKycStatus } from '@/lib/kyc';
 import { getInvestorKycFlowState, shouldShowKycSubmitAction } from '@/lib/kyc-flow-state';
 import { MotionProgress, motionHaptic } from '@/lib/motion';
 
-const FALLBACK_KYC_STEPS: Record<string, unknown>[] = [
-  {
-    key: 'passport_id',
-    doc_type: 'passport_id',
-    label: 'Passport / National ID',
-    desc: 'Government-issued ID (CNIC, Passport, or National ID)',
-    status: 'pending',
-    document: null,
-  },
-  {
-    key: 'proof_of_address',
-    doc_type: 'proof_of_address',
-    label: 'Proof of Address',
-    desc: 'Utility bill, bank statement, or official letter (last 3 months)',
-    status: 'pending',
-    document: null,
-  },
-  {
-    key: 'tax_certificate',
-    doc_type: 'tax_certificate',
-    label: 'Tax Certificate / NTN',
-    desc: 'Tax certificate, NTN, or equivalent tax registration',
-    status: 'pending',
-    document: null,
-  },
-];
-
 const documentLabels: Record<string, string> = {
   passport: 'Passport',
   passport_id: 'Passport / National ID',
@@ -82,7 +55,7 @@ export default function Kyc() {
   const profile = unwrap(query.data);
   const kyc = record(profile.kyc);
   const serverSteps = list(kyc.steps);
-  const steps = serverSteps.length ? serverSteps : FALLBACK_KYC_STEPS;
+  const steps = serverSteps;
   const personal = record(profile.personal);
   const address = record(profile.address);
   const flatStreetAddress = typeof profile.address === 'string' ? profile.address : first(profile, ['street']);
@@ -525,6 +498,12 @@ export default function Kyc() {
       {requiresUpdate ? <Card style={{ borderColor: colors.destructive }}>
         <Text style={{ color: colors.foreground, fontWeight: '700' }}>{status === 'Rejected' ? 'Application rejected' : 'Update requested'}</Text>
         <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginTop: 6 }}>{statusMessage}</Text>
+      </Card> : null}
+      {!steps.length ? <Card testID="kyc-server-requirements-unavailable">
+        <Text style={{ color: colors.foreground, fontWeight: '700' }}>Document requirements unavailable</Text>
+        <Text style={{ color: colors.mutedForeground, lineHeight: 19, marginTop: 5 }}>
+          OG Exports has not returned your document requirements. No default documents are assumed; refresh later or contact support before submitting.
+        </Text>
       </Card> : null}
 
       {step === 1 ? <Card>

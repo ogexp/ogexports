@@ -39,8 +39,10 @@ import type {
   GetInvestorDepositsParams,
   GetInvestorInvestmentsParams,
   GetInvestorKycParams,
+  GetInvestorNotificationsParams,
   GetInvestorProjectsParams,
   GetInvestorStatementParams,
+  GetInvestorSupportTicketsParams,
   GetInvestorWalletTransactionsParams,
   GetInvestorWithdrawalsParams,
   InvestmentPayoutProgressUpdate,
@@ -5373,20 +5375,27 @@ export const useCreateInvestorReport = <TError = ErrorType<unknown>,
       return useMutation(getCreateInvestorReportMutationOptions(options));
     }
 
-export const getGetInvestorNotificationsUrl = () => {
+export const getGetInvestorNotificationsUrl = (params?: GetInvestorNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/investor/notifications`
+  return stringifiedParams.length > 0 ? `/api/investor/notifications?${stringifiedParams}` : `/api/investor/notifications`
 }
 
 /**
  * @summary List investor notifications
  */
-export const getInvestorNotifications = async ( options?: Parameters<typeof customFetch>[1]): Promise<InvestorNotificationsResponse> => {
+export const getInvestorNotifications = async (params?: GetInvestorNotificationsParams, options?: Parameters<typeof customFetch>[1]): Promise<InvestorNotificationsResponse> => {
 
-  return customFetch<InvestorNotificationsResponse>(getGetInvestorNotificationsUrl(),
+  return customFetch<InvestorNotificationsResponse>(getGetInvestorNotificationsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -5399,23 +5408,23 @@ export const getInvestorNotifications = async ( options?: Parameters<typeof cust
 
 
 
-export const getGetInvestorNotificationsQueryKey = () => {
+export const getGetInvestorNotificationsQueryKey = (params?: GetInvestorNotificationsParams,) => {
     return [
-    `/api/investor/notifications`
+    `/api/investor/notifications`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetInvestorNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetInvestorNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>(params?: GetInvestorNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorNotificationsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorNotificationsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorNotifications>>> = ({ signal }) => getInvestorNotifications({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorNotifications>>> = ({ signal }) => getInvestorNotifications(params, { signal, ...requestOptions });
 
 
 
@@ -5433,11 +5442,11 @@ export type GetInvestorNotificationsQueryError = ErrorType<unknown>
  */
 
 export function useGetInvestorNotifications<TData = Awaited<ReturnType<typeof getInvestorNotifications>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetInvestorNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetInvestorNotificationsQueryOptions(options)
+  const queryOptions = getGetInvestorNotificationsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -6272,20 +6281,27 @@ export const useSendInvestorConversationMessage = <TError = ErrorType<unknown>,
       return useMutation(getSendInvestorConversationMessageMutationOptions(options));
     }
 
-export const getGetInvestorSupportTicketsUrl = () => {
+export const getGetInvestorSupportTicketsUrl = (params?: GetInvestorSupportTicketsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/support/tickets`
+  return stringifiedParams.length > 0 ? `/api/support/tickets?${stringifiedParams}` : `/api/support/tickets`
 }
 
 /**
  * @summary List support tickets
  */
-export const getInvestorSupportTickets = async ( options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
+export const getInvestorSupportTickets = async (params?: GetInvestorSupportTicketsParams, options?: Parameters<typeof customFetch>[1]): Promise<JsonObject> => {
 
-  return customFetch<JsonObject>(getGetInvestorSupportTicketsUrl(),
+  return customFetch<JsonObject>(getGetInvestorSupportTicketsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -6298,23 +6314,23 @@ export const getInvestorSupportTickets = async ( options?: Parameters<typeof cus
 
 
 
-export const getGetInvestorSupportTicketsQueryKey = () => {
+export const getGetInvestorSupportTicketsQueryKey = (params?: GetInvestorSupportTicketsParams,) => {
     return [
-    `/api/support/tickets`
+    `/api/support/tickets`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetInvestorSupportTicketsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetInvestorSupportTicketsQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>(params?: GetInvestorSupportTicketsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorSupportTicketsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorSupportTicketsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorSupportTickets>>> = ({ signal }) => getInvestorSupportTickets({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorSupportTickets>>> = ({ signal }) => getInvestorSupportTickets(params, { signal, ...requestOptions });
 
 
 
@@ -6332,11 +6348,11 @@ export type GetInvestorSupportTicketsQueryError = ErrorType<unknown>
  */
 
 export function useGetInvestorSupportTickets<TData = Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetInvestorSupportTicketsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInvestorSupportTickets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetInvestorSupportTicketsQueryOptions(options)
+  const queryOptions = getGetInvestorSupportTicketsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

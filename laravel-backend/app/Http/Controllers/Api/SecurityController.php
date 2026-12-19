@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\AuditsActions;
 use App\Support\AuthFlowLogger;
 use App\Support\InvestmentModule;
+use App\Support\InvestorSecurityNotifications;
 use App\Support\SupplierModule;
 use App\Support\UserAgentParser;
 use App\Services\AuthOtpService;
@@ -366,8 +367,7 @@ class SecurityController extends Controller
         }
 
         $userAgent = (string) $request->userAgent();
-        AuditsActions::log('login.2fa_success', 'security', $user, [
-            'user_agent' => $userAgent,
+        InvestorSecurityNotifications::successfulLogin($user, $request, 'login.2fa_success', [
             'device' => UserAgentParser::parseDevice($userAgent),
         ]);
 
@@ -444,8 +444,7 @@ class SecurityController extends Controller
         $plainToken = $user->createToken($deviceName)->plainTextToken;
 
         $userAgent = (string) $request->userAgent();
-        AuditsActions::log('login.2fa_success', 'security', $user, [
-            'user_agent' => $userAgent,
+        InvestorSecurityNotifications::successfulLogin($user, $request, 'login.2fa_success', [
             'device' => UserAgentParser::parseDevice($userAgent),
             'channel' => 'mobile',
         ]);

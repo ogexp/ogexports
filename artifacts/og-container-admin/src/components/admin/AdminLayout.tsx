@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Users, Building2,
   BarChart3, ShoppingBag, Ship, Package, Factory, ArrowDownCircle, ArrowUpCircle,
   CreditCard, Target, FileCheck, ScrollText, Layout, Search, Image,
-  MessageSquare, BarChart2, Lock, Settings, Menu, X, ChevronDown,
+  MessageSquare, BarChart2, Lock, Settings, Menu, X, ChevronDown, Bell,
   ChevronRight, Globe, LogOut, Layers, Newspaper, Landmark, Megaphone, MessagesSquare, Banknote, DollarSign,
     Sprout, TrendingUp,
   CalendarClock,
@@ -95,6 +95,7 @@ const NAV = [
     items: [
       { label: "Messages", icon: MessagesSquare, href: "/admin/messages" },
       { label: "Tickets", icon: MessageSquare, href: "/admin/support" },
+      { label: "Investor Notifications", icon: Bell, href: "/admin/investor-notifications" },
       { label: "Announcements", icon: Megaphone, href: "/admin/announcements" },
     ],
   },

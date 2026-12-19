@@ -419,13 +419,14 @@ it('completes investment by debiting platform wallet and crediting user with pro
     $investment->refresh();
     $notification = AppNotification::query()
         ->where('user_id', $this->investor->id)
-        ->where('type', 'investment_completed')
+        ->where('type', 'returns_successfully_credited')
         ->sole();
     expect($investment->status)->toBe('completed')
         ->and((float) $investment->profit_amount)->toBe(80.0)
-        ->and($notification->data['investment_id'])->toBe($investment->id)
+        ->and($notification->data['wallet_transaction_id'])->toBeGreaterThan(0)
         ->and($notification->data['transaction_status'])->toBe('completed')
-        ->and($notification->data['href'])->toBe("/invest/positions/{$investment->id}");
+        ->and($notification->data['href'])->toBe('/account/transactions?tab=Investments&search='.$notification->data['wallet_transaction_id'])
+        ->and($notification->title)->toBe('Returns Successfully Credited');
 
     $wallet = Wallet::query()->where('user_id', $this->investor->id)->first();
     expect((float) $wallet->available_balance)->toBe(10080.0);
@@ -573,8 +574,9 @@ it('reserves the payout and fee on withdrawal request, then clears the full debi
         ->sole();
     expect($submittedNotification->data['transaction_status'])->toBe('pending')
         ->and($submittedNotification->data['withdrawal_id'])->toBe($withdrawalId)
-        ->and($submittedNotification->data['href'])->toBe("/invest/transactions/withdrawal/{$withdrawalId}")
-        ->and($submittedNotification->body)->toContain('not been approved or sent to your bank');
+        ->and($submittedNotification->data['href'])->toBe("/account/transactions?tab=Withdrawals&search={$withdrawalId}")
+        ->and($submittedNotification->title)->toBe('Withdrawal Request Received')
+        ->and($submittedNotification->body)->toBe('Your withdrawal request has been successfully submitted for processing.');
 
     $wallet = Wallet::query()->where('user_id', $this->investor->id)->first();
     expect((float) $wallet->available_balance)->toBe(7498.0)
@@ -625,12 +627,11 @@ it('reserves the payout and fee on withdrawal request, then clears the full debi
         ->and((float) $wallet->pending_balance)->toBe(0.0)
         ->and($transaction->status)->toBe('completed')
         ->and((float) $transaction->amount)->toBe(2502.0)
-        ->and($approvedNotification->title)->toContain('approved')
-        ->and($approvedNotification->title)->not->toContain('completed')
-        ->and($approvedNotification->body)->toContain('does not confirm that funds have reached your bank account')
+        ->and($approvedNotification->title)->toBe('Withdrawal Approved')
+        ->and($approvedNotification->body)->toBe('Your withdrawal request has been approved and is being prepared for disbursement.')
         ->and($approvedNotification->body)->not->toContain('transferred to your registered bank account')
         ->and($approvedNotification->data['transaction_status'])->toBe('approved')
-        ->and($approvedNotification->data['href'])->toBe("/invest/transactions/withdrawal/{$withdrawalId}");
+        ->and($approvedNotification->data['href'])->toBe("/account/transactions?tab=Withdrawals&search={$withdrawalId}");
 });
 
 it('does not invent a fee for older withdrawals without a recorded fee', function () {
@@ -783,7 +784,8 @@ it('returns the full payout plus fee reservation when a withdrawal is rejected',
         ->and($transaction->status)->toBe('rejected')
         ->and((float) $transaction->amount)->toBe(2502.0)
         ->and($rejectedNotification->data['transaction_status'])->toBe('rejected')
-        ->and($rejectedNotification->data['href'])->toBe("/invest/transactions/withdrawal/{$withdrawalId}")
+        ->and($rejectedNotification->data['href'])->toBe("/account/transactions?tab=Withdrawals&search={$withdrawalId}")
+        ->and($rejectedNotification->title)->toBe('Withdrawal Request Declined')
         ->and($rejectedNotification->body)->not->toContain('funds have been returned');
 });
 

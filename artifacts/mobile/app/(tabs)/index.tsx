@@ -218,7 +218,10 @@ export default function InvestorHome() {
   const projects = useGetInvestorProjects({ per_page: 3 }, { query: { queryKey: ['investor-projects', 3], enabled: !!token, staleTime: 60_000 } });
   const transactions = useGetInvestorWalletTransactions({ page: 1, per_page: 3 }, { query: { queryKey: ['investor-wallet-transactions', 1, 3], enabled: !!token, staleTime: 30_000 } });
   const deposits = useGetInvestorDeposits({ page: 1, per_page: 5 }, { query: { queryKey: ['investor-deposits', 1, 5], enabled: !!token, staleTime: 30_000 } });
-  const notificationsQuery = useGetInvestorNotifications({ query: { queryKey: ['investor-notifications'], enabled: !!token, staleTime: 20_000 } });
+  const notificationsQuery = useGetInvestorNotifications(
+    { page: 1, per_page: 20 },
+    { query: { queryKey: ['investor-notifications', 1, 20], enabled: !!token, staleTime: 20_000 } },
+  );
   useFocusEffect(React.useCallback(() => {
     if (token) {
       void dashboard.refetch();

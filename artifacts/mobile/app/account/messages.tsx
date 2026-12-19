@@ -127,9 +127,10 @@ export default function Messages() {
     },
   });
   const send = useSendInvestorConversationMessage();
-  const ticketsQuery = useGetInvestorSupportTickets({
-    query: { queryKey: ['investor-support-tickets'], enabled: !!token && mode === 'tickets' },
-  });
+  const ticketsQuery = useGetInvestorSupportTickets(
+    { page: 1, per_page: 20 },
+    { query: { queryKey: ['investor-support-tickets', 1, 20], enabled: !!token && mode === 'tickets' } },
+  );
   const createTicket = useCreateInvestorSupportTicket();
   const messages = list(messagesQuery.data);
   const tickets = list(ticketsQuery.data);

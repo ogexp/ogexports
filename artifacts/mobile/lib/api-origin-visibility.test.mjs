@@ -11,3 +11,9 @@ test('investor settings do not expose or let users change the API server address
   assert.doesNotMatch(authContext, /updateOrigin|saveApiOrigin/);
   assert.match(apiConfig, /EXPO_PUBLIC_API_BASE_URL/);
 });
+
+test('web development preview routes Laravel calls through the same-origin Replit API proxy', () => {
+  assert.match(apiConfig, /Platform\.OS === 'web' && __DEV__/);
+  assert.match(apiConfig, /EXPO_PUBLIC_DOMAIN/);
+  assert.match(apiConfig, /\/api\/ogexports/);
+});

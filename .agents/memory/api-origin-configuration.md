@@ -14,3 +14,9 @@ Evaluate physical Expo Go authentication separately from browser-preview CORS fa
 **Why:** The user confirmed that phone login and registration both worked after the app-side auth fixes, while the browser preview's origin was still blocked by the live API's CORS policy.
 
 **How to apply:** A browser `Failed to fetch` caused by CORS is not evidence that native QR-preview authentication is broken. Keep the native and web outcomes distinct when diagnosing or reporting auth.
+
+For browser development previews, route Laravel calls through a development-only proxy with a fixed upstream; do not add transient Expo preview hostnames to production CORS.
+
+**Why:** Expo preview origins can change, and broadening production CORS for an ephemeral development host is unnecessary when the backend can enforce its existing bearer-token authorization through a same-origin proxy.
+
+**How to apply:** Keep native and store builds pointed directly at the Laravel API. Restrict the preview proxy to development mode, a fixed Laravel origin, and API/media paths; verify public health and confirm protected investor routes still require authentication.

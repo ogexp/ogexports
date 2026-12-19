@@ -56,6 +56,7 @@ use App\Http\Controllers\Api\Investor\DepositOptionController as InvestorDeposit
 use App\Http\Controllers\Api\Investor\FacilityContentController as InvestorFacilityContentController;
 use App\Http\Controllers\Api\Investor\KycController as InvestorKycController;
 use App\Http\Controllers\Api\Investor\NotificationController as InvestorNotificationController;
+use App\Http\Controllers\Api\Investor\PushTokenController as InvestorPushTokenController;
 use App\Http\Controllers\Api\Investor\ProfileController as InvestorProfileController;
 use App\Http\Controllers\Api\Investor\ProjectController as InvestorProjectController;
 use App\Http\Controllers\Api\Investor\ReportController as InvestorReportController;
@@ -327,6 +328,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/notifications/unread-count', [InvestorNotificationController::class, 'unreadCount']);
         Route::post('/notifications/read-all', [InvestorNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [InvestorNotificationController::class, 'markRead']);
+        Route::post('/push-tokens/register', [InvestorPushTokenController::class, 'register'])->middleware('throttle:20,1');
+        Route::post('/push-tokens/revoke', [InvestorPushTokenController::class, 'revoke'])->middleware('throttle:20,1');
     });
 
     // Admin
@@ -345,6 +348,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/notifications/unread-count', [AdminNotificationController::class, 'unreadCount']);
         Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markRead']);
+
+        Route::get('/investor-notification-campaigns/catalog', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'catalog']);
+        Route::get('/investor-notification-campaigns/investors', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'investors']);
+        Route::get('/investor-notification-campaigns', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'index']);
+        Route::post('/investor-notification-campaigns', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'store']);
+        Route::put('/investor-notification-campaigns/{id}', [\App\Http\Controllers\Api\Admin\InvestorNotificationCampaignController::class, 'update'])->whereNumber('id');
 
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::post('/users', [AdminUserController::class, 'store']);

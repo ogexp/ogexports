@@ -55,7 +55,7 @@ export default function Entry() {
 
   useEffect(() => {
     if (!motionSettingsReady) return;
-    // Reduced motion disables animation, not the required seven-second splash.
+    // Reduced motion disables animation, not the required five-second splash.
     const remainingDuration = Math.max(0, INTRO_MIN_DURATION - (Date.now() - introStartedAt.current));
     if (remainingDuration === 0) {
       setIntroDurationElapsed(true);

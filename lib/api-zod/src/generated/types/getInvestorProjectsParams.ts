@@ -7,7 +7,15 @@
  */
 
 export type GetInvestorProjectsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
 status?: string;
 type?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
 per_page?: number;
 };

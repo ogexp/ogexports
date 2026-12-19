@@ -318,7 +318,7 @@ export function OpportunityDetailOverview({
     <Section title="Risk disclosure" />
     <Card style={{ borderColor: colors.accent }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <Feather name="alert-triangle" size={16} color={colors.accent} />
+        <Feather name="alert-triangle" size={16} color={colors.accentText} />
         <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: '700' }}>Investment risk</Text>
       </View>
       {riskLoading ? <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 18 }}>Loading the published disclosure…</Text> : null}

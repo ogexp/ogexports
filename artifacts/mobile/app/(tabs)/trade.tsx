@@ -5,7 +5,9 @@ import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useGetInvestorProjects } from '@workspace/api-client-react';
 import { Card, EmptyState, ErrorState, Field, Screen, Status } from '@/components/InvestorUI';
+import { ServerPagination } from '@/components/ServerPagination';
 import { amount, first, list, money } from '@/lib/data';
+import { serverPageInfo } from '@/lib/server-pagination';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
@@ -18,10 +20,13 @@ export default function Trade() {
   const colors = useColors();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const query = useGetInvestorProjects({ per_page: 50 }, {
-    query: { queryKey: ['investor-trade-projects', 50], enabled: !!token, staleTime: 60_000 },
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const query = useGetInvestorProjects({ page, per_page: pageSize }, {
+    query: { queryKey: ['investor-trade-projects', page, pageSize], enabled: !!token, staleTime: 60_000 },
   });
   const projects = list(query.data);
+  const pageInfo = serverPageInfo(query.data);
   const categories = useMemo(() => ['All', ...Array.from(new Set(projects.map(commodityOf).filter(value => value !== 'Other'))).slice(0, 5)], [projects]);
   const filtered = projects.filter(item => {
     const commodity = commodityOf(item);
@@ -37,11 +42,11 @@ export default function Trade() {
   });
 
   return <Screen title="Trade opportunities" subtitle="Explore live commodities and trade projects" refreshable>
-    <Field label="Search opportunities" value={search} onChangeText={setSearch} placeholder="Commodity, origin or destination" />
+    <Field label="Search opportunities" value={search} onChangeText={value => { setPage(1); setSearch(value); }} placeholder="Commodity, origin or destination" />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
       {categories.map(item => {
         const selected = category === item;
-        return <Pressable key={item} onPress={() => setCategory(item)} style={{ borderRadius: 20, paddingHorizontal: 13, paddingVertical: 8, backgroundColor: selected ? colors.primary : colors.secondary, borderWidth: 1, borderColor: selected ? colors.primary : colors.border }}>
+        return <Pressable key={item} onPress={() => { setPage(1); setCategory(item); }} style={{ borderRadius: 20, paddingHorizontal: 13, paddingVertical: 8, backgroundColor: selected ? colors.primary : colors.secondary, borderWidth: 1, borderColor: selected ? colors.primary : colors.border }}>
           <Text style={{ color: selected ? colors.primaryForeground : colors.secondaryForeground, fontSize: 12, fontWeight: '600' }}>{item}</Text>
         </Pressable>;
       })}
@@ -79,5 +84,6 @@ export default function Trade() {
         </Card>
       </Pressable>;
     })}
+    <ServerPagination pageInfo={pageInfo} loading={query.isFetching} onPageChange={setPage} label="opportunities" testID="trade-opportunities-pagination" />
   </Screen>;
 }

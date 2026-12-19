@@ -1,0 +1,19 @@
+.support-chat-group {
+  --sc-background: #f8f7f3;
+  --sc-card: #fdfdfb;
+  --sc-primary: #0a3335;
+  --sc-foreground: #283833;
+  --sc-muted: #40534c;
+  --sc-secondary: #efede6;
+  --sc-border: #dfddd7;
+  --sc-chat-surface: #edf4f1;
+  --sc-own-bubble: #e3eeec;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-sizing: border-box;
+}
+
+.support-chat-group *,
+.support-chat-group *::before,
+.support-chat-group *::after {
+  box-sizing: border-box;
+}

@@ -162,8 +162,8 @@ it('notifies active investors from persisted trade updates according to category
         ->getJson('/api/investor/notifications')
         ->assertOk()
         ->assertJsonPath('data.0.category', 'Trade')
-        ->assertJsonPath('data.0.title', 'Trade update: Container departed')
-        ->assertJsonPath('data.0.body', 'The verified shipment departed the port.');
+        ->assertJsonPath('data.0.title', 'Shipment Departed Origin Port')
+        ->assertJsonPath('data.0.body', 'Your shipment has departed from the origin port and is now in transit.');
 });
 
 it('merges category preferences without clearing existing investor settings', function () {

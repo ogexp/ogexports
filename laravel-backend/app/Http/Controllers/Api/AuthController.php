@@ -13,6 +13,8 @@ use App\Support\AuthFlowLogger;
 use App\Support\InvestmentModule;
 use App\Support\AdminNotificationTypes;
 use App\Support\NotifiesAdmins;
+use App\Support\NotifiesUsers;
+use App\Support\InvestorSecurityNotifications;
 use App\Support\SupplierModule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -146,6 +148,19 @@ class AuthController extends Controller
             'user_agent' => $userAgent,
             'device' => \App\Support\UserAgentParser::parseDevice($userAgent),
         ]);
+
+        if ($user->hasRole('investor')) {
+            NotifiesUsers::notify(
+                $user,
+                'welcome_to_og_exports',
+                'Welcome to OG Exports',
+                'Your account has been successfully created. Welcome to OG Exports Investment Platform.',
+                [
+                    'notification_event_key' => 'welcome:'.$user->id,
+                    'href' => '/account/notifications',
+                ],
+            );
+        }
 
         AuthFlowLogger::info('auth.register.verified', [
             'email' => $user->email,
@@ -354,8 +369,7 @@ class AuthController extends Controller
         }
 
         $userAgent = (string) $request->userAgent();
-        \App\Support\AuditsActions::log('login.success', 'security', $user, [
-            'user_agent' => $userAgent,
+        InvestorSecurityNotifications::successfulLogin($user, $request, 'login.success', [
             'device' => \App\Support\UserAgentParser::parseDevice($userAgent),
         ]);
 
@@ -496,10 +510,9 @@ class AuthController extends Controller
             'user_id' => $user->id,
             'role' => $user->roles->first()?->name,
         ]);
-        \App\Support\AuditsActions::log('login.mobile_success', 'security', $user, [
+        InvestorSecurityNotifications::successfulLogin($user, $request, 'login.mobile_success', [
             'channel' => 'mobile',
             'device' => $deviceName,
-            'user_agent' => (string) $request->userAgent(),
         ]);
 
         return response()->json([
@@ -544,6 +557,19 @@ class AuthController extends Controller
         ])->save();
 
         $this->otp->clearRegistrationOtp($user);
+
+        if ($user->hasRole('investor')) {
+            NotifiesUsers::notify(
+                $user,
+                'welcome_to_og_exports',
+                'Welcome to OG Exports',
+                'Your account has been successfully created. Welcome to OG Exports Investment Platform.',
+                [
+                    'notification_event_key' => 'welcome:'.$user->id,
+                    'href' => '/account/notifications',
+                ],
+            );
+        }
 
         $role = $user->getRoleNames()->first() ?? 'user';
         NotifiesAdmins::notify(
@@ -694,6 +720,25 @@ class AuthController extends Controller
         if ($profileData !== []) {
             $user->profile()->updateOrCreate(['user_id' => $user->id], $profileData);
         }
+        $profileNotificationEligible = array_intersect(
+            ['name', 'phone', 'company_name', 'country', 'city', 'address', 'avatar_url'],
+            array_keys($data),
+        ) !== [];
+        if ($profileNotificationEligible && $user->hasRole('investor')) {
+            $updatedUser = $user->fresh(['profile']);
+            $profile = $updatedUser?->profile;
+            NotifiesUsers::notify(
+                $updatedUser ?? $user,
+                'profile_successfully_updated',
+                'Profile Successfully Updated',
+                'Your account information has been successfully updated.',
+                [
+                    'profile_id' => $profile?->id,
+                    'event_version' => $profile?->updated_at?->format('Y-m-d H:i:s.u'),
+                    'href' => '/account/profile',
+                ],
+            );
+        }
 
         return new UserResource($user->fresh()->load(['profile', 'roles', 'latestKycApplication']));
     }
@@ -717,6 +762,15 @@ class AuthController extends Controller
         $user->update(['password' => $data['password']]);
 
         \App\Support\AuditsActions::log('password.changed', 'security', $user);
+        if ($user->hasRole('investor')) {
+            NotifiesUsers::notify(
+                $user,
+                'password_successfully_updated',
+                'Password Successfully Updated',
+                'Your account password has been successfully changed.',
+                ['href' => '/account/security'],
+            );
+        }
 
         return response()->json(['message' => 'Password updated successfully.']);
     }
@@ -731,6 +785,18 @@ class AuthController extends Controller
 
         if ($user) {
             $this->otp->sendPasswordResetOtp($user, 'forgot_password');
+            if ($user->hasRole('investor')) {
+                NotifiesUsers::notify(
+                    $user,
+                    'password_reset_requested',
+                    'Password Reset Requested',
+                    'A password reset request has been initiated for your account.',
+                    [
+                        'notification_event_key' => 'password-reset-request:'.$user->id.':'.now()->format('YmdHi'),
+                        'href' => '/account/security',
+                    ],
+                );
+            }
         }
 
         return response()->json(array_merge([
@@ -783,6 +849,15 @@ class AuthController extends Controller
         $this->otp->clearPasswordResetState($user);
 
         \App\Support\AuditsActions::log('password.reset', 'security', $user);
+        if ($user->hasRole('investor')) {
+            NotifiesUsers::notify(
+                $user,
+                'password_successfully_updated',
+                'Password Successfully Updated',
+                'Your account password has been successfully changed.',
+                ['href' => '/account/security'],
+            );
+        }
 
         return response()->json(['message' => 'Password reset successfully.', 'success' => true]);
     }

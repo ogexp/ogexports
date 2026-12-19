@@ -7,6 +7,7 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  type TextInputProps,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -42,11 +43,12 @@ function actionFeedback() {
   motionHaptic('action');
 }
 
-export function Screen({ title, subtitle, children, action, scrollable = true, refreshable = false }: {
+export function Screen({ title, subtitle, children, action, showHeader = true, scrollable = true, refreshable = false }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  showHeader?: boolean;
   scrollable?: boolean;
   refreshable?: boolean;
 }) {
@@ -98,7 +100,7 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
         paddingHorizontal: 20,
       }} onTouchStart={tabBarBehavior.reveal}>
         <BrandBackdrop active={screenFocused} />
-        {header}
+        {showHeader ? header : null}
         <MotionReveal delay={35} style={{ flex: 1 }} testID="screen-content-reveal">{children}</MotionReveal>
       </View>
     );
@@ -122,7 +124,7 @@ export function Screen({ title, subtitle, children, action, scrollable = true, r
         progressBackgroundColor={colors.card}
       /> : undefined}
       contentContainerStyle={{ paddingTop: topPadding, paddingBottom: Platform.OS === 'web' ? 110 : insets.bottom + 104, paddingHorizontal: 20 }}>
-      {header}
+       {showHeader ? header : null}
       <MotionReveal delay={35} testID="screen-content-reveal">{children}</MotionReveal>
     </KeyboardAwareScrollViewCompat>
     </View>
@@ -180,8 +182,8 @@ export function Action({ title, onPress, icon, secondary = false, destructive = 
   );
 }
 
-export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize = 'sentences', multiline, autoFocus, maxLength, editable = true }: {
-  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad' | 'phone-pad'; autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; multiline?: boolean; autoFocus?: boolean; maxLength?: number; editable?: boolean;
+export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize = 'sentences', multiline, autoFocus, maxLength, editable = true, returnKeyType, blurOnSubmit, onSubmitEditing }: {
+  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad' | 'phone-pad'; autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; multiline?: boolean; autoFocus?: boolean; maxLength?: number; editable?: boolean; returnKeyType?: TextInputProps['returnKeyType']; blurOnSubmit?: TextInputProps['blurOnSubmit']; onSubmitEditing?: TextInputProps['onSubmitEditing'];
 }) {
   const colors = useColors();
   const [focused, setFocused] = React.useState(false);
@@ -205,7 +207,7 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
       <Text style={[s.label, { color: colors.foreground }]}>{label}</Text>
       <View>
         <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.mutedForeground}
-          editable={editable}
+          editable={editable} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} onSubmitEditing={onSubmitEditing}
           autoFocus={autoFocus} maxLength={maxLength}
           secureTextEntry={secureTextEntry} keyboardType={keyboardType} autoCapitalize={autoCapitalize} multiline={multiline}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}

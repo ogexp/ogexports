@@ -267,7 +267,6 @@ class InvestmentProfitDistributionController extends Controller
                 ]
             );
 
-            InvestorPushBridge::sendPayoutProgress($investment);
         }
 
         return response()->json([
