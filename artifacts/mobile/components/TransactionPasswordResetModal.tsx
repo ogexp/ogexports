@@ -73,7 +73,7 @@ export function TransactionPasswordResetModal({ visible, onClose, onSuccess }: P
     statusBarTranslucent
     onRequestClose={close}
   >
-    <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(8, 18, 13, 0.48)' }}>
+    <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(37, 60, 27, 0.48)' }}>
       <Pressable accessible={false} importantForAccessibility="no" onPress={close} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
       <GlassPopupSurface style={{
         alignSelf: 'center',

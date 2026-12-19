@@ -204,10 +204,10 @@ export function transactionReceiptHtml(receipt: TransactionReceipt): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(receipt.title)}</title>
   <style>
-    main{padding:0}table{width:100%;border-collapse:collapse}th,td{padding:11px 8px;border-bottom:1px solid #edf1ee;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-    th{width:42%;color:#607168;font-size:11px;font-weight:600}td{text-align:right;font-weight:650}
-    aside{margin-top:18px;padding:13px 15px;border:1px solid #B7CFCD;border-radius:10px;background:#EAF2F1;color:#0A3637;font-size:11px}
-    .receipt-note{margin-top:12px;color:#718078;font-size:9px;line-height:1.5}
+    main{padding:0}table{width:100%;border-collapse:collapse}th,td{padding:11px 8px;border-bottom:1px solid #E7EBE4;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+    th{width:42%;color:#253C1B;font-size:11px;font-weight:600}td{text-align:right;font-weight:650}
+    aside{margin-top:18px;padding:13px 15px;border:1px solid #CBD5C6;border-radius:10px;background:#E7EBE4;color:#253C1B;font-size:11px}
+    .receipt-note{margin-top:12px;color:#253C1B;font-size:9px;line-height:1.5}
   </style>
 </head>
 <body><main>

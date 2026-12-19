@@ -725,7 +725,7 @@ export default function InvestorHome() {
     statusBarTranslucent
     onRequestClose={() => setAccountMenuOpen(false)}
   >
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(10, 22, 16, 0.36)' }}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(37, 60, 27, 0.36)' }}>
       <GlassPopupSurface accessibilityViewIsModal style={{
         width: '84%',
         maxWidth: 340,

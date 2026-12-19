@@ -3,12 +3,18 @@ import assert from 'node:assert/strict';
 import colors from '../constants/colors.ts';
 import { resolveTradeProgress, TRADE_STAGE_COLOR_TOKENS, TRADE_STAGES } from './trade-progress.ts';
 
-test('each project milestone uses its own distinct theme color', () => {
+test('green milestones use the requested green and other milestones retain distinct colors', () => {
   const tokenNames = TRADE_STAGES.map(stage => TRADE_STAGE_COLOR_TOKENS[stage.key]);
-  assert.equal(new Set(tokenNames).size, TRADE_STAGES.length);
   for (const appearance of ['light', 'dark']) {
     const stageColors = tokenNames.map(token => colors[appearance][token]);
-    assert.equal(new Set(stageColors).size, TRADE_STAGES.length, `${appearance} milestone colors are distinct`);
+    for (const token of ['stageInvestmentConfirmed', 'stageSettled']) {
+      assert.equal(colors[appearance][token], '#253C1B', `${appearance} ${token} uses the requested green`);
+    }
+    const nonGreenStageColors = tokenNames
+      .filter(token => !['stageInvestmentConfirmed', 'stageSettled'].includes(token))
+      .map(token => colors[appearance][token]);
+    assert.equal(new Set(nonGreenStageColors).size, nonGreenStageColors.length, `${appearance} other milestone colors remain distinct`);
+    assert.ok(nonGreenStageColors.every(color => color !== '#253C1B'), `${appearance} no other milestone duplicates the requested green`);
   }
 });
 

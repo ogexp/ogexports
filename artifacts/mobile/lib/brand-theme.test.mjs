@@ -20,6 +20,23 @@ function contrast(first, second) {
 test('mobile primary accents use the requested deep green', () => {
   assert.equal(colors.light.primary.toUpperCase(), '#253C1B');
   assert.equal(colors.light.tint, colors.light.primary);
+  for (const appearance of ['light', 'dark']) {
+    for (const token of [
+      'primary',
+      'buttonBackground',
+      'balanceCardStart',
+      'balanceCardEnd',
+      'statusSuccess',
+      'allocationBalance',
+      'stageInvestmentConfirmed',
+      'stageSettled',
+      'splashStart',
+      'splashMid',
+      'splashEnd',
+    ]) {
+      assert.equal(colors[appearance][token].toUpperCase(), '#253C1B', `${appearance} ${token}`);
+    }
+  }
 });
 
 test('all mobile gold theme tokens use the requested shade', () => {
