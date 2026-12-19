@@ -68,10 +68,11 @@ test('all mobile gold theme tokens use the requested shade', () => {
   }
   const logo = readFileSync(new URL('../assets/images/og-official-mark.svg', import.meta.url), 'utf8');
   const pdfLogo = readFileSync(new URL('./pdf-logo.ts', import.meta.url), 'utf8');
-  assert.match(logo, /<stop offset="0\.445" stop-color="#F0B43D"\/>/, 'the silver emblem has gold sections');
+  assert.match(logo, /<stop offset="0\.37" stop-color="#F0B43D"\/>/, 'the silver emblem has gold side shadows');
+  assert.match(logo, /<stop offset="0\.445" stop-color="#0A3335"\/>/, 'gold bands reveal the green background');
   assert.match(logo, /<rect width="1024" height="1024" fill="url\(#bg\)"\/>/, 'the vector background stays green');
-  assert.match(pdfLogo, /<stop offset="\.445" stop-color="#F0B43D"\/>/, 'PDF logo uses the same gold sections');
-  assert.match(pdfLogo, /stroke="#F0B43D" stroke-linejoin="round"/, 'PDF logo outline uses gold');
+  assert.match(pdfLogo, /<stop offset="\.37" stop-color="#F0B43D"\/>/, 'PDF logo uses gold side shadows');
+  assert.match(pdfLogo, /<stop offset="\.445" stop-color="#0A3335"\/>/, 'PDF gold bands reveal the green background');
 });
 
 test('brand buttons and body text remain readable in light and dark appearances', () => {
