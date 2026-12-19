@@ -455,7 +455,7 @@ export default function InvestorHome() {
 
        <View style={{ position: 'relative', zIndex: 1, alignItems: 'center', marginTop: 20 }}>
          <View style={{ minHeight: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-           <Text style={{ color: colors.balanceCardText, fontSize: 12 }}>Available balance</Text>
+           <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 12 }}>Available balance</Text>
            <Feather name="help-circle" size={13} color={colors.balanceCardText} />
          </View>
          <Pressable testID="home-toggle-sensitive-values" accessibilityRole="button" accessibilityLabel={balanceHidden ? 'Show account balances' : 'Hide account balances'}
@@ -466,7 +466,7 @@ export default function InvestorHome() {
          <Text testID="home-available-balance" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.balanceCardText, fontSize: 40, fontWeight: '700', letterSpacing: -0.9, lineHeight: 45, marginTop: 5, textAlign: 'center' }}>
              {dashboard.isLoading ? '…' : displayMoney(availableBalance, currency)}
          </Text>
-         {dashboard.isError ? <Text style={{ color: colors.balanceCardText, fontSize: 10, marginTop: 4 }}>
+         {dashboard.isError ? <Text style={{ color: colors.balanceCardText, opacity: 0.9, fontSize: 10, marginTop: 4 }}>
            Balance details unavailable right now
          </Text> : null}
        </View>

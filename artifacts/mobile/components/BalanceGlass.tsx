@@ -23,7 +23,7 @@ type BalanceGlassProps = {
  */
 export function BalanceGlass({ radius = 22, bottomOnly = false }: BalanceGlassProps) {
   const colors = useColors();
-  const tint = colors.balanceCardGlassTint;
+  const tint = colors.balanceCardText;
   const corners = bottomOnly
     ? { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius }
     : { borderRadius: radius };
