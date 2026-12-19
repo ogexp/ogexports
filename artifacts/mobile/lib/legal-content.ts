@@ -309,8 +309,8 @@ export function legalDocumentPdfHtml(
     return `<section class="legal-section"><h2>${safe(section.heading)}</h2>${paragraphs}${bullets}</section>`;
   }).join('');
   return `<!doctype html><html lang="${language}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><style>
-    .legal-meta{color:#253C1B;font-size:10px;margin:0 0 12px}
-    .legal-summary{padding:12px 14px;border-inline-start:3px solid #253C1B;background:#E7EBE4;margin:0 0 20px}
+    .legal-meta{color:#1F2924;font-size:10px;margin:0 0 12px}
+    .legal-summary{padding:12px 14px;border-inline-start:3px solid #00AF74;background:#E4F5EC;margin:0 0 20px}
     .legal-draft{padding:12px 14px;border-inline-start:3px solid #F0B43D;background:#fff8e7;margin:0 0 18px}
     .legal-section{margin:0 0 16px}
     .legal-section h2{font-size:14px;line-height:1.4;margin:17px 0 7px;break-after:avoid;page-break-after:avoid}

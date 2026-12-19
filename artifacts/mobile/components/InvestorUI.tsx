@@ -529,7 +529,7 @@ export function SuccessFeedback({
         paddingHorizontal: 24,
          paddingTop: safeAreaSpacing('top', insets.top),
          paddingBottom: safeAreaSpacing('bottom', insets.bottom),
-        backgroundColor: 'rgba(37, 60, 27, 0.32)',
+        backgroundColor: 'rgba(0, 175, 116, 0.32)',
         opacity: reduceMotion ? 1 : opacity,
       }}
     >
@@ -670,7 +670,7 @@ export function ConfirmationSheet({
     statusBarTranslucent
     onRequestClose={loading ? undefined : onCancel}
   >
-    <View testID={testID} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(37, 60, 27, 0.40)' }}>
+    <View testID={testID} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 175, 116, 0.40)' }}>
       <Pressable
         accessible={false}
         importantForAccessibility="no"
